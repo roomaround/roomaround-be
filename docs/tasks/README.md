@@ -59,7 +59,7 @@ python3 -m venv .venv-docs
 .venv-docs/bin/python -B scripts/check_docs.py
 ```
 
-- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 저장소 파일은 상대 경로나 `develop` 링크로 연결한다. 검사는 현재 체크아웃의 파일을 기준으로 한다. 실제 원격 브랜치, 과거 커밋 SHA에 고정한 증빙과 외부 사이트는 조회하지 않는다.
+- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 저장소 파일은 상대 경로나 `develop` 링크로 연결한다. 과거 파일을 증빙으로 인용하는 `blob` 또는 `tree` 링크에는 소문자 16진수 40자리 전체 커밋 SHA를 쓴다. 검사는 현재 체크아웃의 파일을 기준으로 한다. 실제 원격 브랜치, 과거 커밋 SHA에 고정한 증빙과 외부 사이트는 조회하지 않는다.
 - 진행 중인 계획이 30일 동안 갱신되지 않으면 검사 시 경고한다. 완료된 계획에 미완료 항목이 남으면 실패한다.
 - JDK와 PostgreSQL 안내를 빌드, CI, Compose와 테스트 설정에 대조한다. 모듈 경계는 [ArchitectureTest](../../src/test/kotlin/com/roomaround/ArchitectureTest.kt)가 검사한다.
 
