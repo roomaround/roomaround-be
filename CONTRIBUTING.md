@@ -29,10 +29,13 @@
 
 릴리즈와 긴급 수정이 병합되면 `main`의 변경을 `develop`에 다시 반영한다. 진행 중인 다른 릴리즈에도 필요한 수정이 빠지지 않았는지 확인한다. 끝난 릴리즈 브랜치는 재사용하지 않는다.
 
+첫 릴리즈 전에는 `main`에 예전 Wiki 게시 설정이 남아 있다. 이 기간에 `main`에서 Wiki를 수동 게시하지 않는다. 긴급 수정으로 이전 문서가 게시되면 `develop`에서 Publish Wiki를 다시 실행해 최신 상태로 복구한다.
+
 ## PR과 리뷰
 
 - 작업 이슈별로 PR을 만들고 이슈 제목을 그대로 쓴다. [일반 PR](.github/pull_request_template.md)과 [릴리즈 PR](.github/PULL_REQUEST_TEMPLATE/release.md) 중 해당 양식을 사용한다.
 - `develop` 대상 PR 본문에는 `Closes #42`를 쓴다. [GitHub 자동 종료](https://docs.github.com/en/issues/tracking-your-work-with-issues/using-issues/linking-a-pull-request-to-an-issue)는 기본 브랜치 대상일 때만 동작한다. 다른 대상은 `Refs #42`로 연결하고 이슈 완료 조건을 확인한 뒤 수동으로 닫는다.
+- [CodeRabbit](.coderabbit.yaml)은 기본 브랜치와 `main`, `release/{번호}` 대상 PR을 검토한다. 초안은 검토 준비 상태로 바꾼 뒤 확인한다.
 - 작업자를 담당자로 지정하고 표에서 라벨을 하나 이상 선택한다. [릴리즈 노트](.github/release.yml)에서 제외할 때만 `skip-changelog`를 추가한다.
 - 리뷰어가 5~10분 안에 이해할 수 있게 변경을 나눈다. 추가 500줄을 넘으면 분리할 수 없는 이유와 검토 순서를 적는다.
 - 변경 이유와 범위, 검토할 판단, [검증 명령](AGENTS.md)과 결과, 미확인 항목을 적는다. 흐름이 복잡하면 Mermaid로 설명한다.
