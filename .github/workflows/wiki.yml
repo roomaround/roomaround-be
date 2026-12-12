@@ -2,12 +2,15 @@ name: Publish Wiki
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - 'docs/wiki/**'
       - 'docs/decisions/**'
       - 'docs/tasks/**'
       - 'scripts/render_wiki.py'
+      - 'scripts/check_docs.py'
+      - 'scripts/requirements-docs.txt'
+      - 'scripts/test_check_docs.py'
       - '.github/workflows/wiki.yml'
   workflow_dispatch:
 
@@ -18,15 +21,20 @@ concurrency: publish-wiki
 
 jobs:
   publish:
-    if: github.repository == 'roomaround/roomaround-be' && github.ref == 'refs/heads/main'
+    if: github.repository == 'roomaround/roomaround-be' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: develop
           persist-credentials: false
-      - run: python3 scripts/render_wiki.py "$RUNNER_TEMP/pages"
+      - name: Check documentation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/docs-env"
+          "$RUNNER_TEMP/docs-env/bin/python" -m pip install --require-hashes --only-binary=:all: -r scripts/requirements-docs.txt
+          "$RUNNER_TEMP/docs-env/bin/python" -B scripts/test_check_docs.py
+          "$RUNNER_TEMP/docs-env/bin/python" -B scripts/check_docs.py "$RUNNER_TEMP/pages"
       - name: Publish generated pages
         env:
           GH_TOKEN: ${{ github.token }}

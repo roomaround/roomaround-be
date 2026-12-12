@@ -1,6 +1,6 @@
 # 방방곳곳 백엔드
 
-[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-be/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-be/wiki/Records) · [작업 기록 작성법](docs/tasks/README.md)
+[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-be/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-be/wiki/Records) · [기여 가이드](CONTRIBUTING.md) · [작업 기록 작성법](docs/tasks/README.md)
 
 [![Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)
 

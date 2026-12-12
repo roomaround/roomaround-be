@@ -4,6 +4,8 @@
 
 **처음 합류했다면** 서버를 한 번 띄운 뒤 아래의 테스트 두 개를 읽어 보세요. 이후 [설계 결정과 작업 기록](https://github.com/roomaround/roomaround-be/wiki/Records)에서 변경 배경을 확인할 수 있습니다.
 
+이 Wiki는 [개발 브랜치](https://github.com/roomaround/roomaround-be/tree/develop) 기준입니다. 운영 반영 이력은 [릴리즈](https://github.com/roomaround/roomaround-be/releases)에서 확인하세요.
+
 ## 1. 로컬에서 서버 확인하기
 
 JDK 21과 Docker Compose를 준비합니다.
@@ -25,12 +27,14 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 
 | 궁금한 점 | 먼저 읽을 곳 |
 | --- | --- |
-| 어느 모듈까지 호출할 수 있나요? | [ADR 0001](https://github.com/roomaround/roomaround-be/wiki/ADR-0001)과 [모듈 경계 테스트](https://github.com/roomaround/roomaround-be/blob/main/src/test/kotlin/com/roomaround/ArchitectureTest.kt) |
-| HTTP 응답과 DB 연결을 어떻게 검증하나요? | [서버 통합 테스트](https://github.com/roomaround/roomaround-be/blob/main/src/test/kotlin/com/roomaround/RoomaroundApplicationTests.kt) |
-| 새 API나 마이그레이션은 어디에 작성하나요? | [기능 변경 가이드](https://github.com/roomaround/roomaround-be/blob/main/docs/development.md) |
+| 어느 모듈까지 호출할 수 있나요? | [ADR 0001](https://github.com/roomaround/roomaround-be/wiki/ADR-0001)과 [모듈 경계 테스트](https://github.com/roomaround/roomaround-be/blob/develop/src/test/kotlin/com/roomaround/ArchitectureTest.kt) |
+| HTTP 응답과 DB 연결을 어떻게 검증하나요? | [서버 통합 테스트](https://github.com/roomaround/roomaround-be/blob/develop/src/test/kotlin/com/roomaround/RoomaroundApplicationTests.kt) |
+| 새 API나 마이그레이션은 어디에 작성하나요? | [기능 변경 가이드](https://github.com/roomaround/roomaround-be/blob/develop/docs/development.md) |
 
 ## 3. 첫 변경 제출하기
 
-`./gradlew build`로 정적 분석, 테스트와 패키징을 실행합니다. Docker 없이 일부만 확인하는 방법은 [README](https://github.com/roomaround/roomaround-be#검증)에 있습니다. [작업 기록 작성법](https://github.com/roomaround/roomaround-be/tree/main/docs/tasks)과 [Kotlin 검사 도구 충돌 사례](https://github.com/roomaround/roomaround-be/blob/main/docs/tasks/2026-12-12-kotlin-tools.md)를 참고해 변경 이유와 검증 결과를 남깁니다.
+[기여 가이드](https://github.com/roomaround/roomaround-be/blob/develop/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/42`에서 작업합니다. 복잡한 변경은 [인수 조건](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/4/spec.md)부터 정하고, 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/4/plan.md)를 참고하세요.
 
-[Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/main/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/main/docs/wiki/Home.md)
+`./gradlew build`로 정적 분석, 테스트와 패키징을 실행합니다. Docker 없이 일부만 확인하는 방법은 [README](https://github.com/roomaround/roomaround-be#검증)에 있습니다. [작업 기록 작성법](https://github.com/roomaround/roomaround-be/tree/develop/docs/tasks)과 [Kotlin 검사 도구 충돌 사례](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/2026-12-12-kotlin-tools.md)를 참고해 변경 이유와 검증 결과를 남깁니다.
+
+[Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/develop/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/develop/docs/wiki/Home.md)

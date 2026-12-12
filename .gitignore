@@ -44,3 +44,4 @@ out/
 *.pem
 *.key
 application-secrets.*
+.venv-docs/
