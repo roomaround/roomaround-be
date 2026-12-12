@@ -52,7 +52,7 @@
 
 Python 3.9 이상으로 저장소 루트에서 `python3 -B scripts/check_docs.py`를 실행한다. CI와 Wiki 게시 전에도 같은 검사를 실행한다.
 
-- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 외부 사이트는 호출하지 않는다.
+- 문서 제목과 경로, 저장소 내부 파일 링크, 생성하는 Wiki 목록과 ADR 링크를 확인한다. 저장소 파일은 상대 경로나 `develop` 링크로 연결한다. 외부 사이트는 호출하지 않는다.
 - 진행 중인 계획이 30일 동안 갱신되지 않으면 검사 시 경고한다. 완료된 계획에 미완료 항목이 남으면 실패한다.
 - JDK와 PostgreSQL 안내를 빌드, CI, Compose와 테스트 설정에 대조한다. 모듈 경계는 [ArchitectureTest](../../src/test/kotlin/com/roomaround/ArchitectureTest.kt)가 검사한다.
 

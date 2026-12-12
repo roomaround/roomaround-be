@@ -10,10 +10,18 @@ from render_wiki import REPO, ROOT, render
 
 
 def without_code(body):
-    # 코드 예시에 적힌 경로는 실제 링크가 아니다.
-    prose = re.sub(r"^ *(~~~|```).*?^ *\1", "", body, flags=re.M | re.S)
-    prose = re.sub(r"`[^`\n]+`", "", prose)
-    return prose
+    lines = []
+    fence = ""
+    for line in body.splitlines():
+        line = re.sub(r"^(?:[ \t]*>[ \t]?)+", "", line)
+        if fence:
+            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
+                fence = ""
+        elif opening := re.match(r"^[ \t]*(`{3,}|~{3,})", line):
+            fence = opening[1]
+        else:
+            lines.append(re.sub(r"`[^`\n]+`", "", line))
+    return "\n".join(lines)
 
 
 def check_plan(path, body):
@@ -33,19 +41,19 @@ def check_plan(path, body):
 
 def check_links(path, body, pages):
     prose = without_code(body)
-    links = re.findall(r"\]\(([^)\s]+)", prose)
-    links += re.findall(r"^ {0,3}\[[^\]\n]+\]:\s*<?([^>\s]+)", prose, re.M)
+    links = re.findall(r"\]\(\s*(<[^>\n]+>|[^)\s]+)", prose)
+    links += re.findall(r"^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]+>|\S+)", prose, re.M)
     for link in links:
+        link = link.removeprefix("<").removesuffix(">")
         url = urlsplit(link)
         target = unquote(url.path)
         if link.startswith(REPO + "/"):
             relative = target.removeprefix(urlsplit(REPO).path + "/")
-            if relative.startswith(("blob/main/", "tree/main/")) and (
-                path.parent == pages or path.parent == ROOT / "docs/wiki"
-            ):
-                raise ValueError(f"{path}: Wiki에서 develop을 연결하세요. {link}")
-            if relative.startswith(("blob/develop/", "tree/develop/")):
-                dest = ROOT / relative.split("/", 2)[2]
+            if relative.startswith(("blob/", "tree/")):
+                branch, _, local = relative.partition("/")[2].partition("/")
+                if branch != "develop":
+                    raise ValueError(f"{path}: 저장소 파일은 develop 또는 상대 경로로 연결하세요. {link}")
+                dest = ROOT / local
             elif re.fullmatch(r"wiki/(Home|Records|ADR-.+)", relative):
                 dest = pages / (relative[5:] + ".md")
             else:

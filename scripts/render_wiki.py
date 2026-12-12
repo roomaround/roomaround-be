@@ -1,4 +1,5 @@
 # 저장소의 온보딩 안내, ADR 본문과 작업 기록 목록을 Wiki 페이지로 변환한다.
+import os
 import re
 import sys
 from pathlib import Path
@@ -63,4 +64,6 @@ def render(output):
 
 
 if __name__ == "__main__":
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        sys.exit("Wiki 게시는 develop에서 check_docs.py로 실행하세요.")
     render(Path(sys.argv[1]))
