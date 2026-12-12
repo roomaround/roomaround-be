@@ -1,6 +1,6 @@
 # 도메인 경계와 논리 ERD 검토 계획
 
-[이슈 #6](https://github.com/roomaround/roomaround-be/issues/6) · `docs/6`
+[이슈 #6](https://github.com/roomaround/roomaround-be/issues/6) · `feat/6`
 
 상태: 완료 · 갱신: 2026-12-13
 
@@ -21,7 +21,7 @@
 
 2026-12-13 · 투표를 끝낸 사람과 아직 제출하지 않은 사람이 같은 파티에 있다. 파티의 진행 단계와 현재 사용자의 할 일을 각각 계산한다.
 
-2026-12-13 · 설계 검토 중 구현까지 범위를 넓혔다. 기존 PR의 검토 이력을 유지하기 위해 `docs/6`에서 계속 작업한다.
+2026-12-13 · 설계에 도메인 구현과 PostgreSQL 통합 테스트가 추가되어 작업 브랜치 이름을 `docs/6`에서 `feat/6`으로 변경했다. 변경 전 기록은 [PR #9](https://github.com/roomaround/roomaround-be/pull/9)에서 볼 수 있다.
 
 ## 검증 결과와 한계
 
