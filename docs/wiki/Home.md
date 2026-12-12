@@ -31,6 +31,8 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 
 ## 3. 첫 변경 제출하기
 
+[기여 가이드](https://github.com/roomaround/roomaround-be/blob/main/CONTRIBUTING.md)에서 작업 유형을 확인하고 이 저장소의 이슈 번호로 브랜치를 만듭니다. 예를 들어 이슈 #42의 새 기능은 `feat/42`에서 작업합니다. 여러 단계로 진행한다면 [계획 예시](https://github.com/roomaround/roomaround-be/blob/main/docs/tasks/4/plan.md)를 참고하세요.
+
 `./gradlew build`로 정적 분석, 테스트와 패키징을 실행합니다. Docker 없이 일부만 확인하는 방법은 [README](https://github.com/roomaround/roomaround-be#검증)에 있습니다. [작업 기록 작성법](https://github.com/roomaround/roomaround-be/tree/main/docs/tasks)과 [Kotlin 검사 도구 충돌 사례](https://github.com/roomaround/roomaround-be/blob/main/docs/tasks/2026-12-12-kotlin-tools.md)를 참고해 변경 이유와 검증 결과를 남깁니다.
 
 [Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/main/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/main/docs/wiki/Home.md)

@@ -11,7 +11,7 @@
 - `src/main/kotlin/com/roomaround` 바로 아래에 기능을 소유한 패키지를 둔다. 다른 모듈의 내부 클래스나 저장소를 직접 호출하지 않는다.
 - 새 소스 파일의 첫 줄에 역할을 한국어 주석으로 작성한다. 설정과 생성 파일은 제외한다.
 - API 변경 시 요청·응답과 실패 조건을 함께 테스트한다. 적용한 Flyway SQL은 보존하고 후속 버전을 추가한다.
-- 브랜치는 `feat/<작업명>` 등을 사용하고 `main`을 대상으로 한다. 커밋은 `feat: 파티 초대 수락 처리`처럼 변경 목적별로 나눈다.
+- [협업 규칙](CONTRIBUTING.md)을 따른다. 해당 저장소의 GitHub 이슈를 확인하고 최신 `main`에서 `{타입}/{이슈 번호}`로 분기한다. 예시는 `feat/42`, `fix/43`, `release/44`다. 번호를 임의로 정하지 않는다.
 
 ## 검증
 
@@ -21,7 +21,8 @@
 
 ## 태스크 기록과 Wiki
 
-- 태스크를 시작할 때 [작업 기록 작성법](docs/tasks/README.md)에 따라 `docs/tasks/YYYY-MM-DD-주제.md`에 문제와 완료 조건을 적는다. 구현 중 판단과 실패 사례, 완료 시 검증 결과와 한계를 보완해 같은 변경에 포함한다.
+- [작업 문서 기준](docs/tasks/README.md)에 따라 설계가 필요하면 `docs/tasks/{번호}/design.md`, 다단계 구현이나 인수인계에는 같은 폴더의 `plan.md`를 작성하고 검증까지 갱신한다. 단순 변경은 이슈와 PR에만 기록한다.
+- PR 전 독립 리뷰 결과를 확인한다. PR은 이슈 제목과 같은 제목으로 `main`에 보내고 `Closes #번호`, 작업자, 변경 라벨, 검증 근거를 확인한다. 릴리즈에는 [릴리즈 PR 양식](.github/PULL_REQUEST_TEMPLATE/release.md)을 쓴다.
 - 장기 설계 결정은 `docs/decisions/NNNN-주제.md`, 첫 실행이나 프로젝트 구조 변경은 `docs/wiki/Home.md`에도 반영한다. Wiki의 자동 생성 페이지를 직접 편집하지 않는다.
 - `python3 scripts/render_wiki.py "$(mktemp -d)"`로 생성을 검증한다. 게시를 요청받은 경우 `main` 반영 뒤 Publish Wiki 실행 결과와 게시 페이지를 확인한다.
 
