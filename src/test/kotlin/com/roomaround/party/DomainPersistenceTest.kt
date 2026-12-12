@@ -1,0 +1,303 @@
+// 독립 트랜잭션에서 PostgreSQL 제약, 동시 쓰기와 사용자별 조회 결과를 확인한다.
+package com.roomaround.party
+
+import com.roomaround.TestcontainersConfiguration
+import com.roomaround.catalog.Catalog
+import com.roomaround.catalog.Theme
+import com.roomaround.catalog.ThemeId
+import com.roomaround.catalog.Venue
+import com.roomaround.catalog.VenueId
+import com.roomaround.community.Community
+import com.roomaround.community.PostDraft
+import com.roomaround.community.ReportTarget
+import com.roomaround.member.Consent
+import com.roomaround.member.Identity
+import com.roomaround.member.Member
+import com.roomaround.member.MemberId
+import com.roomaround.member.Members
+import com.roomaround.member.Preferences
+import com.roomaround.notification.Inbox
+import com.roomaround.play.Performance
+import com.roomaround.play.PlayRecords
+import com.roomaround.view.PartyViews
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+@Import(TestcontainersConfiguration::class)
+@SpringBootTest(properties = ["springdoc.api-docs.enabled=true"])
+class DomainPersistenceTest {
+    @Autowired private lateinit var members: Members
+
+    @Autowired private lateinit var catalog: Catalog
+
+    @Autowired private lateinit var parties: Parties
+
+    @Autowired private lateinit var chat: PartyChat
+
+    @Autowired private lateinit var inbox: Inbox
+
+    @Autowired private lateinit var community: Community
+
+    @Autowired private lateinit var records: PlayRecords
+
+    @Autowired private lateinit var views: PartyViews
+
+    @Autowired private lateinit var db: JdbcTemplate
+
+    @Autowired private lateinit var manager: PlatformTransactionManager
+
+    private val owner by lazy { member() }
+    private val guest by lazy { member() }
+    private val id by lazy { parties.create(owner, 2) }
+    private val venue = Venue(VenueId(UUID.randomUUID()), "지점", "서울")
+    private val themes by lazy {
+        catalog.register(venue)
+        List(3) {
+            val theme = Theme(ThemeId(UUID.randomUUID()), venue.id, "테마 $it")
+            catalog.register(theme)
+            assertEquals(theme, catalog.theme(theme.id))
+            theme.id
+        }
+    }
+
+    private fun member(): MemberId {
+        val id = MemberId(UUID.randomUUID())
+        members.register(Identity("test", id.value.toString()), Member(id, id.value.toString()))
+        return id
+    }
+
+    private fun join() {
+        parties.answer(guest, parties.invite(id, owner, guest).id, Reply.ACCEPTED)
+    }
+
+    private fun start(): UUID {
+        join()
+        val round = parties.recommend(id, owner, themes)
+        parties.startVote(id, owner, round.roundId)
+        return round.roundId
+    }
+
+    @Test
+    fun `같은 소셜 식별자를 두 번 등록하면 뒤의 회원 생성도 취소한다`() {
+        val identity = Identity("test", owner.value.toString())
+        val duplicate = Member(MemberId(UUID.randomUUID()), UUID.randomUUID().toString())
+        assertThrows<DataIntegrityViolationException> { members.register(identity, duplicate) }
+        assertEquals(owner, members.find(identity)?.id)
+        members.register(Identity("other", identity.subject), duplicate)
+        members.recordConsent(owner, Consent("terms", "v1", true))
+        members.bookmark(owner, themes.first(), true)
+        members.bookmark(owner, themes.first(), true)
+        assertEquals(setOf(themes.first()), members.bookmarks(owner))
+        val preference = Preferences(setOf("추리"), setOf("보통"), "낮음", setOf(venue.region))
+        members.setPreferences(owner, preference)
+        assertEquals(preference, members.preferences(owner))
+        assertThrows<DataIntegrityViolationException> {
+            members.setPreferences(owner, preference.copy(regions = setOf(UUID.randomUUID().toString())))
+        }
+        assertEquals(preference, members.preferences(owner))
+        members.bookmark(owner, themes.first(), false)
+        assertTrue(members.bookmarks(owner).isEmpty())
+    }
+
+    @Test
+    fun `읽음 거절과 수락은 별개이며 초대받지 않은 회원은 응답하거나 채팅할 수 없다`() {
+        val invite = parties.invite(id, owner, guest)
+        val other = member()
+        inbox.read(other, invite.id)
+        assertNull(inbox.list(guest).single().readAt)
+        inbox.read(guest, invite.id)
+        assertNotNull(inbox.list(guest).single().readAt)
+        assertThrows<IllegalArgumentException> { parties.answer(other, invite.id, Reply.ACCEPTED) }
+        assertThrows<IllegalArgumentException> { chat.messages(id, other) }
+        assertThrows<IllegalArgumentException> { chat.send(id, guest, "참여 전") }
+        parties.answer(guest, invite.id, Reply.DECLINED)
+        assertThrows<IllegalStateException> { parties.answer(guest, invite.id, Reply.ACCEPTED) }
+        assertEquals(PartyStage.RECRUITING, parties.status(id, owner).stage)
+        assertEquals(1, parties.status(id, owner).memberCount)
+        join()
+        chat.send(id, guest, "안녕")
+        assertEquals(Message(guest, "안녕"), chat.messages(id, owner).single())
+    }
+
+    @Test
+    fun `마지막 자리 수락이 경합하면 한 명만 추가되고 재시도해도 알림은 한 건이다`() {
+        val invites = listOf(guest, member()).map { parties.invite(id, owner, it) }
+        val results = concurrently(invites) { parties.answer(it.recipient, it.id, Reply.ACCEPTED) }
+        val success = results.single { it.isSuccess }.getOrThrow()
+        assertTrue(results.single { it.isFailure }.exceptionOrNull() is IllegalStateException)
+        assertEquals(success, parties.answer(success.recipient, success.id, Reply.ACCEPTED))
+        assertEquals(2, parties.status(id, owner).memberCount)
+        assertEquals("ACCEPTED", inbox.list(owner).single().kind)
+    }
+
+    @Test
+    fun `오래된 추천 응답과 유효하지 않은 후보는 현재 회차를 바꾸지 못한다`() {
+        join()
+        val first = parties.recommend(id, owner, themes)
+        val next = parties.recommend(id, owner, themes, first.roundId)
+        assertThrows<IllegalStateException> { parties.recommend(id, owner, themes, first.roundId) }
+        assertThrows<IllegalStateException> { parties.startVote(id, owner, first.roundId) }
+        assertThrows<DataIntegrityViolationException> {
+            parties.recommend(id, owner, themes.drop(1) + ThemeId(UUID.randomUUID()), next.roundId)
+        }
+        parties.startVote(id, owner, next.roundId)
+        assertThrows<IllegalStateException> { parties.recommend(id, owner, themes, next.roundId) }
+        assertThrows<IllegalArgumentException> { parties.vote(id, owner, first.roundId, themes.first()) }
+        assertThrows<DataIntegrityViolationException> {
+            db.update(
+                "insert into ballot(round_id,member_id,theme_id) values (?,?,?)",
+                next.roundId,
+                owner.value,
+                UUID.randomUUID(),
+            )
+        }
+        assertEquals(next.roundId, parties.status(id, owner).recommendation?.roundId)
+    }
+
+    @Test
+    fun `개인별 투표 여부를 분리하고 동률이면 파티장이 한 번만 확정한다`() {
+        val round = start()
+        assertEquals(PollResult.Voting, parties.vote(id, owner, round, themes.first()))
+        assertEquals(PartyStage.VOTING, views.forMember(id, owner).status.stage)
+        assertFalse(views.forMember(id, owner).status.needsVote)
+        assertTrue(views.forMember(id, guest).status.needsVote)
+        assertThrows<IllegalStateException> { parties.vote(id, owner, round, themes.last()) }
+        assertTrue(parties.vote(id, guest, round, themes.last()) is PollResult.Tie)
+        assertThrows<IllegalArgumentException> { parties.breakTie(id, guest, themes.first()) }
+        assertThrows<IllegalArgumentException> { parties.breakTie(id, owner, themes[1]) }
+        parties.breakTie(id, owner, themes.last())
+        assertThrows<IllegalStateException> { parties.breakTie(id, owner, themes.first()) }
+        assertEquals(PollResult.Selected(themes.last()), parties.status(id, guest).result)
+    }
+
+    @Test
+    fun `마감 이후 제출은 거절하고 동시 집계 시 기존 표로 한 번만 선정한다`() {
+        val round = start()
+        parties.vote(id, owner, round, themes.first())
+        db.update("update poll set started_at=clock_timestamp()-interval '5 days' where round_id=?", round)
+        assertThrows<IllegalStateException> { parties.vote(id, guest, round, themes.last()) }
+        val results = concurrently(listOf(owner, guest)) { checkNotNull(parties.status(id, it).result) }
+        results.forEach { assertEquals(PollResult.Selected(themes.first()), it.getOrThrow()) }
+        assertEquals(1, db.queryForObject("select count(*) from selection where party_id=?", Int::class.java, id.value))
+    }
+
+    @Test
+    fun `예약을 확정하지 않았거나 일정이 미래라면 후기 등록을 거절한다`() {
+        val round = start()
+        parties.vote(id, owner, round, themes.first())
+        parties.vote(id, guest, round, themes.first())
+        val draft = PostDraft(UUID.randomUUID(), "제목", "본문")
+        assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
+        val future = BookingDetails(venue.name, Instant.parse("2100-01-01T00:00:00Z"), null)
+        assertThrows<IllegalArgumentException> { parties.confirm(id, guest, future) }
+        parties.confirm(id, owner, future)
+        assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
+        assertTrue(community.reviews(themes.first()).isEmpty())
+    }
+
+    @Test
+    fun `후기 중복 요청은 같은 게시글로 연결하고 플레이 기록은 작성자만 본다`() {
+        val round = start()
+        parties.vote(id, guest, round, themes.first())
+        parties.vote(id, owner, round, themes.first())
+        val details = BookingDetails(venue.name, Instant.EPOCH, null)
+        parties.confirm(id, owner, details)
+        val draft = PostDraft(UUID.randomUUID(), "제목", "본문")
+        val stranger = member()
+        assertThrows<IllegalArgumentException> { community.publish(stranger, draft, id) }
+        val posts = concurrently(listOf(draft, draft)) { community.publish(owner, it, id) }
+        val post = posts.map { it.getOrThrow() }.distinct().single()
+        assertEquals(post, community.find(post.id))
+        assertEquals(post, community.reviews(themes.first()).single())
+        assertThrows<IllegalArgumentException> { community.publish(owner, draft.copy(title = "변경"), id) }
+        assertTrue(views.forMember(id, guest).needsReview)
+        assertFalse(views.forMember(id, owner).needsReview)
+        assertTrue(records.list(owner).isEmpty())
+        val performance = Performance(100, 50, 1)
+        records.record(owner, id, performance)
+        assertTrue(records.list(guest).isEmpty())
+        assertEquals(details, records.list(owner).single().details)
+        records.recordManual(guest, details, performance)
+        assertNull(records.list(guest).single().party)
+        community.comment(guest, post.id, "댓글")
+        community.report(guest, ReportTarget.Article(post.id), "신고 사유")
+        assertEquals(1, community.reviews(themes.first()).size)
+    }
+
+    @Test
+    fun `무투표로 종료되면 예약을 만들 수 없고 빈 표로 당선자를 만들지 않는다`() {
+        val round = start()
+        db.update("update poll set started_at=clock_timestamp()-interval '6 days' where round_id=?", round)
+        assertEquals(PartyStage.INVALID, parties.status(id, owner).stage)
+        assertThrows<IllegalStateException> {
+            parties.confirm(id, owner, BookingDetails(venue.name, Instant.EPOCH, 2))
+        }
+        assertEquals(PartyStage.INVALID, parties.status(id, guest).stage)
+    }
+
+    @Test
+    fun `마지막 제출과 집계가 경합해도 동일한 테마를 확정한다`() {
+        val round = start()
+        parties.vote(id, owner, round, themes.first())
+        val outcomes =
+            concurrently(listOf(owner, guest)) {
+                if (it == guest) {
+                    parties.vote(id, it, round, themes.first())
+                } else {
+                    checkNotNull(parties.status(id, it).result)
+                }
+            }
+        val selected = PollResult.Selected(themes.first())
+        assertTrue(outcomes.first().getOrThrow() in setOf(PollResult.Voting, selected))
+        assertEquals(selected, outcomes.last().getOrThrow())
+        assertEquals(selected, parties.status(id, guest).result)
+    }
+
+    private fun <T, R : Any> concurrently(
+        inputs: List<T>,
+        action: (T) -> R,
+    ): List<Result<R>> {
+        val barrier = CyclicBarrier(inputs.size)
+        val pool = Executors.newFixedThreadPool(inputs.size)
+        try {
+            val tasks =
+                inputs.map { input ->
+                    pool.submit<Result<R>> {
+                        runCatching {
+                            checkNotNull(
+                                TransactionTemplate(manager).execute {
+                                    db.queryForObject("select pg_backend_pid()", Int::class.java)
+                                    barrier.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                                    action(input)
+                                },
+                            )
+                        }
+                    }
+                }
+            return tasks.map { it.get(TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT_SECONDS = 10L
+    }
+}

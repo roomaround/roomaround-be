@@ -1,0 +1,83 @@
+// 확정된 예약 정보 또는 직접 입력한 매장과 일정을 기록 작성자에게만 제공한다.
+package com.roomaround.play.internal
+
+import com.roomaround.member.MemberId
+import com.roomaround.party.BookingDetails
+import com.roomaround.party.Parties
+import com.roomaround.party.PartyId
+import com.roomaround.play.Performance
+import com.roomaround.play.PlayRecord
+import com.roomaround.play.PlayRecords
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.sql.Timestamp
+import java.util.UUID
+
+@Service
+@Transactional
+internal class PostgresPlayRecords(
+    private val db: JdbcTemplate,
+    private val parties: Parties,
+) : PlayRecords {
+    override fun record(
+        actor: MemberId,
+        party: PartyId,
+        performance: Performance,
+    ): UUID = save(actor, party, parties.reviewBooking(party, actor).details, performance)
+
+    override fun recordManual(
+        actor: MemberId,
+        details: BookingDetails,
+        performance: Performance,
+    ): UUID = save(actor, null, details, performance)
+
+    private fun save(
+        actor: MemberId,
+        party: PartyId?,
+        details: BookingDetails,
+        performance: Performance,
+    ): UUID {
+        val id = UUID.randomUUID()
+        db.update(
+            """insert into play_record(id,member_id,party_id,venue_name,played_at,headcount,
+               elapsed_seconds,remaining_seconds,hints) values (?,?,?,?,?,?,?,?,?)""",
+            id,
+            actor.value,
+            party?.value,
+            details.venueName,
+            Timestamp.from(details.scheduledAt),
+            details.headcount,
+            performance.elapsedSeconds,
+            performance.remainingSeconds,
+            performance.hints,
+        )
+        return id
+    }
+
+    override fun list(actor: MemberId): List<PlayRecord> =
+        db.query(
+            "select * from play_record where member_id=? order by played_at desc,id",
+            { row, _ ->
+                val details =
+                    BookingDetails(
+                        row.getString("venue_name"),
+                        row.getTimestamp("played_at").toInstant(),
+                        row.getObject("headcount", Int::class.javaObjectType),
+                    )
+                val performance =
+                    Performance(
+                        row.getInt("elapsed_seconds"),
+                        row.getInt("remaining_seconds"),
+                        row.getInt("hints"),
+                    )
+                PlayRecord(
+                    row.getObject("id", UUID::class.java),
+                    row.getObject("party_id", UUID::class.java)?.let(::PartyId),
+                    details,
+                    performance,
+                )
+            },
+            actor.value,
+        )
+}
