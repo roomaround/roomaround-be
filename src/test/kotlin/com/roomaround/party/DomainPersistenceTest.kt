@@ -49,6 +49,8 @@ class DomainPersistenceTest {
 
     @Autowired private lateinit var parties: Parties
 
+    @Autowired private lateinit var invitations: Invitations
+
     @Autowired private lateinit var chat: PartyChat
 
     @Autowired private lateinit var inbox: Inbox
@@ -84,7 +86,7 @@ class DomainPersistenceTest {
     }
 
     private fun join() {
-        parties.answer(guest, parties.invite(id, owner, guest).id, Reply.ACCEPTED)
+        invitations.answer(guest, invitations.invite(id, owner, guest).id, Reply.ACCEPTED)
     }
 
     private fun start(): UUID {
@@ -118,31 +120,45 @@ class DomainPersistenceTest {
 
     @Test
     fun `읽음 거절과 수락은 별개이며 초대받지 않은 회원은 응답하거나 채팅할 수 없다`() {
-        val invite = parties.invite(id, owner, guest)
+        val invite = invitations.invite(id, owner, guest)
         val other = member()
         inbox.read(other, invite.id)
         assertNull(inbox.list(guest).single().readAt)
         inbox.read(guest, invite.id)
         assertNotNull(inbox.list(guest).single().readAt)
-        assertThrows<IllegalArgumentException> { parties.answer(other, invite.id, Reply.ACCEPTED) }
+        assertThrows<IllegalArgumentException> { invitations.answer(other, invite.id, Reply.ACCEPTED) }
         assertThrows<IllegalArgumentException> { chat.messages(id, other) }
         assertThrows<IllegalArgumentException> { chat.send(id, guest, "참여 전") }
-        parties.answer(guest, invite.id, Reply.DECLINED)
-        assertThrows<IllegalStateException> { parties.answer(guest, invite.id, Reply.ACCEPTED) }
+        invitations.answer(guest, invite.id, Reply.DECLINED)
+        assertEquals(
+            Reply.DECLINED,
+            inbox
+                .list(guest)
+                .single()
+                .invitation.reply,
+        )
+        assertTrue(invitations.findForMember(other, setOf(invite.id)).isEmpty())
+        assertThrows<IllegalStateException> { invitations.answer(guest, invite.id, Reply.ACCEPTED) }
         assertEquals(PartyStage.RECRUITING, parties.status(id, owner).stage)
         assertEquals(1, parties.status(id, owner).memberCount)
         join()
         chat.send(id, guest, "안녕")
-        assertEquals(Message(guest, "안녕"), chat.messages(id, owner).single())
+        chat.send(id, owner, "반가워")
+        val latest = chat.messages(id, guest, limit = 1).single()
+        assertEquals("반가워", latest.body)
+        val previous = chat.messages(id, owner, before = latest.id).single()
+        assertEquals(guest, previous.author)
+        assertEquals("안녕", previous.body)
+        assertThrows<IllegalArgumentException> { chat.messages(id, owner, limit = 0) }
     }
 
     @Test
     fun `마지막 자리 수락이 경합하면 한 명만 추가되고 재시도해도 알림은 한 건이다`() {
-        val invites = listOf(guest, member()).map { parties.invite(id, owner, it) }
-        val results = concurrently(invites) { parties.answer(it.recipient, it.id, Reply.ACCEPTED) }
+        val invites = listOf(guest, member()).map { invitations.invite(id, owner, it) }
+        val results = concurrently(invites) { invitations.answer(it.recipient, it.id, Reply.ACCEPTED) }
         val success = results.single { it.isSuccess }.getOrThrow()
         assertTrue(results.single { it.isFailure }.exceptionOrNull() is IllegalStateException)
-        assertEquals(success, parties.answer(success.recipient, success.id, Reply.ACCEPTED))
+        assertEquals(success, invitations.answer(success.recipient, success.id, Reply.ACCEPTED))
         assertEquals(2, parties.status(id, owner).memberCount)
         assertEquals("ACCEPTED", inbox.list(owner).single().kind)
     }

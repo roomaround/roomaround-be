@@ -25,7 +25,6 @@ internal class PostgresParties(
     private val db: JdbcTemplate,
     private val parties: PartyStore,
     private val polls: PollStore,
-    private val events: ApplicationEventPublisher,
 ) : Parties {
     override fun create(
         owner: MemberId,
@@ -36,45 +35,6 @@ internal class PostgresParties(
         db.update("insert into party(id,owner_id,capacity) values (?,?,?)", id, owner.value, capacity)
         db.update("insert into participant(party_id,member_id) values (?,?)", id, owner.value)
         return PartyId(id)
-    }
-
-    override fun invite(
-        id: PartyId,
-        actor: MemberId,
-        recipient: MemberId,
-    ): Invitation {
-        val party = parties.lock(id)
-        party.requireOwner(actor)
-        party.requireVacancy(recipient)
-        val invitation = Invitation(UUID.randomUUID(), id, actor, recipient)
-        db.update(
-            "insert into invitation(id,party_id,recipient_id) values (?,?,?)",
-            invitation.id,
-            id.value,
-            recipient.value,
-        )
-        events.publishEvent(invitation)
-        return invitation
-    }
-
-    override fun answer(
-        actor: MemberId,
-        invitationId: UUID,
-        reply: Reply,
-    ): Invitation {
-        val id = db.queryForObject("select party_id from invitation where id=?", UUID::class.java, invitationId)
-        val party = parties.lock(PartyId(checkNotNull(id)))
-        val original = parties.invitation(party, invitationId)
-        val answer = original.answeredBy(actor, reply)
-        if (original.reply == null) {
-            if (reply == Reply.ACCEPTED) {
-                party.requireVacancy(actor)
-                db.update("insert into participant(party_id,member_id) values (?,?)", id, actor.value)
-            }
-            db.update("update invitation set reply=? where id=?", reply.name, invitationId)
-            events.publishEvent(answer)
-        }
-        return answer
     }
 
     override fun recommend(

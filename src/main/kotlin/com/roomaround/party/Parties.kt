@@ -11,18 +11,6 @@ interface Parties {
         capacity: Int,
     ): PartyId
 
-    fun invite(
-        id: PartyId,
-        actor: MemberId,
-        recipient: MemberId,
-    ): Invitation
-
-    fun answer(
-        actor: MemberId,
-        invitationId: UUID,
-        reply: Reply,
-    ): Invitation
-
     fun recommend(
         id: PartyId,
         actor: MemberId,
@@ -66,6 +54,25 @@ interface Parties {
     ): PartyStatus
 }
 
+interface Invitations {
+    fun invite(
+        id: PartyId,
+        actor: MemberId,
+        recipient: MemberId,
+    ): Invitation
+
+    fun answer(
+        actor: MemberId,
+        invitationId: UUID,
+        reply: Reply,
+    ): Invitation
+
+    fun findForMember(
+        actor: MemberId,
+        ids: Set<UUID>,
+    ): Map<UUID, Invitation>
+}
+
 interface PartyChat {
     fun send(
         id: PartyId,
@@ -76,10 +83,13 @@ interface PartyChat {
     fun messages(
         id: PartyId,
         actor: MemberId,
+        before: Long = Long.MAX_VALUE,
+        limit: Int = 50,
     ): List<Message>
 }
 
 data class Message(
+    val id: Long,
     val author: MemberId,
     val body: String,
 )

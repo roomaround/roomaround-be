@@ -9,7 +9,7 @@
 [첫 마이그레이션](../../../src/main/resources/db/migration/V1__roomaround_domains.sql)에 스키마를 정의했다. 모듈 루트가 Kotlin 호출 계약을 제공하고 각 모듈의 내부 구현이 Spring JDBC로 소유 테이블만 읽고 쓴다. DB 제약과 매핑은 [PostgreSQL 통합 테스트](../../../src/test/kotlin/com/roomaround/party/DomainPersistenceTest.kt)에서 확인한다. Hibernate 검증은 JDBC 쿼리를 검사하지 않는다.
 
 - [Catalog](../../../src/main/kotlin/com/roomaround/catalog/Catalog.kt)와 [Members](../../../src/main/kotlin/com/roomaround/member/Members.kt)는 지점과 테마, 소셜 식별자와 회원, 약관 이력, 취향과 보관함을 저장한다. 지역은 지점을 등록할 때 코드를 추가한다. 인증 및 가입 완료 판정은 포함하지 않는다.
-- [Parties](../../../src/main/kotlin/com/roomaround/party/Parties.kt)는 파티 생성, 지명 초대, 참여자 채팅, 추천 결과 저장, 투표와 수기 예약 확정을 제공한다. 파티장에게 초대·추천·투표 시작·동률 결정·예약 확정을 맡기는 가정으로 구현했다. 추천기는 후보 세 개를 외부에서 전달하며, 재추천 시 직전 회차 ID를 확인한다. 링크 초대, 인원 변경, 재투표와 자동 추출은 후속 범위다.
+- [Parties](../../../src/main/kotlin/com/roomaround/party/Parties.kt)는 파티 생성, 지명 초대, 참여자 채팅, 추천 결과 저장, 투표와 수기 예약 확정을 제공한다. 파티장에게 초대·추천·투표 시작·동률 결정·예약 확정을 맡기는 가정으로 구현했다. 현재는 외부에서 후보 세 개를 전달받고, 재추천 시 직전 회차 ID를 확인한다. 링크 초대, 인원 변경, 재투표와 자동 추출은 후속 범위다.
 - [Inbox](../../../src/main/kotlin/com/roomaround/notification/Inbox.kt)는 초대와 응답 알림의 읽음 상태를 관리한다. [Community](../../../src/main/kotlin/com/roomaround/community/Community.kt)는 일반 글, 예약에 연결된 후기, 댓글과 신고를 저장한다. [PlayRecords](../../../src/main/kotlin/com/roomaround/play/PlayRecords.kt)는 공개 글과 별개로 개인 기록을 관리한다.
 - [PartyViews](../../../src/main/kotlin/com/roomaround/view/PartyView.kt)는 파티 하나의 진행 단계, 개인별 투표와 후기 필요 여부를 합친다. 예약 일시가 지난 시점을 후기 개방 기준으로 가정한다. 실제 참석 여부는 판정하지 않는다.
 
@@ -61,7 +61,7 @@ flowchart LR
 
 ## 2. 논리 ERD
 
-선은 데이터 간 관계다. 모듈을 건너는 선은 상대 ID를 가리키며 실제 외래 키는 V1에서 확인한다. 같은 이름은 같은 개체다. `o|`는 0 또는 1, `||`는 정확히 1, `o{`는 0개 이상을 뜻한다.
+선은 데이터 간 관계다. 모듈을 건너는 선은 상대 ID를 가리키며 실제 외래 키는 V1에서 확인한다. 채팅은 파티 행을 잠그지 않고 참여 여부를 확인한 뒤 메시지 ID 역순으로 최대 100건씩 조회한다. [V2](../../../src/main/resources/db/migration/V2__party_message_cursor.sql)는 이 조회에 쓰는 인덱스를 추가한다. 같은 이름은 같은 개체다. `o|`는 0 또는 1, `||`는 정확히 1, `o{`는 0개 이상을 뜻한다.
 
 ### 가입과 탐색
 
@@ -138,7 +138,7 @@ erDiagram
 - `POST`는 글 종류, 작성자, 제목, 본문과 노출 상태를 갖는다. `REVIEW(post_id, theme_id, booking_id?)`는 연결 정보만 갖는다. 모집글이나 댓글 자체는 파티 참여 권한을 주지 않는다.
 - 파티 후기는 `party`가 사용자와 확정 일정을 검증해 돌려준 테마를 사용한다. `community`가 글과 후기 연결을 한 트랜잭션에 저장한다. 요청 키를 작성자별로 유일하게 보관해 재시도 때 같은 글을 돌려준다. 같은 키에 다른 내용은 거절한다.
 - `PLAY_RECORD`는 본인만 접근하며 예약 없이 직접 입력할 수도 있다. 매장·일시·인원과 소요 시간, 남은 시간, 힌트 수로 프레임을 만든다. 기록을 저장해도 공개 글이 생기지 않는다.
-- `REPORT`는 신고 대상 글 또는 회원 중 하나만 지정한다. `NOTIFICATION`은 수신자와 이벤트 ID의 조합으로 중복을 제거하고 읽은 시각과 대상 ID를 둔다. 초대 상태는 조회 시 `party`에서 확인한다.
+- `REPORT`는 신고 대상 글 또는 회원 중 하나만 지정한다. `NOTIFICATION`은 수신자와 이벤트 ID의 조합으로 중복을 제거하고 읽은 시각과 대상 ID를 둔다. 조회 시 `Invitations.findForMember`가 발신자 또는 수신자인 초대의 현재 응답을 일괄 조회한다.
 
 ## 3. 파티가 어떻게 진행되는가?
 

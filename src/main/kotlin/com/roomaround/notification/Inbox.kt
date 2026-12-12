@@ -2,11 +2,12 @@
 package com.roomaround.notification
 
 import com.roomaround.member.MemberId
+import com.roomaround.party.Invitation
 import java.time.Instant
 import java.util.UUID
 
 data class Notice(
-    val invitationId: UUID,
+    val invitation: Invitation,
     val kind: String,
     val readAt: Instant?,
 )

@@ -5,6 +5,7 @@ import com.roomaround.member.MemberId
 import com.roomaround.notification.Inbox
 import com.roomaround.notification.Notice
 import com.roomaround.party.Invitation
+import com.roomaround.party.Invitations
 import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -13,6 +14,7 @@ import java.util.UUID
 @Service
 internal class PostgresInbox(
     private val db: JdbcTemplate,
+    private val invitations: Invitations,
 ) : Inbox {
     @EventListener
     fun notify(invitation: Invitation) {
@@ -26,18 +28,23 @@ internal class PostgresInbox(
         )
     }
 
-    override fun list(actor: MemberId): List<Notice> =
-        db.query(
-            "select invitation_id,kind,read_at from notification where recipient_id=?",
-            { row, _ ->
-                Notice(
-                    row.getObject("invitation_id", UUID::class.java),
-                    row.getString("kind"),
-                    row.getTimestamp("read_at")?.toInstant(),
-                )
-            },
-            actor.value,
-        )
+    override fun list(actor: MemberId): List<Notice> {
+        val rows =
+            db.query(
+                "select invitation_id,kind,read_at from notification where recipient_id=?",
+                { row, _ ->
+                    Triple(
+                        row.getObject("invitation_id", UUID::class.java),
+                        row.getString("kind"),
+                        row.getTimestamp("read_at")?.toInstant(),
+                    )
+                },
+                actor.value,
+            )
+        if (rows.isEmpty()) return emptyList()
+        val current = invitations.findForMember(actor, rows.map { it.first }.toSet())
+        return rows.map { (id, kind, readAt) -> Notice(current.getValue(id), kind, readAt) }
+    }
 
     override fun read(
         actor: MemberId,
