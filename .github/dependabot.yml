@@ -2,10 +2,18 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    assignees: [pp8817]
     schedule:
       interval: weekly
   - package-ecosystem: gradle
     directory: /
+    assignees: [pp8817]
+    groups:
+      kotlin-plugins:
+        patterns:
+          - "jvm"
+          - "plugin.spring"
+          - "plugin.jpa"
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
