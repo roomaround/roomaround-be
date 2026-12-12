@@ -1,0 +1,42 @@
+# 방방곳곳 백엔드
+
+[![Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)
+
+방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. 현재는 서버 실행과 검증 환경까지 구성했습니다. 첫 기능을 추가하기 전에는 OpenAPI의 `paths`가 비어 있습니다.
+
+## 로컬 실행
+
+JDK 21과 Docker Compose v2 이상이 필요합니다. 프로젝트의 Gradle Wrapper를 사용합니다.
+
+```sh
+docker compose up -d --wait postgres
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+| 확인할 항목 | 로컬 주소 | 기대 결과 |
+| --- | --- | --- |
+| 서버와 DB 연결 | [Health](http://localhost:8080/actuator/health) | `status`가 `UP` |
+| API 탐색 | [Swagger UI](http://localhost:8080/swagger-ui/index.html) | 문서 화면 |
+| API 계약 | [OpenAPI](http://localhost:8080/v3/api-docs) | OpenAPI 3 JSON |
+
+로컬 DB 포트는 `127.0.0.1:55432`입니다. 서버는 Ctrl+C로 종료하고 `docker compose down`으로 DB를 중지합니다. 데이터는 볼륨에 남습니다. 첫 마이그레이션을 추가하기 전에는 Flyway가 SQL 파일이 없다는 경고를 출력합니다.
+
+로컬 프로필 외에는 데이터베이스 주소와 인증 정보를 실행 환경에서 주입합니다. Swagger UI와 API 문서는 기본적으로 꺼져 있습니다.
+
+## 검증
+
+```sh
+# Docker 없이 정적 분석과 모듈 경계만 검사
+./gradlew ktlintCheck detektCheck test --tests '*ArchitectureTest'
+
+# Docker가 실행 중이면 별도 DB 준비 없이 전체 검증과 패키징
+./gradlew build
+```
+
+전체 테스트는 Testcontainers로 PostgreSQL 17을 띄웁니다. 실패하면 `build/reports/tests/test/index.html`에서 실패한 테스트를 확인하세요.
+
+## 개발 안내
+
+- [Agent 작업 규칙](AGENTS.md)과 [기능 변경 가이드](docs/development.md)
+- [단일 배포와 모듈 경계를 선택한 이유](docs/decisions/0001-modular-monolith.md)
+- [인프라 저장소](https://github.com/roomaround/roomaround-iac)
