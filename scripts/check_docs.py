@@ -6,27 +6,24 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
+import mistune
+
 from render_wiki import REPO, ROOT, render
 
 
-def without_code(body):
-    lines = []
-    fence = ""
-    for line in body.splitlines():
-        line = re.sub(r"^(?:[ \t]*>[ \t]?)+", "", line)
-        if fence:
-            if line.strip().startswith(fence) and not line.strip().strip(fence[0]):
-                fence = ""
-        elif opening := re.match(r"^[ \t]*(`{3,}|~{3,})", line):
-            fence = opening[1]
-        else:
-            lines.append(re.sub(r"`[^`\n]+`", "", line))
-    return "\n".join(lines)
+markdown = mistune.create_markdown(renderer="ast", plugins=["task_lists", "table"])
+
+
+def walk(nodes):
+    for node in nodes:
+        yield node
+        yield from walk(node.get("children", []))
 
 
 def check_plan(path, body):
-    body = without_code(body)
-    status = re.search(r"^상태: (진행 중|보류|완료) · 갱신: (\d{4}-\d{2}-\d{2})$", body, re.M)
+    tokens = list(walk(markdown(body)))
+    text = "\n".join(node["raw"] for node in tokens if node["type"] == "text")
+    status = re.search(r"^상태: (진행 중|보류|완료) · 갱신: (\d{4}-\d{2}-\d{2})$", text, re.M)
     if not status:
         raise ValueError(f"{path}: 상태와 갱신일을 확인하세요.")
     try:
@@ -35,22 +32,25 @@ def check_plan(path, body):
         raise ValueError(f"{path}: 잘못된 갱신일 {status[2]}") from error
     if status[1] == "진행 중" and date.today() - updated >= timedelta(days=30):
         print(f"::warning file={path.relative_to(ROOT)}::30일 이상 지난 계획입니다. 진행 상태를 확인하세요.")
-    if status[1] == "완료" and re.search(r"^[ \t]*(?:[-+*]|\d+[.)])\s+\[ \](?:\s|$)", body, re.M):
+    if status[1] == "완료" and any(
+        node["type"] == "task_list_item" and not node["attrs"]["checked"] for node in tokens
+    ):
         raise ValueError(f"{path}: 완료한 계획에 미완료 항목이 남았습니다.")
 
 
 def check_links(path, body, pages):
-    prose = without_code(body)
-    links = re.findall(r"\]\(\s*(<[^>\n]+>|[^)\s]+)", prose)
-    links += re.findall(r"^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]+>|\S+)", prose, re.M)
-    for link in links:
-        link = link.removeprefix("<").removesuffix(">")
+    nodes, state = markdown.parse(body)
+    links = {ref["url"] for ref in state.env["ref_links"].values()}
+    links.update(node["attrs"]["url"] for node in walk(nodes) if node["type"] in ("link", "image"))
+    for link in sorted(links):
         url = urlsplit(link)
         target = unquote(url.path)
         if link.startswith(REPO + "/"):
             relative = target.removeprefix(urlsplit(REPO).path + "/")
             if relative.startswith(("blob/", "tree/")):
                 branch, _, local = relative.partition("/")[2].partition("/")
+                if re.fullmatch(r"[0-9a-f]{40}", branch):
+                    continue  # 과거 커밋의 증빙은 현재 체크아웃으로 검증할 수 없다.
                 if branch != "develop":
                     raise ValueError(f"{path}: 저장소 파일은 develop 또는 상대 경로로 연결하세요. {link}")
                 dest = ROOT / local

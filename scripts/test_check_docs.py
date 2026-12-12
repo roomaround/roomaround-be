@@ -19,6 +19,18 @@ class DocumentChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_links(guide, f"[문서]({REPO}/blob/main/missing.md)", ROOT / "pages")
 
+    def test_reference_on_next_line(self):
+        with self.assertRaisesRegex(ValueError, "missing.md"):
+            check_links(ROOT / "README.md", "[spec]:\n missing.md", ROOT / "pages")
+
+    def test_quote_and_fence_boundaries(self):
+        path = ROOT / "docs/tasks/42/plan.md"
+        status = "상태: 완료 · 갱신: 2026-12-12\n"
+        check_plan(path, status + "```md\n> ```\n- [ ] 예시\n```")
+        for example in ("> ```md\n> 예시", "```sample```"):
+            with self.subTest(example=example), self.assertRaisesRegex(ValueError, "미완료"):
+                check_plan(path, status + example + "\n- [ ] 실제 작업")
+
     def test_completed_plan(self):
         path = ROOT / "docs/tasks/42/plan.md"
         status = "상태: 완료 · 갱신: 2026-12-12\n"

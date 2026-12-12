@@ -24,7 +24,7 @@
 - [작업 문서 기준](docs/tasks/README.md)에 따라 복잡한 변경은 구현 전에 `docs/tasks/{번호}/spec.md`에 인수 조건을 적는다. 설계 판단은 `design.md`, 다단계 구현과 인수인계는 `plan.md`에 남긴다. 단계마다 진행과 발견, 결정, 검증 결과를 갱신하고 마지막에 회고한다. 단순 변경은 이슈와 PR에만 기록한다.
 - PR 전 독립 리뷰 결과를 확인한다. 제목은 이슈 제목과 같게 쓰고 담당자·라벨·검증 근거를 확인한다. 일반 PR은 `develop`에 `Closes #번호`로 보낸다. QA 수정은 해당 릴리즈 브랜치에, 릴리즈·긴급 수정은 `main`에 `Refs #번호`로 보낸다. 릴리즈에는 [릴리즈 PR 양식](.github/PULL_REQUEST_TEMPLATE/release.md)을 쓴다.
 - 장기 설계 결정은 `docs/decisions/NNNN-주제.md`, 첫 실행이나 프로젝트 구조 변경은 `docs/wiki/Home.md`에도 반영한다. Wiki의 자동 생성 페이지를 직접 편집하지 않는다.
-- `python3 -B scripts/check_docs.py`로 문서와 Wiki 생성을 검증한다. 게시를 요청받은 경우 `develop` 반영 뒤 Publish Wiki 실행 결과와 게시 페이지를 확인한다.
+- [문서 검사](docs/tasks/README.md#문서-검사) 절차로 문서와 Wiki 생성을 검증한다. 게시를 요청받은 경우 `develop` 반영 뒤 Publish Wiki 실행 결과와 게시 페이지를 확인한다.
 
 ## Code Review Rules
 
