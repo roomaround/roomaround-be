@@ -19,6 +19,12 @@
 - Kotlin 변경은 `./gradlew ktlintCheck detektCheck`, 전체 검증은 Docker 환경에서 `./gradlew build`를 사용한다.
 - 완료 보고에는 실행한 검사와 미확인 범위를 구분한다. 로컬 결과와 CI, 배포 상태를 따로 알린다.
 
+## 태스크 기록과 Wiki
+
+- 태스크를 시작할 때 [작업 기록 작성법](docs/tasks/README.md)에 따라 `docs/tasks/YYYY-MM-DD-주제.md`에 문제와 완료 조건을 적는다. 구현 중 판단과 실패 사례, 완료 시 검증 결과와 한계를 보완해 같은 변경에 포함한다.
+- 장기 설계 결정은 `docs/decisions/NNNN-주제.md`, 첫 실행이나 프로젝트 구조 변경은 `docs/wiki/Home.md`에도 반영한다. Wiki의 자동 생성 페이지를 직접 편집하지 않는다.
+- `python3 scripts/render_wiki.py "$(mktemp -d)"`로 생성을 검증한다. 게시를 요청받은 경우 `main` 반영 뒤 Publish Wiki 실행 결과와 게시 페이지를 확인한다.
+
 ## Code Review Rules
 
 - 접근 주체의 권한, 중복 요청, 동시 쓰기, 실패 시 롤백을 바꾸는 코드에서 재현 가능한 문제를 먼저 찾는다.

@@ -1,0 +1,36 @@
+# 방방곳곳 백엔드
+
+방방곳곳은 방탈출을 함께할 사람을 찾고 플레이할 테마를 고르는 과정을 돕습니다. 이 저장소는 API 서버를 담당합니다. AWS 구성은 [인프라 Wiki](https://github.com/roomaround/roomaround-iac/wiki)에서, 서비스 소개와 출시 알림은 [랜딩 페이지 저장소](https://github.com/roomaround/roomaround-landing)에서 볼 수 있습니다.
+
+**처음 합류했다면** 서버를 한 번 띄운 뒤 아래의 테스트 두 개를 읽어 보세요. 이후 [설계 결정과 작업 기록](https://github.com/roomaround/roomaround-be/wiki/Records)에서 변경 배경을 확인할 수 있습니다.
+
+## 1. 로컬에서 서버 확인하기
+
+JDK 21과 Docker Compose를 준비합니다.
+
+```sh
+git clone https://github.com/roomaround/roomaround-be.git
+cd roomaround-be
+docker compose up -d --wait postgres
+./gradlew bootRun --args='--spring.profiles.active=local'
+```
+
+다른 터미널에서 `curl -fsS http://localhost:8080/actuator/health`를 실행합니다. `status`가 `UP`이면 서버와 DB가 연결된 상태입니다. [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 API를 탐색할 수 있습니다. 초기 세팅 단계에서는 업무 API가 없어 목록이 비어 있습니다.
+
+연결에 실패하면 `docker compose ps`에서 PostgreSQL의 상태와 포트 55432를 확인하세요. 종료할 때는 서버에서 Ctrl+C를 누르고 `docker compose down`을 실행합니다.
+
+## 2. 코드 경계 이해하기
+
+Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합니다. Flyway가 스키마를 변경하고 Hibernate가 매핑을 검증합니다. 기능은 `com.roomaround` 바로 아래의 패키지로 구분합니다.
+
+| 궁금한 점 | 먼저 읽을 곳 |
+| --- | --- |
+| 어느 모듈까지 호출할 수 있나요? | [ADR 0001](https://github.com/roomaround/roomaround-be/wiki/ADR-0001)과 [모듈 경계 테스트](https://github.com/roomaround/roomaround-be/blob/main/src/test/kotlin/com/roomaround/ArchitectureTest.kt) |
+| HTTP 응답과 DB 연결을 어떻게 검증하나요? | [서버 통합 테스트](https://github.com/roomaround/roomaround-be/blob/main/src/test/kotlin/com/roomaround/RoomaroundApplicationTests.kt) |
+| 새 API나 마이그레이션은 어디에 작성하나요? | [기능 변경 가이드](https://github.com/roomaround/roomaround-be/blob/main/docs/development.md) |
+
+## 3. 첫 변경 제출하기
+
+`./gradlew build`로 정적 분석, 테스트와 패키징을 실행합니다. Docker 없이 일부만 확인하는 방법은 [README](https://github.com/roomaround/roomaround-be#검증)에 있습니다. [작업 기록 작성법](https://github.com/roomaround/roomaround-be/tree/main/docs/tasks)과 [Kotlin 검사 도구 충돌 사례](https://github.com/roomaround/roomaround-be/blob/main/docs/tasks/2026-12-12-kotlin-tools.md)를 참고해 변경 이유와 검증 결과를 남깁니다.
+
+[Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/main/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/main/docs/wiki/Home.md)

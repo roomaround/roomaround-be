@@ -1,5 +1,7 @@
 # 방방곳곳 백엔드
 
+[처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-be/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-be/wiki/Records) · [작업 기록 작성법](docs/tasks/README.md)
+
 [![Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)
 
 방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. 현재는 서버 실행과 검증 환경까지 구성했습니다. 첫 기능을 추가하기 전에는 OpenAPI의 `paths`가 비어 있습니다.
