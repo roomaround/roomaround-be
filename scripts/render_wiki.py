@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "https://github.com/roomaround/roomaround-be"
 
 
-def documents(directory, pattern, *, reverse=True):
-    for path in sorted(directory.glob("*.md"), reverse=reverse):
+def documents(directory, pattern):
+    for path in sorted(directory.glob("*.md"), reverse=True):
         if path.name == "README.md":
             continue
         if not re.fullmatch(pattern, path.stem) or path.is_symlink():
@@ -17,10 +17,11 @@ def documents(directory, pattern, *, reverse=True):
         title = body.partition("\n")[0]
         if not title.startswith("# ") or not title[2:].strip():
             raise ValueError(f"첫 줄에 제목이 필요합니다: {path}")
-        yield path.stem, title[2:], body, f"{REPO}/blob/main/{path.relative_to(ROOT)}"
+        yield path.stem, title[2:], body, f"{REPO}/blob/develop/{path.relative_to(ROOT)}"
 
 
 def issue_records():
+    kinds = {"spec": "명세", "design": "설계", "plan": "계획"}
     tasks = ROOT / "docs/tasks"
     folders = [path for path in tasks.iterdir() if path.is_dir()]
     for folder in folders:
@@ -28,11 +29,13 @@ def issue_records():
             raise ValueError(f"작업 폴더는 GitHub 이슈 번호를 사용하세요: {folder}")
     for folder in sorted(folders, key=lambda path: int(path.name), reverse=True):
         links = []
-        for stem, title, _, url in documents(folder, r"design|plan", reverse=False):
-            kind = "설계" if stem == "design" else "계획"
-            links.append(f"[{kind} · {title}]({url})")
+        docs = {stem: (title, url) for stem, title, _, url in documents(folder, "|".join(kinds))}
+        for stem, kind in kinds.items():
+            if stem in docs:
+                title, url = docs[stem]
+                links.append(f"[{kind} · {title}]({url})")
         if not links:
-            raise ValueError(f"design.md 또는 plan.md가 필요합니다: {folder}")
+            raise ValueError(f"spec.md, design.md 또는 plan.md가 필요합니다: {folder}")
         yield f"- [#{folder.name}]({REPO}/issues/{folder.name}) · " + " · ".join(links)
 
 
@@ -46,12 +49,12 @@ def render(output):
         pages[page] = f"{body.rstrip()}\n\n---\n\n[원본]({url}) · [전체 기록]({REPO}/wiki/Records)\n"
         index.append(f"- [{title}]({REPO}/wiki/{page})")
 
-    index.append("## 이슈별 설계와 구현 계획")
+    index.append("## 이슈별 명세·설계·계획")
     index.extend(issue_records())
     index.append("## 초기 작업 기록")
     for stem, title, _, url in documents(ROOT / "docs/tasks", r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+"):
         index.append(f"- {stem[:10]} · [{title}]({url})")
-    index.append(f"[작업 기록 작성법]({REPO}/tree/main/docs/tasks)")
+    index.append(f"[작업 기록 작성법]({REPO}/tree/develop/docs/tasks)")
     pages["Records"] = "\n\n".join(index) + "\n"
 
     output.mkdir(parents=True, exist_ok=True)
