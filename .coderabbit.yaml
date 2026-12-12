@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+reviews:
+  profile: chill
+  path_instructions:
+    - path: "src/main/kotlin/**/*.kt"
+      instructions: "모듈 경계 위반, 권한 우회, 동시 요청으로 인한 중복 처리와 트랜잭션 범위를 확인하세요. 재현 조건과 영향을 함께 설명하세요."
+    - path: "src/main/resources/db/migration/**"
+      instructions: "적용된 마이그레이션 변경, 기존 데이터 손실, 잠금과 이전 앱 버전과의 호환성을 확인하세요."
