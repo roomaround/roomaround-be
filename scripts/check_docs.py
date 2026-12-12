@@ -9,7 +9,15 @@ from urllib.parse import unquote, urlsplit
 from render_wiki import REPO, ROOT, render
 
 
+def without_code(body):
+    # 코드 예시에 적힌 경로는 실제 링크가 아니다.
+    prose = re.sub(r"^ *(~~~|```).*?^ *\1", "", body, flags=re.M | re.S)
+    prose = re.sub(r"`[^`\n]+`", "", prose)
+    return prose
+
+
 def check_plan(path, body):
+    body = without_code(body)
     status = re.search(r"^상태: (진행 중|보류|완료) · 갱신: (\d{4}-\d{2}-\d{2})$", body, re.M)
     if not status:
         raise ValueError(f"{path}: 상태와 갱신일을 확인하세요.")
@@ -19,19 +27,23 @@ def check_plan(path, body):
         raise ValueError(f"{path}: 잘못된 갱신일 {status[2]}") from error
     if status[1] == "진행 중" and date.today() - updated >= timedelta(days=30):
         print(f"::warning file={path.relative_to(ROOT)}::30일 이상 지난 계획입니다. 진행 상태를 확인하세요.")
-    if status[1] == "완료" and re.search(r"^- \[ \] ", body, re.M):
+    if status[1] == "완료" and re.search(r"^[ \t]*(?:[-+*]|\d+[.)])\s+\[ \](?:\s|$)", body, re.M):
         raise ValueError(f"{path}: 완료한 계획에 미완료 항목이 남았습니다.")
 
 
 def check_links(path, body, pages):
-    # 코드 예시에 적힌 경로는 실제 링크가 아니다.
-    prose = re.sub(r"^ *(~~~|```).*?^ *\1", "", body, flags=re.M | re.S)
-    prose = re.sub(r"`[^`\n]+`", "", prose)
-    for link in re.findall(r"\]\(([^)\s]+)", prose):
+    prose = without_code(body)
+    links = re.findall(r"\]\(([^)\s]+)", prose)
+    links += re.findall(r"^ {0,3}\[[^\]\n]+\]:\s*<?([^>\s]+)", prose, re.M)
+    for link in links:
         url = urlsplit(link)
         target = unquote(url.path)
         if link.startswith(REPO + "/"):
             relative = target.removeprefix(urlsplit(REPO).path + "/")
+            if relative.startswith(("blob/main/", "tree/main/")) and (
+                path.parent == pages or path.parent == ROOT / "docs/wiki"
+            ):
+                raise ValueError(f"{path}: Wiki에서 develop을 연결하세요. {link}")
             if relative.startswith(("blob/develop/", "tree/develop/")):
                 dest = ROOT / relative.split("/", 2)[2]
             elif re.fullmatch(r"wiki/(Home|Records|ADR-.+)", relative):
