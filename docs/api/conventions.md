@@ -27,6 +27,7 @@
 | HTTP | 대표 code | 앱의 처리 |
 | --- | --- | --- |
 | 400 | INVALID_REQUEST, INVALID_CURSOR | 필드나 페이지 조건을 고친다. |
+| 400 | INVALID_LOGIN_PROOF, INVALID_SIGNUP | 로그인 증빙이나 가입 토큰을 폐기한다. 새 시도와 nonce를 발급받아 소셜 로그인부터 다시 진행한다. |
 | 401 | AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN | Bearer 보호 경로는 `WWW-Authenticate`를 준다. 만료만 한 번 갱신하고 실패하면 다시 로그인한다. |
 | 403 | ONBOARDING_REQUIRED, FORBIDDEN | 가입을 재개하거나 동작을 비활성화한다. 갱신하지 않는다. |
 | 404 | NOT_FOUND | 존재를 숨길 비공개 파티는 비참여자와 없는 대상에 같은 결과를 준다. |
