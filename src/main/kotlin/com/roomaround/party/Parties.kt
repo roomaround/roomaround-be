@@ -40,7 +40,7 @@ interface Parties {
     fun confirm(
         id: PartyId,
         actor: MemberId,
-        details: BookingDetails,
+        request: BookingRequest,
     ): Booking
 
     fun reviewBooking(

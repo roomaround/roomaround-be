@@ -1,18 +1,17 @@
 // 같은 파티의 변경을 직렬화하고 권한 검사와 쓰기를 한 트랜잭션으로 처리한다.
 package com.roomaround.party.internal
 
+import com.roomaround.catalog.Catalog
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.Booking
 import com.roomaround.party.BookingDetails
-import com.roomaround.party.Invitation
+import com.roomaround.party.BookingRequest
 import com.roomaround.party.Parties
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyStatus
 import com.roomaround.party.PollResult
 import com.roomaround.party.Recommendation
-import com.roomaround.party.Reply
-import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,6 +24,7 @@ internal class PostgresParties(
     private val db: JdbcTemplate,
     private val parties: PartyStore,
     private val polls: PollStore,
+    private val catalog: Catalog,
 ) : Parties {
     override fun create(
         owner: MemberId,
@@ -94,12 +94,15 @@ internal class PostgresParties(
     override fun confirm(
         id: PartyId,
         actor: MemberId,
-        details: BookingDetails,
+        request: BookingRequest,
     ): Booking {
         parties.lock(id).requireOwner(actor)
         val poll = checkNotNull(polls.latest(id)?.let(polls::load))
         val result = poll.resultAt(parties.now())
         check(result is PollResult.Selected && parties.booking(id) == null)
+        val venue = checkNotNull(catalog.venueFor(result.themeId))
+        require(venue.id == request.venueId)
+        val details = BookingDetails(venue.name, request.scheduledAt, request.headcount)
         polls.finish(poll.round, result)
         db.update(
             "insert into booking(party_id,confirmed_by,venue_name,scheduled_at,headcount) values (?,?,?,?,?)",

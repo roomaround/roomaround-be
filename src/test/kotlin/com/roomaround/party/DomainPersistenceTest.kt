@@ -20,6 +20,7 @@ import com.roomaround.notification.Inbox
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecords
 import com.roomaround.view.PartyViews
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -107,11 +108,19 @@ class DomainPersistenceTest {
         members.bookmark(owner, themes.first(), true)
         members.bookmark(owner, themes.first(), true)
         assertEquals(setOf(themes.first()), members.bookmarks(owner))
-        val preference = Preferences(setOf("추리"), setOf("보통"), "낮음", setOf(venue.region))
+        val genres = mutableSetOf("추리")
+        val difficulties = mutableSetOf("보통")
+        val regions = mutableSetOf(venue.region)
+        val preference = Preferences(genres, difficulties, "낮음", regions)
+        genres.add("")
+        difficulties.clear()
+        regions.clear()
+        assertEquals(Preferences(setOf("추리"), setOf("보통"), "낮음", setOf(venue.region)), preference)
         members.setPreferences(owner, preference)
         assertEquals(preference, members.preferences(owner))
         assertThrows<DataIntegrityViolationException> {
-            members.setPreferences(owner, preference.copy(regions = setOf(UUID.randomUUID().toString())))
+            val missingRegion = UUID.randomUUID().toString()
+            members.setPreferences(owner, Preferences(emptySet(), emptySet(), "높음", setOf(missingRegion)))
         }
         assertEquals(preference, members.preferences(owner))
         members.bookmark(owner, themes.first(), false)
@@ -215,15 +224,51 @@ class DomainPersistenceTest {
     }
 
     @Test
+    fun `마감 전에 제출해도 파티 잠금을 얻을 때 마감됐다면 표를 추가하지 않는다`() {
+        val round = start()
+        parties.vote(id, owner, round, themes.first())
+        Executors.newSingleThreadExecutor().use { pool ->
+            val pending =
+                TransactionTemplate(manager).execute {
+                    db.queryForObject("select id from party where id=? for update", UUID::class.java, id.value)
+                    val submission =
+                        pool.submit<IllegalStateException> {
+                            assertThrows<IllegalStateException> { parties.vote(id, guest, round, themes.last()) }
+                        }
+                    await().pollInSameThread().atMost(TIMEOUT_SECONDS, TimeUnit.SECONDS).until {
+                        db.queryForObject(
+                            """select exists(select 1 from pg_locks
+                               where not granted and pg_backend_pid()=any(pg_blocking_pids(pid)))""",
+                            Boolean::class.java,
+                        ) == true
+                    }
+                    // 대기 중인 제출이 잠금을 얻기 직전으로 마감 시각을 옮긴다.
+                    db.update(
+                        "update poll set started_at=clock_timestamp()-interval '120 hours' where round_id=?",
+                        round,
+                    )
+                    submission
+                }
+            checkNotNull(pending).get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        }
+        assertEquals(1, db.queryForObject("select count(*) from ballot where round_id=?", Int::class.java, round))
+        assertEquals(PollResult.Selected(themes.first()), parties.status(id, guest).result)
+    }
+
+    @Test
     fun `예약을 확정하지 않았거나 일정이 미래라면 후기 등록을 거절한다`() {
         val round = start()
         parties.vote(id, owner, round, themes.first())
         parties.vote(id, guest, round, themes.first())
         val draft = PostDraft(UUID.randomUUID(), "제목", "본문")
         assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
-        val future = BookingDetails(venue.name, Instant.parse("2100-01-01T00:00:00Z"), null)
+        val future = BookingRequest(venue.id, Instant.parse("2100-01-01T00:00:00Z"), null)
         assertThrows<IllegalArgumentException> { parties.confirm(id, guest, future) }
-        parties.confirm(id, owner, future)
+        val other = venue.copy(id = VenueId(UUID.randomUUID()))
+        catalog.register(other)
+        assertThrows<IllegalArgumentException> { parties.confirm(id, owner, future.copy(venueId = other.id)) }
+        assertNull(parties.status(id, owner).booking)
+        assertEquals(venue.name, parties.confirm(id, owner, future).details.venueName)
         assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
         assertTrue(community.reviews(themes.first()).isEmpty())
     }
@@ -234,7 +279,7 @@ class DomainPersistenceTest {
         parties.vote(id, guest, round, themes.first())
         parties.vote(id, owner, round, themes.first())
         val details = BookingDetails(venue.name, Instant.EPOCH, null)
-        parties.confirm(id, owner, details)
+        parties.confirm(id, owner, BookingRequest(venue.id, details.scheduledAt, details.headcount))
         val draft = PostDraft(UUID.randomUUID(), "제목", "본문")
         val stranger = member()
         assertThrows<IllegalArgumentException> { community.publish(stranger, draft, id) }
@@ -263,7 +308,7 @@ class DomainPersistenceTest {
         db.update("update poll set started_at=clock_timestamp()-interval '6 days' where round_id=?", round)
         assertEquals(PartyStage.INVALID, parties.status(id, owner).stage)
         assertThrows<IllegalStateException> {
-            parties.confirm(id, owner, BookingDetails(venue.name, Instant.EPOCH, 2))
+            parties.confirm(id, owner, BookingRequest(venue.id, Instant.EPOCH, 2))
         }
         assertEquals(PartyStage.INVALID, parties.status(id, guest).stage)
     }

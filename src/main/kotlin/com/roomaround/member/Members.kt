@@ -33,7 +33,8 @@ data class Consent(
     }
 }
 
-data class Preferences(
+@ConsistentCopyVisibility
+data class Preferences private constructor(
     val genres: Set<String>,
     val difficulties: Set<String>,
     val fear: String,
@@ -42,6 +43,21 @@ data class Preferences(
     init {
         require(fear.isNotBlank())
         require((genres + difficulties + regions).none { it.isBlank() })
+    }
+
+    companion object {
+        operator fun invoke(
+            genres: Set<String>,
+            difficulties: Set<String>,
+            fear: String,
+            regions: Set<String>,
+        ): Preferences =
+            Preferences(
+                java.util.Set.copyOf(genres),
+                java.util.Set.copyOf(difficulties),
+                fear,
+                java.util.Set.copyOf(regions),
+            )
     }
 }
 

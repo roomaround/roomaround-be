@@ -32,4 +32,15 @@ internal class PostgresCatalog(
                 { row, _ -> Theme(id, VenueId(row.getObject("venue_id", UUID::class.java)), row.getString("name")) },
                 id.value,
             ).singleOrNull()
+
+    override fun venueFor(theme: ThemeId): Venue? =
+        db
+            .query(
+                "select v.id,v.name,v.region_code from venue v join theme t on t.venue_id=v.id where t.id=?",
+                { row, _ ->
+                    val id = VenueId(row.getObject("id", UUID::class.java))
+                    Venue(id, row.getString("name"), row.getString("region_code"))
+                },
+                theme.value,
+            ).singleOrNull()
 }

@@ -2,7 +2,14 @@
 package com.roomaround.party
 
 import com.roomaround.catalog.ThemeId
+import com.roomaround.catalog.VenueId
 import java.time.Instant
+
+data class BookingRequest(
+    val venueId: VenueId,
+    val scheduledAt: Instant,
+    val headcount: Int?,
+)
 
 data class BookingDetails(
     val venueName: String,

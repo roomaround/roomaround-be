@@ -7,4 +7,6 @@ interface Catalog {
     fun register(theme: Theme)
 
     fun theme(id: ThemeId): Theme?
+
+    fun venueFor(theme: ThemeId): Venue?
 }
