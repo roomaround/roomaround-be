@@ -4,7 +4,7 @@
 
 [![Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)
 
-방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. 현재는 서버 실행과 검증 환경까지 구성했습니다. 첫 기능을 추가하기 전에는 OpenAPI의 `paths`가 비어 있습니다.
+방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. [소셜 로그인과 가입 API](docs/api/auth.md)에서 이메일 확인, 필수 동의, 기기별 세션의 사용법과 서버 설정을 확인하세요.
 
 ## 로컬 실행
 
@@ -21,7 +21,7 @@ docker compose up -d --wait postgres
 | API 탐색 | [Swagger UI](http://localhost:8080/swagger-ui/index.html) | 문서 화면 |
 | API 계약 | [OpenAPI](http://localhost:8080/v3/api-docs) | OpenAPI 3 JSON |
 
-로컬 DB 포트는 `127.0.0.1:55432`입니다. 서버는 Ctrl+C로 종료하고 `docker compose down`으로 DB를 중지합니다. 데이터는 볼륨에 남습니다. 첫 마이그레이션을 추가하기 전에는 Flyway가 SQL 파일이 없다는 경고를 출력합니다.
+로컬 DB 포트는 `127.0.0.1:55432`입니다. 서버는 Ctrl+C로 종료하고 `docker compose down`으로 DB를 중지합니다. 데이터는 볼륨에 남습니다. Flyway가 실행 시 적용하지 않은 마이그레이션을 순서대로 실행합니다.
 
 로컬 프로필 외에는 데이터베이스 주소와 인증 정보를 실행 환경에서 주입합니다. Swagger UI와 API 문서는 기본적으로 꺼져 있습니다.
 
