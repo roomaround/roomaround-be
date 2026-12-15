@@ -18,11 +18,7 @@ create table signup (
     provider text not null,
     subject text not null,
     token_hash text not null unique,
-    verified_email text,
-    pending_email text,
-    code_hash text,
-    code_expires_at timestamptz,
-    failures int not null default 0,
+    provider_email text,
     expires_at timestamptz not null default (clock_timestamp() + interval '15 minutes'),
     primary key (provider, subject)
 );

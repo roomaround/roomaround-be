@@ -79,7 +79,7 @@ internal class SocialProofs(
         val nonce = jwt.claims["nonce"] as? String ?: invalidProof()
         if (Secrets.hash(nonce) != attempt.nonceHash) invalidProof()
         validateClient(attempt, jwt)
-        return Verified(Identity(provider.name.lowercase(), subject), trustedEmail(provider, jwt))
+        return Verified(Identity(provider.name.lowercase(), subject), providerEmail(jwt))
     }
 
     private fun validateClient(
@@ -103,15 +103,9 @@ internal class SocialProofs(
         }
     }
 
-    private fun trustedEmail(
-        provider: Provider,
-        jwt: Jwt,
-    ): String? {
+    private fun providerEmail(jwt: Jwt): String? {
         val email = jwt.claims["email"] as? String ?: return null
-        val verified = jwt.claims["email_verified"] in listOf(true, "true")
-        val valid = validator.validateValue(SendEmail::class.java, "email", email).isEmpty()
-        val hosted = !(jwt.claims["hd"] as? String).isNullOrBlank() || email.endsWith("@gmail.com", true)
-        return email.takeIf { verified && valid && (provider != Provider.GOOGLE || hosted) }
+        return email.takeIf { validator.validateValue(SignupInput::class.java, "email", it).isEmpty() }
     }
 
     private fun decode(

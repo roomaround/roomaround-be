@@ -41,23 +41,17 @@ internal class LoginAttempt(
 internal class Verified(
     val identity: Identity,
     val email: String?,
-)
-
-internal class SendEmail(
-    @field:NotBlank @field:Size(max = 128) val signupToken: String,
-    @field:NotBlank @field:Email @field:Size(max = 254) val email: String,
-)
-
-internal class VerifyEmail(
-    @field:NotBlank @field:Size(max = 128) val signupToken: String,
-    @field:Size(min = 8, max = 8) val code: String,
+    val appleGrant: ByteArray? = null,
 )
 
 @Schema(requiredProperties = ["signupToken", "nickname", "email", "consents"])
 internal class SignupInput(
     @field:NotBlank @field:Size(max = 128) val signupToken: String,
     @field:NotBlank val nickname: String,
-    @field:NotBlank @field:Size(max = 254) @field:Email val email: String,
+    @field:Schema(description = "소셜 계정의 이메일이 있으면 해당 주소를 사용하고 없으면 직접 입력")
+    @field:NotBlank
+    @field:Size(max = 254)
+    @field:Email val email: String,
     @field:Valid val consents: RequiredConsents,
     @field:Valid val preferences: Taste? = null,
 )
@@ -101,13 +95,13 @@ internal class Tokens(
 
 internal class SignupProgress(
     val signupToken: String,
-    val verifiedEmail: String?,
+    val email: String?,
     val nickname: String?,
     val termsVersion: String,
     val privacyVersion: String,
 )
 
-internal enum class NextStep { VERIFY_EMAIL, COMPLETE_SIGNUP, AUTHENTICATED }
+internal enum class NextStep { COMPLETE_SIGNUP, AUTHENTICATED }
 
 internal class LoginResult(
     val nextStep: NextStep,

@@ -47,7 +47,7 @@ internal class Login(
         val claimed =
             db.update("delete from login_attempt where id=? and expires_at>clock_timestamp()", proof.attemptId)
         if (claimed != 1) invalidProof()
-        val grant = if (attempt.client.provider == Provider.APPLE) apple.encrypt(attempt, proof, user) else null
-        return signup.begin(user, grant)
+        val verified = if (attempt.client.provider == Provider.APPLE) apple.exchange(attempt, proof, user) else user
+        return signup.begin(verified)
     }
 }

@@ -71,7 +71,7 @@ internal class AuthApiTest {
 
     private fun login(user: String = subject): JsonNode {
         val challenge = attempt()
-        val token = TestIssuer.sign(challenge["nonce"].asString(), user, email = email) { claim("hd", "example.org") }
+        val token = TestIssuer.sign(challenge["nonce"].asString(), user, email = email)
         return post("login", mapOf("attemptId" to challenge["attemptId"], "idToken" to token))
     }
 
@@ -123,23 +123,26 @@ internal class AuthApiTest {
     }
 
     @Test
-    fun `카카오 이메일이 없으면 인증 코드가 일치한 주소만 가입할 수 있다`() {
+    fun `카카오가 이메일을 주지 않으면 직접 입력받고 주소가 같아도 계정을 합치지 않는다`() {
         val challenge = attempt("KAKAO")
         val idToken = TestIssuer.sign(challenge["nonce"].asString(), subject, "https://kauth.kakao.com")
         val pending = post("login", mapOf("attemptId" to challenge["attemptId"], "idToken" to idToken))
-        assertEquals("VERIFY_EMAIL", pending["nextStep"].asString())
+        assertEquals("COMPLETE_SIGNUP", pending["nextStep"].asString())
+        assertFalse(pending["signup"].hasNonNull("email"))
         val input = signup(pending)
-        assertEquals("EMAIL_VERIFICATION_REQUIRED", post("signup", input, BAD)["code"].asString())
-        val token = input.getValue("signupToken")
-        post("email/send", mapOf("signupToken" to token, "email" to email), NO_CONTENT)
-        val code = TestIssuer.sent.getValue(email)
-        val valid = mapOf("signupToken" to token, "code" to code)
-        post("email/verify", valid + ("code" to "xxxxxxxx"), BAD)
-        post("email/verify", valid, NO_CONTENT)
-        post("email/verify", valid, BAD)
-        post("signup", input + ("email" to "other@example.org"), BAD)
-        post("signup", input)
-        assertEquals("COMPLETE_SIGNUP", login()["nextStep"].asString())
+        post("signup", input - "email", BAD)
+        post("signup", input + ("email" to " "), BAD)
+        post("signup", input + ("email" to "invalid"), BAD)
+        val tokens = post("signup", input)
+        mvc.get("/api/v1/members/me") { header("Authorization", "Bearer " + access(tokens)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.email") { value(email) }
+        }
+        val other = login()
+        assertEquals("COMPLETE_SIGNUP", other["nextStep"].asString())
+        post("signup", signup(other) + ("nickname" to UUID.randomUUID().toString()))
+        val sql = "select count(distinct id) from member_account where email=?"
+        assertEquals(2, db.queryForObject(sql, Int::class.java, email))
     }
 
     @Test
@@ -181,7 +184,7 @@ internal class AuthApiTest {
         }
         val token = TestIssuer.sign(nonce, subject, email = email)
         val pending = post("login", mapOf("attemptId" to c["attemptId"], "idToken" to token))
-        assertEquals("VERIFY_EMAIL", pending["nextStep"].asString())
+        assertEquals(email, pending["signup"]["email"].asString())
     }
 
     @Test
@@ -206,9 +209,21 @@ internal class AuthApiTest {
     }
 
     @Test
+    fun `애플 코드 교환 결과에만 있는 이메일도 같은 신원이면 가입에 사용한다`() {
+        val c = attempt("APPLE")
+        val nonce = c["nonce"].asString()
+        val token = TestIssuer.sign(nonce, subject, "https://appleid.apple.com")
+        val code = TestIssuer.sign(nonce, subject, "https://appleid.apple.com", email)
+        val proof = mapOf("attemptId" to c["attemptId"], "idToken" to token, "authorizationCode" to code)
+        val pending = post("login", proof)
+        assertEquals(email, pending["signup"]["email"].asString())
+        post("signup", signup(pending))
+    }
+
+    @Test
     fun `동시 로그인과 가입은 한 번만 성공하고 동시 갱신은 계열을 폐기한다`() {
         val c = attempt()
-        val token = TestIssuer.sign(c["nonce"].asString(), subject, email = email) { claim("hd", "example.org") }
+        val token = TestIssuer.sign(c["nonce"].asString(), subject, email = email)
         val pending = race("login", mapOf("attemptId" to c["attemptId"], "idToken" to token))
         val tokens = race("signup", signup(pending))
         val rotated = race("refresh", refresh(tokens))
@@ -239,25 +254,19 @@ internal class AuthApiTest {
     }
 
     @Test
-    fun `인증되지 않은 이메일에 재발송과 시도 횟수 및 확인 기한을 적용한다`() {
+    fun `제공자의 이메일 확인 여부와 관계없이 주소를 채우고 소셜 신원으로 가입한다`() {
         val c = attempt("KAKAO")
         val jwt =
             TestIssuer.sign(c["nonce"].asString(), subject, "https://kauth.kakao.com", email) {
                 claim("email_verified", false)
             }
         val pending = post("login", mapOf("attemptId" to c["attemptId"], "idToken" to jwt))
-        assertEquals("VERIFY_EMAIL", pending["nextStep"].asString())
-        val token = pending["signup"]["signupToken"]
-        val request = mapOf("signupToken" to token, "email" to email)
-        post("email/send", request, NO_CONTENT)
-        post("email/send", request, LIMITED)
-        repeat(MAX_FAILURES) { post("email/verify", mapOf("signupToken" to token, "code" to "xxxxxxxx"), BAD) }
-        post("email/verify", mapOf("signupToken" to token, "code" to TestIssuer.sent.getValue(email)), BAD)
-        db.update("update signup set code_expires_at=now() where subject=?", subject)
-        post("email/send", request, NO_CONTENT)
-        db.update("update signup set code_expires_at=now() where subject=?", subject)
-        post("email/verify", mapOf("signupToken" to token, "code" to TestIssuer.sent.getValue(email)), BAD)
-        post("signup", signup(pending), BAD)
+        assertEquals("COMPLETE_SIGNUP", pending["nextStep"].asString())
+        assertEquals(email, pending["signup"]["email"].asString())
+        val input = signup(pending)
+        val changed = post("signup", input + ("email" to "other@example.org"), BAD)
+        assertEquals("EMAIL_MISMATCH", changed["code"].asString())
+        post("signup", input)
     }
 
     @Test
@@ -288,7 +297,8 @@ internal class AuthApiTest {
             jsonPath("$ok.content['application/json'].schema") { exists() }
             jsonPath("$.paths['/api/v1/members/me'].get.security[0].serviceToken") { exists() }
             jsonPath("$.paths['/api/v1/members/me'].get.responses['401']") { exists() }
-            jsonPath("$.paths['/api/v1/auth/email/send'].post.responses['204']") { exists() }
+            jsonPath("$.paths['/api/v1/auth/email/send']") { doesNotExist() }
+            jsonPath("$.paths['/api/v1/auth/email/verify']") { doesNotExist() }
         }
         mvc.get("/api/v1/members/me").andExpect {
             status { isUnauthorized() }
@@ -326,17 +336,14 @@ internal class AuthApiTest {
     }
 
     @Test
-    fun `로그인을 다시 해도 메일 재전송 대기 시간이 유지되고 이전 코드와 가입 토큰은 무효다`() {
+    fun `다시 로그인하면 이전 가입 토큰은 만료되고 잘못된 소셜 주소는 직접 입력으로 대체한다`() {
         val first = signup(login())
-        val original = first.getValue("signupToken")
-        post("email/send", mapOf("signupToken" to original, "email" to email), NO_CONTENT)
-        val current = signup(login())
-        val token = current.getValue("signupToken")
-        val code = TestIssuer.sent.getValue(email)
-        post("email/send", mapOf("signupToken" to token, "email" to email), LIMITED)
-        post("email/verify", mapOf("signupToken" to token, "code" to code), BAD)
+        val c = attempt()
+        val jwt = TestIssuer.sign(c["nonce"].asString(), subject, email = "invalid")
+        val current = post("login", mapOf("attemptId" to c["attemptId"], "idToken" to jwt))
+        assertFalse(current["signup"].hasNonNull("email"))
         post("signup", first, BAD)
-        post("signup", current)
+        post("signup", signup(current) + ("email" to "new@example.org"))
     }
 
     private fun race(
@@ -367,13 +374,11 @@ internal class AuthApiTest {
 
     private companion object {
         const val MAX_ROTATIONS = 5
-        const val MAX_FAILURES = 5
         const val LIMITED = 429
         const val UNAVAILABLE = 503
         const val OK = 200
         const val BAD = 400
         const val CONFLICT = 409
-        const val NO_CONTENT = 204
         const val TIMEOUT = 10L
     }
 }

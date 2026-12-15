@@ -70,11 +70,11 @@ internal class AppleGrant(
     private val client: AppleClient,
     private val proofs: SocialProofs,
 ) {
-    fun encrypt(
+    fun exchange(
         attempt: LoginAttempt,
         proof: Proof,
         user: Verified,
-    ): ByteArray {
+    ): Verified {
         val code = proof.authorizationCode?.takeIf { it.isNotBlank() } ?: invalidProof()
         val key = runCatching { Base64.getDecoder().decode(settings.apple.key) }.getOrNull()
         if (key == null || key.size != KEY_SIZE) unavailable()
@@ -85,7 +85,8 @@ internal class AppleGrant(
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
         cipher.updateAAD(user.identity.subject.toByteArray())
-        return iv + cipher.doFinal(tokens.refreshToken.toByteArray())
+        val grant = iv + cipher.doFinal(tokens.refreshToken.toByteArray())
+        return Verified(user.identity, user.email ?: checked.email, grant)
     }
 
     private companion object {

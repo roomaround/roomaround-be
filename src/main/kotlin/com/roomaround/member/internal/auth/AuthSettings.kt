@@ -17,7 +17,6 @@ internal class AuthSettings(
     val clients: Map<String, String> = emptyMap(),
     val googlePresenters: Map<String, Set<String>> = emptyMap(),
     val apple: AppleSettings = AppleSettings(),
-    val sender: String = "",
     val termsVersion: String = "",
     val privacyVersion: String = "",
 ) {
@@ -41,14 +40,10 @@ internal object Secrets {
     private val random = SecureRandom()
     private val encoder = Base64.getUrlEncoder().withoutPadding()
     private const val TOKEN_LENGTH = 32
-    private const val CODE_DIGITS = 8
-    private const val CODE_RANGE = 100_000_000
 
     fun token(): String = encoder.encodeToString(bytes(TOKEN_LENGTH))
 
     fun bytes(size: Int): ByteArray = ByteArray(size).also(random::nextBytes)
-
-    fun code(): String = random.nextInt(CODE_RANGE).toString().padStart(CODE_DIGITS, '0')
 
     fun hash(value: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())

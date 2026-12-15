@@ -24,36 +24,28 @@ internal class Signup(
     private val settings: AuthSettings,
 ) {
     @Transactional
-    fun begin(
-        user: Verified,
-        grant: ByteArray?,
-    ): LoginResult {
+    fun begin(user: Verified): LoginResult {
         val identity = user.identity
         val token = Secrets.token()
-        val email =
-            db.queryForObject(
-                """insert into signup(provider,subject,token_hash,verified_email) values (?,?,?,?)
-                   on conflict(provider,subject) do update set token_hash=excluded.token_hash,
-                   verified_email=coalesce(excluded.verified_email,
-                       case when signup.expires_at>clock_timestamp() then signup.verified_email end),
-                   pending_email=null,code_hash=null,failures=0,expires_at=excluded.expires_at
-                   returning verified_email""",
-                String::class.java,
-                identity.provider,
-                identity.subject,
-                Secrets.hash(token),
-                user.email,
-            )
+        db.update(
+            """insert into signup(provider,subject,token_hash,provider_email) values (?,?,?,?)
+               on conflict(provider,subject) do update set token_hash=excluded.token_hash,
+               provider_email=excluded.provider_email,expires_at=excluded.expires_at""",
+            identity.provider,
+            identity.subject,
+            Secrets.hash(token),
+            user.email,
+        )
         val member = members.find(identity)
         val active = member != null && status(member.id) == "ACTIVE"
-        if (grant != null) {
+        if (user.appleGrant != null) {
             db.update(
                 """insert into apple_grant(subject,encrypted_token,expires_at)
                    values (?,?,case when ? then null else clock_timestamp()+interval '15 minutes' end)
                    on conflict(subject) do update set encrypted_token=excluded.encrypted_token,
                    expires_at=excluded.expires_at""",
                 identity.subject,
-                grant,
+                user.appleGrant,
                 active,
             )
         }
@@ -62,8 +54,9 @@ internal class Signup(
             return LoginResult(NextStep.AUTHENTICATED, session = sessions.issue(member.id.value))
         }
         settings.requirePolicy()
-        val progress = SignupProgress(token, email, member?.nickname, settings.termsVersion, settings.privacyVersion)
-        return LoginResult(if (email == null) NextStep.VERIFY_EMAIL else NextStep.COMPLETE_SIGNUP, signup = progress)
+        val progress =
+            SignupProgress(token, user.email, member?.nickname, settings.termsVersion, settings.privacyVersion)
+        return LoginResult(NextStep.COMPLETE_SIGNUP, signup = progress)
     }
 
     @Transactional
@@ -103,15 +96,17 @@ internal class Signup(
         val (identity, email) =
             db
                 .query(
-                    """select provider,subject,verified_email from signup
+                    """select provider,subject,provider_email from signup
                        where token_hash=? and expires_at>clock_timestamp() for update""",
                     { row, _ ->
                         val identity = Identity(row.getString("provider"), row.getString("subject"))
-                        identity to row.getString("verified_email")
+                        identity to row.getString("provider_email")
                     },
                     Secrets.hash(input.signupToken),
                 ).singleOrNull() ?: throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "INVALID_SIGNUP")
-        if (email != input.email) throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "EMAIL_VERIFICATION_REQUIRED")
+        if (email != null && email != input.email) {
+            throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "EMAIL_MISMATCH")
+        }
         return identity
     }
 

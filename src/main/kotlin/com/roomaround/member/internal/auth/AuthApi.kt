@@ -1,4 +1,4 @@
-// 앱의 소셜 로그인, 이메일 확인, 가입 완료와 기기 세션 API를 제공한다.
+// 앱의 소셜 로그인, 가입 완료와 기기 세션 API를 제공한다.
 package com.roomaround.member.internal.auth
 
 import io.swagger.v3.oas.annotations.Operation
@@ -29,7 +29,6 @@ import java.util.UUID
 internal class AuthApi(
     private val login: Login,
     private val signup: Signup,
-    private val email: EmailVerification,
     private val sessions: Sessions,
     private val quota: AuthQuota,
 ) {
@@ -55,27 +54,7 @@ internal class AuthApi(
         return login.exchange(body)
     }
 
-    @Operation(summary = "가입용 이메일에 8자리 인증 코드 전송")
-    @PostMapping("/auth/email/send", consumes = ["application/json"])
-    @ApiResponse(responseCode = "204", description = "처리 완료")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun send(
-        @Valid @RequestBody body: SendEmail,
-        request: HttpServletRequest,
-    ) {
-        quota.check("send:" + request.remoteAddr, MAIL_LIMIT)
-        email.send(body)
-    }
-
-    @Operation(summary = "5분 이내에 이메일 코드 확인")
-    @PostMapping("/auth/email/verify", consumes = ["application/json"])
-    @ApiResponse(responseCode = "204", description = "처리 완료")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun verify(
-        @Valid @RequestBody body: VerifyEmail,
-    ) = email.verify(body)
-
-    @Operation(summary = "인증된 이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
+    @Operation(summary = "이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
     @PostMapping("/auth/signup", consumes = ["application/json"])
     @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun complete(
@@ -109,6 +88,5 @@ internal class AuthApi(
 
     private companion object {
         const val REQUEST_LIMIT = 60
-        const val MAIL_LIMIT = 10
     }
 }
