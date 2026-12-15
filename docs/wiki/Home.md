@@ -17,7 +17,7 @@ docker compose up -d --wait postgres
 ./gradlew bootRun --args='--spring.profiles.active=local'
 ```
 
-다른 터미널에서 `curl -fsS http://localhost:8080/actuator/health`를 실행합니다. `status`가 `UP`이면 서버와 DB가 연결된 상태입니다. [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 API를 탐색할 수 있습니다. 초기 세팅 단계에서는 업무 API가 없어 목록이 비어 있습니다.
+다른 터미널에서 `curl -fsS http://localhost:8080/actuator/health`를 실행합니다. `status`가 `UP`이면 서버와 DB가 연결된 상태입니다. [Swagger UI](http://localhost:8080/swagger-ui/index.html)에서 API를 탐색할 수 있습니다. [로그인과 가입 안내](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)에서 소셜 앱 설정, 이메일 입력, 기기별 세션 갱신을 확인하세요.
 
 연결에 실패하면 `docker compose ps`에서 PostgreSQL의 상태와 포트 55432를 확인하세요. 종료할 때는 서버에서 Ctrl+C를 누르고 `docker compose down`을 실행합니다.
 
