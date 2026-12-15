@@ -22,6 +22,8 @@ Kotlin의 `internal` 가시성은 Gradle 컴파일 모듈 단위다. 여기서 �
 
 ## 계약과 데이터 변경
 
+업무 API는 [공통 규격](api/conventions.md)과 [인증 결정](decisions/0003-social-login.md)을 먼저 확인한다. [OpenAPI 예제](api/reference.yaml)는 구현 전 검토용이다.
+
 1. 요청 주체, 필수 필드, 누락과 null의 의미, 응답 코드와 재시도 동작을 합의한다.
 2. 구현된 API의 계약은 springdoc이 생성한다. 로컬 서버에서 `curl -fsS http://localhost:8080/v3/api-docs`로 경로와 스키마를 확인한다. 문서와 실제 응답이 다르면 DTO와 매핑, 테스트를 같이 고친다.
 3. 스키마 변경은 `src/main/resources/db/migration/V<번호>__<설명>.sql`에 추가한다. 중복 버전, 기존 데이터와의 호환성, 이전 앱 버전의 읽기·쓰기 가능 여부를 확인한다.

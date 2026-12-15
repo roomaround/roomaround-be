@@ -29,6 +29,7 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 | --- | --- |
 | 어느 모듈까지 호출할 수 있나요? | [ADR 0001](https://github.com/roomaround/roomaround-be/wiki/ADR-0001)과 [모듈 경계 테스트](https://github.com/roomaround/roomaround-be/blob/develop/src/test/kotlin/com/roomaround/ArchitectureTest.kt) |
 | 초대, 투표, 후기 데이터는 어디에서 관리하나요? | [도메인 설계와 논리 ERD](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/6/design.md)와 [ADR 0002 제안](https://github.com/roomaround/roomaround-be/wiki/ADR-0002) |
+| 앱의 API 규칙과 소셜 로그인은 어디에서 보나요? | [HTTP 계약](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/conventions.md)과 [인증 결정](https://github.com/roomaround/roomaround-be/wiki/ADR-0003)을 읽어 보세요. 구현 전 설계입니다. |
 | HTTP 응답과 DB 연결을 어떻게 검증하나요? | [서버 통합 테스트](https://github.com/roomaround/roomaround-be/blob/develop/src/test/kotlin/com/roomaround/RoomaroundApplicationTests.kt) |
 | 새 API나 마이그레이션은 어디에 작성하나요? | [기능 변경 가이드](https://github.com/roomaround/roomaround-be/blob/develop/docs/development.md) |
 
