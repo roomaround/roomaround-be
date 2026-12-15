@@ -30,7 +30,6 @@ internal class AuthApi(
     private val login: Login,
     private val signup: Signup,
     private val sessions: Sessions,
-    private val quota: AuthQuota,
 ) {
     @Operation(summary = "5분간 유효한 로그인 시도와 SDK에 전달할 nonce 발급")
     @PostMapping("/auth/attempts", consumes = ["application/json"])
@@ -38,10 +37,7 @@ internal class AuthApi(
     fun start(
         @Valid @RequestBody body: StartLogin,
         request: HttpServletRequest,
-    ): Challenge {
-        quota.check("start:" + request.remoteAddr, REQUEST_LIMIT)
-        return login.start(body)
-    }
+    ): Challenge = login.start(body, request.remoteAddr)
 
     @Operation(summary = "ID 토큰 검증 후 가입 단계 또는 기기 세션 발급")
     @PostMapping("/auth/login", consumes = ["application/json"])
@@ -49,10 +45,7 @@ internal class AuthApi(
     fun exchange(
         @Valid @RequestBody body: Proof,
         request: HttpServletRequest,
-    ): LoginResult {
-        quota.check("exchange:" + request.remoteAddr, REQUEST_LIMIT)
-        return login.exchange(body)
-    }
+    ): LoginResult = login.exchange(body, request.remoteAddr)
 
     @Operation(summary = "이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
     @PostMapping("/auth/signup", consumes = ["application/json"])
@@ -85,8 +78,4 @@ internal class AuthApi(
     fun me(
         @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal,
     ): MyProfile = sessions.profile(UUID.fromString(principal.name))
-
-    private companion object {
-        const val REQUEST_LIMIT = 60
-    }
 }

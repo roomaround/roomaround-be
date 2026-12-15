@@ -46,6 +46,7 @@ internal class AuthApiTest {
 
     @Autowired private lateinit var quota: AuthQuota
 
+    private var source = "127.0.0.1"
     private val subject = UUID.randomUUID().toString()
     private val email = "$subject@example.org"
     private val consents =
@@ -59,6 +60,7 @@ internal class AuthApiTest {
         val response =
             mvc
                 .post("/api/v1/auth/$path") {
+                    with { it.apply { remoteAddr = source } }
                     contentType = MediaType.APPLICATION_JSON
                     content = mapper.writeValueAsString(value)
                 }.andReturn()
@@ -374,6 +376,26 @@ internal class AuthApiTest {
         post("signup", signup(current) + ("email" to "new@example.org"))
     }
 
+    @Test
+    fun `한 IP의 미등록 앱과 잘못된 증빙이 다른 로그인 시도의 교환을 막지 않는다`() {
+        source = "192.0.2.10"
+        val c = attempt()
+        val proof = mapOf("attemptId" to c["attemptId"], "idToken" to "invalid")
+        repeat(PROOF_LIMIT) { post("login", proof, BAD) }
+        post("login", proof, LIMITED)
+        val missing = mapOf("attemptId" to UUID.randomUUID(), "idToken" to "invalid")
+        post("login", missing, BAD)
+        val sql = "update auth_quota set hits=60 where bucket=?"
+        assertEquals(1, db.update(sql, Secrets.hash("invalid-attempt:$source")))
+        post("login", missing, LIMITED)
+        assertEquals("COMPLETE_SIGNUP", login()["nextStep"].asString())
+        post("attempts", mapOf("provider" to "GOOGLE", "platform" to "IOS"), UNAVAILABLE)
+        val key = Secrets.hash("start:$source:GOOGLE:ANDROID")
+        assertEquals(1, db.update(sql, key))
+        post("attempts", mapOf("provider" to "GOOGLE", "platform" to "ANDROID"), LIMITED)
+        attempt("KAKAO")
+    }
+
     private fun race(
         path: String,
         payload: Any,
@@ -401,6 +423,7 @@ internal class AuthApiTest {
     }
 
     private companion object {
+        const val PROOF_LIMIT = 10
         const val MAX_ROTATIONS = 5
         const val LIMITED = 429
         const val UNAVAILABLE = 503
