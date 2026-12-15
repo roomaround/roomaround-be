@@ -168,6 +168,10 @@ internal class AuthApiTest {
                 TestIssuer.sign(nonce, subject) { audience("other") },
                 TestIssuer.sign(nonce, subject) { claim("azp", "other") },
                 TestIssuer.sign(nonce, subject) { expirationTime(Date.from(Instant.EPOCH)) },
+                TestIssuer.sign(nonce, subject) {
+                    issueTime(null)
+                    expirationTime(Date.from(Instant.now().plusSeconds(30L)))
+                },
                 TestIssuer.sign(nonce, subject).dropLast(8) + "AAAAAAAA",
             )
         proofs.forEach {
@@ -211,6 +215,130 @@ internal class AuthApiTest {
         unauthorized(access(rotated))
     }
 
+    @Test
+    fun `가입 시 이메일 누락과 변경을 거부하고 미완료 회원 정보는 그대로 보존한다`() {
+        val id = UUID.randomUUID()
+        val oldNickname = "legacy-$subject"
+        db.update("insert into member_account(id,nickname) values (?,?)", id, oldNickname)
+        db.update("insert into social_identity(provider,subject,member_id) values ('google',?,?)", subject, id)
+        db.update("insert into consent(member_id,policy,version,granted) values (?,'terms','v1',true)", id)
+        val input = signup(login()) + ("nickname" to oldNickname)
+        post("signup", input - "email", BAD)
+        post("signup", input + ("email" to ""), BAD)
+        post("signup", input + ("email" to "new@example.org"), BAD)
+        post("signup", input + ("nickname" to "other"), CONFLICT)
+        val taste = Taste(setOf("추리"), emptySet(), "낮음", emptySet())
+        val tokens = post("signup", input + ("preferences" to taste))
+        mvc.get("/api/v1/members/me") { header("Authorization", "Bearer " + access(tokens)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(id.toString()) }
+        }
+        val count = db.queryForObject("select count(*) from consent where member_id=?", Int::class.java, id)
+        assertEquals(2, count)
+        assertEquals("낮음", db.queryForObject("select fear from preference where member_id=?", String::class.java, id))
+    }
+
+    @Test
+    fun `인증되지 않은 이메일에 재발송과 시도 횟수 및 확인 기한을 적용한다`() {
+        val c = attempt("KAKAO")
+        val jwt =
+            TestIssuer.sign(c["nonce"].asString(), subject, "https://kauth.kakao.com", email) {
+                claim("email_verified", false)
+            }
+        val pending = post("login", mapOf("attemptId" to c["attemptId"], "idToken" to jwt))
+        assertEquals("VERIFY_EMAIL", pending["nextStep"].asString())
+        val token = pending["signup"]["signupToken"]
+        val request = mapOf("signupToken" to token, "email" to email)
+        post("email/send", request, NO_CONTENT)
+        post("email/send", request, LIMITED)
+        repeat(MAX_FAILURES) { post("email/verify", mapOf("signupToken" to token, "code" to "xxxxxxxx"), BAD) }
+        post("email/verify", mapOf("signupToken" to token, "code" to TestIssuer.sent.getValue(email)), BAD)
+        db.update("update signup set code_expires_at=now() where subject=?", subject)
+        post("email/send", request, NO_CONTENT)
+        db.update("update signup set code_expires_at=now() where subject=?", subject)
+        post("email/verify", mapOf("signupToken" to token, "code" to TestIssuer.sent.getValue(email)), BAD)
+        post("signup", signup(pending), BAD)
+    }
+
+    @Test
+    fun `접근 토큰 만료는 갱신할 수 있고 차단 해제 이후에는 재로그인한다`() {
+        val tokens = post("signup", signup(login()))
+        db.update("update login_session set access_until=now() where access_hash=?", Secrets.hash(access(tokens)))
+        mvc.get("/api/v1/members/me") { header("Authorization", "Bearer " + access(tokens)) }.andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("ACCESS_EXPIRED") }
+        }
+        val rotated = post("refresh", refresh(tokens))
+        db.update("update member_account set auth_status='BLOCKED' where nickname=?", subject)
+        db.update("update member_account set auth_status='ACTIVE' where nickname=?", subject)
+        unauthorized(access(rotated))
+        post("refresh", refresh(rotated), BAD)
+    }
+
+    @Test
+    fun `실제 OpenAPI에 이메일 필수 조건과 Bearer 보호 및 오류를 표시한다`() {
+        mvc.get("/v3/api-docs").andExpect {
+            status { isOk() }
+            jsonPath("$.components.schemas.SignupInput.required") { value(org.hamcrest.Matchers.hasItem("email")) }
+            jsonPath("$.components.schemas.ApiProblem.properties.code") { exists() }
+            jsonPath("$.paths['/api/v1/auth/signup'].post.security") { isEmpty() }
+            val errors = "$.paths['/api/v1/auth/signup'].post.responses['400']"
+            jsonPath("$errors.content['application/problem+json']") { exists() }
+            val ok = "$.paths['/api/v1/auth/signup'].post.responses['200']"
+            jsonPath("$ok.content['application/json'].schema") { exists() }
+            jsonPath("$.paths['/api/v1/members/me'].get.security[0].serviceToken") { exists() }
+            jsonPath("$.paths['/api/v1/members/me'].get.responses['401']") { exists() }
+            jsonPath("$.paths['/api/v1/auth/email/send'].post.responses['204']") { exists() }
+        }
+        mvc.get("/api/v1/members/me").andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("AUTH_REQUIRED") }
+        }
+        post("attempts", mapOf("provider" to "GOOGLE", "platform" to "IOS"), UNAVAILABLE)
+    }
+
+    @Test
+    fun `갱신 제한을 넘겨도 이전 토큰의 재사용은 세션을 폐기한다`() {
+        val first = post("signup", signup(login()))
+        var current = first
+        repeat(MAX_ROTATIONS) { current = post("refresh", refresh(current)) }
+        post("refresh", refresh(current), LIMITED)
+        post("refresh", refresh(first), BAD)
+        unauthorized(access(current))
+    }
+
+    @Test
+    fun `지원하지 않는 미디어 타입은 갱신을 소비하기 전에 거절한다`() {
+        val tokens = post("signup", signup(login()))
+        val body = mapper.writeValueAsString(refresh(tokens))
+        mvc
+            .post("/api/v1/auth/refresh") {
+                contentType = MediaType.APPLICATION_JSON
+                accept = MediaType.TEXT_PLAIN
+                content = body
+            }.andExpect { status { isNotAcceptable() } }
+        mvc
+            .post("/api/v1/auth/refresh") {
+                contentType = MediaType.TEXT_PLAIN
+                content = body
+            }.andExpect { status { isUnsupportedMediaType() } }
+        post("refresh", refresh(tokens))
+    }
+
+    @Test
+    fun `로그인을 다시 해도 메일 재전송 대기 시간이 유지되고 이전 코드와 가입 토큰은 무효다`() {
+        val first = signup(login())
+        val original = first.getValue("signupToken")
+        post("email/send", mapOf("signupToken" to original, "email" to email), NO_CONTENT)
+        val current = signup(login())
+        val token = current.getValue("signupToken")
+        val code = TestIssuer.sent.getValue(email)
+        post("email/send", mapOf("signupToken" to token, "email" to email), LIMITED)
+        post("email/verify", mapOf("signupToken" to token, "code" to code), BAD)
+        post("signup", first, BAD)
+        post("signup", current)
+    }
+
     private fun race(
         path: String,
         payload: Any,
@@ -238,6 +366,10 @@ internal class AuthApiTest {
     }
 
     private companion object {
+        const val MAX_ROTATIONS = 5
+        const val MAX_FAILURES = 5
+        const val LIMITED = 429
+        const val UNAVAILABLE = 503
         const val OK = 200
         const val BAD = 400
         const val CONFLICT = 409

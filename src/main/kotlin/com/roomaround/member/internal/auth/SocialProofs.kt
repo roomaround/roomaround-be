@@ -9,6 +9,7 @@ import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.security.oauth2.jwt.MappedJwtClaimSetConverter
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestTemplate
@@ -32,10 +33,21 @@ internal class ProviderKeys : SigningKeys {
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .restOperations(RestTemplate(authHttpFactory()))
                 .build()
+                .requireIssuedAt()
         }
 
     override fun decoder(provider: Provider): JwtDecoder = clients.getValue(provider)
 }
+
+// 기본 변환기가 발급 시각을 추정하기 전에 원본 필드를 확인한다.
+internal fun NimbusJwtDecoder.requireIssuedAt(): NimbusJwtDecoder =
+    apply {
+        val defaults = MappedJwtClaimSetConverter.withDefaults(emptyMap())
+        setClaimSetConverter { claims ->
+            if (claims["iat"] == null) throw BadJwtException("Missing iat")
+            defaults.convert(claims)
+        }
+    }
 
 private const val CONNECT_SECONDS = 3L
 private const val READ_SECONDS = 5L

@@ -35,7 +35,9 @@ internal class AppleExchange(
         attempt: LoginAttempt,
         code: String,
     ): AppleTokens {
-        val platform = attempt.client.platform.name.lowercase()
+        val platform =
+            attempt.client.platform.name
+                .lowercase()
         val secret = settings.apple.secrets[platform]?.takeIf { it.isNotBlank() } ?: unavailable()
         val form = LinkedMultiValueMap<String, String>()
         form.add("client_id", attempt.audience)

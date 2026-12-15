@@ -2,6 +2,7 @@
 package com.roomaround.member.internal.auth
 
 import com.roomaround.member.Identity
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
@@ -52,9 +53,10 @@ internal class VerifyEmail(
     @field:Size(min = 8, max = 8) val code: String,
 )
 
+@Schema(requiredProperties = ["signupToken", "nickname", "email", "consents"])
 internal class SignupInput(
     @field:NotBlank @field:Size(max = 128) val signupToken: String,
-    @field:NotBlank @field:Size(max = 40) val nickname: String,
+    @field:NotBlank val nickname: String,
     @field:NotBlank @field:Size(max = 254) @field:Email val email: String,
     @field:Valid val consents: RequiredConsents,
     @field:Valid val preferences: Taste? = null,
@@ -68,10 +70,22 @@ internal class RequiredConsents(
 )
 
 internal class Taste(
-    @field:Size(max = 50) val genres: Set<@NotBlank @Size(max = 64) String>,
-    @field:Size(max = 50) val difficulties: Set<@NotBlank @Size(max = 64) String>,
+    @field:Size(max = 50) val genres: Set<
+        @NotBlank
+        @Size(max = 64)
+        String,
+    >,
+    @field:Size(max = 50) val difficulties: Set<
+        @NotBlank
+        @Size(max = 64)
+        String,
+    >,
     @field:NotBlank @field:Size(max = 40) val fear: String,
-    @field:Size(max = 50) val regions: Set<@NotBlank @Size(max = 64) String>,
+    @field:Size(max = 50) val regions: Set<
+        @NotBlank
+        @Size(max = 64)
+        String,
+    >,
 )
 
 internal class RefreshInput(
@@ -114,6 +128,4 @@ internal class AuthFailure(
 
 internal fun invalidProof(): Nothing = throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "INVALID_LOGIN_PROOF")
 
-internal fun unavailable(): Nothing {
-    throw AuthFailure(HttpStatus.SERVICE_UNAVAILABLE.value(), "PROVIDER_UNAVAILABLE")
-}
+internal fun unavailable(): Nothing = throw AuthFailure(HttpStatus.SERVICE_UNAVAILABLE.value(), "PROVIDER_UNAVAILABLE")

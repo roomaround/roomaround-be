@@ -15,6 +15,7 @@ import java.util.UUID
 @Service
 internal class Sessions(
     private val db: JdbcTemplate,
+    private val quota: AuthQuota,
 ) : OpaqueTokenIntrospector {
     @Transactional
     fun issue(member: UUID): Tokens {
@@ -61,6 +62,7 @@ internal class Sessions(
             // 실패 응답은 이 트랜잭션 밖에서 만들어 폐기가 롤백되지 않도록 한다.
             return null
         }
+        quota.check("refresh:$id", MAX_REFRESH)
         val access = Secrets.token()
         val refresh = Secrets.token()
         val updated =
@@ -111,6 +113,10 @@ internal class Sessions(
         refresh: String,
     ) {
         db.update("insert into refresh_token(token_hash,session_id) values (?,?)", Secrets.hash(refresh), session)
+    }
+
+    private companion object {
+        const val MAX_REFRESH = 5
     }
 
     private fun ResultSet.tokens(

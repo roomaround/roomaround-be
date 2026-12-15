@@ -20,7 +20,7 @@ internal class TestProviders {
     @Bean
     @Primary
     fun keys(): SigningKeys {
-        val decoder = NimbusJwtDecoder.withPublicKey(TestIssuer.key.toRSAPublicKey()).build()
+        val decoder = NimbusJwtDecoder.withPublicKey(TestIssuer.key.toRSAPublicKey()).build().requireIssuedAt()
         return SigningKeys { decoder }
     }
 

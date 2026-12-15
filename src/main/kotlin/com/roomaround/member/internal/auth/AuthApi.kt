@@ -2,6 +2,9 @@
 package com.roomaround.member.internal.auth
 
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
@@ -16,8 +19,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
+@ApiResponse(
+    responseCode = "500",
+    description = "INTERNAL_ERROR",
+    content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ApiProblem::class))],
+)
 @RestController
-@RequestMapping("/api/v1")
+@RequestMapping("/api/v1", produces = ["application/json"])
 internal class AuthApi(
     private val login: Login,
     private val signup: Signup,
@@ -26,7 +34,8 @@ internal class AuthApi(
     private val quota: AuthQuota,
 ) {
     @Operation(summary = "5분간 유효한 로그인 시도와 SDK에 전달할 nonce 발급")
-    @PostMapping("/auth/attempts")
+    @PostMapping("/auth/attempts", consumes = ["application/json"])
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun start(
         @Valid @RequestBody body: StartLogin,
         request: HttpServletRequest,
@@ -36,7 +45,8 @@ internal class AuthApi(
     }
 
     @Operation(summary = "ID 토큰 검증 후 가입 단계 또는 기기 세션 발급")
-    @PostMapping("/auth/login")
+    @PostMapping("/auth/login", consumes = ["application/json"])
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun exchange(
         @Valid @RequestBody body: Proof,
         request: HttpServletRequest,
@@ -46,7 +56,8 @@ internal class AuthApi(
     }
 
     @Operation(summary = "가입용 이메일에 8자리 인증 코드 전송")
-    @PostMapping("/auth/email/send")
+    @PostMapping("/auth/email/send", consumes = ["application/json"])
+    @ApiResponse(responseCode = "204", description = "처리 완료")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun send(
         @Valid @RequestBody body: SendEmail,
@@ -57,20 +68,23 @@ internal class AuthApi(
     }
 
     @Operation(summary = "5분 이내에 이메일 코드 확인")
-    @PostMapping("/auth/email/verify")
+    @PostMapping("/auth/email/verify", consumes = ["application/json"])
+    @ApiResponse(responseCode = "204", description = "처리 완료")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun verify(
         @Valid @RequestBody body: VerifyEmail,
     ) = email.verify(body)
 
     @Operation(summary = "인증된 이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
-    @PostMapping("/auth/signup")
+    @PostMapping("/auth/signup", consumes = ["application/json"])
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun complete(
         @Valid @RequestBody body: SignupInput,
     ): Tokens = signup.complete(body)
 
     @Operation(summary = "기기 세션의 접근 토큰과 갱신 토큰을 한 번에 교체")
-    @PostMapping("/auth/refresh")
+    @PostMapping("/auth/refresh", consumes = ["application/json"])
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun refresh(
         @Valid @RequestBody body: RefreshInput,
     ): Tokens {
@@ -80,6 +94,7 @@ internal class AuthApi(
 
     @Operation(summary = "현재 기기 세션 폐기", security = [SecurityRequirement(name = "serviceToken")])
     @PostMapping("/auth/logout")
+    @ApiResponse(responseCode = "204", description = "처리 완료")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun logout(
         @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal,
@@ -87,6 +102,7 @@ internal class AuthApi(
 
     @Operation(summary = "로그인한 회원의 프로필 조회", security = [SecurityRequirement(name = "serviceToken")])
     @GetMapping("/members/me")
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     fun me(
         @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal,
     ): MyProfile = sessions.profile(UUID.fromString(principal.name))

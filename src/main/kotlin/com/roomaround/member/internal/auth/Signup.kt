@@ -36,7 +36,7 @@ internal class Signup(
                    on conflict(provider,subject) do update set token_hash=excluded.token_hash,
                    verified_email=coalesce(excluded.verified_email,
                        case when signup.expires_at>clock_timestamp() then signup.verified_email end),
-                   pending_email=null,code_hash=null,code_expires_at=null,failures=0,expires_at=excluded.expires_at
+                   pending_email=null,code_hash=null,failures=0,expires_at=excluded.expires_at
                    returning verified_email""",
                 String::class.java,
                 identity.provider,
@@ -73,6 +73,7 @@ internal class Signup(
         val member = members.find(identity)
         val id = member?.id ?: MemberId(UUID.randomUUID())
         if (member == null) {
+            require(request.nickname.length <= MAX_NICKNAME)
             register(identity, Member(id, request.nickname, null))
         } else if (status(id) != "PENDING" || member.nickname != request.nickname) {
             throw AuthFailure(HttpStatus.CONFLICT.value(), "STATE_CONFLICT")
@@ -173,6 +174,10 @@ internal class Signup(
             "ACTIVE", "PENDING" -> status
             else -> throw AuthFailure(HttpStatus.FORBIDDEN.value(), "FORBIDDEN")
         }
+    }
+
+    private companion object {
+        const val MAX_NICKNAME = 40
     }
 
     private fun consume(token: String) {
