@@ -1,0 +1,72 @@
+// 공개 경로를 한정하고 서비스 접근 토큰만으로 요청 주체를 결정한다.
+package com.roomaround.member.internal.auth
+
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
+import io.swagger.v3.oas.annotations.security.SecurityScheme
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.config.http.SessionCreationPolicy
+import org.springframework.security.web.SecurityFilterChain
+import tools.jackson.databind.ObjectMapper
+
+@SecurityScheme(name = "serviceToken", type = SecuritySchemeType.HTTP, scheme = "bearer")
+@Configuration(proxyBeanMethods = false)
+internal class ApiSecurity(
+    private val mapper: ObjectMapper,
+) {
+    @Bean
+    fun api(
+        http: HttpSecurity,
+        sessions: Sessions,
+    ): SecurityFilterChain =
+        http
+            .csrf { it.disable() }
+            .logout { it.disable() }
+            .requestCache { it.disable() }
+            .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
+            .authorizeHttpRequests {
+                it.requestMatchers(HttpMethod.GET, "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
+                it
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/v1/auth/attempts",
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/email/send",
+                        "/api/v1/auth/email/verify",
+                        "/api/v1/auth/signup",
+                        "/api/v1/auth/refresh",
+                    ).permitAll()
+                it.anyRequest().authenticated()
+            }.oauth2ResourceServer { server ->
+                server.opaqueToken { it.introspector(sessions) }
+                server.authenticationEntryPoint { request, response, failure ->
+                    val code =
+                        when {
+                            request.getHeader("Authorization") == null -> "AUTH_REQUIRED"
+                            failure.message == "ACCESS_EXPIRED" -> "ACCESS_EXPIRED"
+                            else -> "INVALID_TOKEN"
+                        }
+                    val challenge = if (code == "AUTH_REQUIRED") "Bearer" else "Bearer error=\"invalid_token\""
+                    response.setHeader("WWW-Authenticate", challenge)
+                    reject(response, HttpStatus.UNAUTHORIZED.value(), code)
+                }
+                server.accessDeniedHandler { _, response, _ ->
+                    reject(response, HttpStatus.FORBIDDEN.value(), "FORBIDDEN")
+                }
+            }.build()
+
+    private fun reject(
+        response: HttpServletResponse,
+        status: Int,
+        code: String,
+    ) {
+        response.status = status
+        response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
+        mapper.writeValue(response.outputStream, ApiProblem(status, code))
+    }
+}
