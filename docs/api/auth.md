@@ -10,17 +10,15 @@
 | --- | --- | --- |
 | POST `/auth/attempts` | `provider`는 GOOGLE, KAKAO, APPLE 중 하나, `platform`은 ANDROID 또는 IOS | 200, `attemptId`, `nonce`, `expiresAt` |
 | POST `/auth/login` | `attemptId`, `idToken`, 애플은 `authorizationCode`도 필수 | 200, `nextStep`과 `signup` 또는 `session` |
-| POST `/auth/email/send` | `signupToken`, `email` | 204, 인증 코드 전송 |
-| POST `/auth/email/verify` | `signupToken`, 앞자리 0을 보존한 8자리 문자열 `code` | 204, 해당 주소 확인 |
 | POST `/auth/signup` | 아래 가입 예시 | 200, 새 기기의 토큰 쌍 |
 | POST `/auth/refresh` | `refreshToken` | 200, 교체된 토큰 쌍 |
 | GET `/members/me` | 접근 토큰 | 200, `id`, `nickname`, `email` |
 | POST `/auth/logout` | 접근 토큰 | 204, 현재 기기 세션 폐기 |
 
-1. 앱은 서버가 발급한 nonce를 그대로 SDK에 전달한다. 서버는 이 값과 ID 토큰의 nonce가 일치하는지 검사한다. 시도는 5분간 한 번만 쓴다. 애플은 서버가 코드를 교환한 결과의 서명과 주체도 확인한다.
-2. `AUTHENTICATED`면 기존 회원이다. `session`을 보안 저장소에 보관한다. 나머지 두 경우에는 15분짜리 `signup.signupToken`으로만 가입을 진행한다. 재로그인하면 이전 가입 토큰은 무효다.
-3. `VERIFY_EMAIL`이면 이메일을 입력받아 전송과 확인을 차례로 호출한다. 코드는 5분간 최대 5회 시도할 수 있다. 같은 신원은 60초 후 다시 보낼 수 있다. `COMPLETE_SIGNUP`이면 이미 확인된 `signup.verifiedEmail`을 사용할 수 있다. 다른 주소를 쓰려면 새 주소를 인증한다.
-4. 제공자가 인증한 이메일을 사용할 때도 가입 요청에 해당 주소를 명시한다. [구글](https://developers.google.com/identity/sign-in/android/backend-auth)은 Gmail 또는 조직 도메인을 확인할 수 있는 주소만 자동 인정한다. [카카오](https://developers.kakao.com/docs/ko/kakaologin/rest-api)와 [애플](https://developer.apple.com/documentation/signinwithapple/receiving-a-users-identity-token)도 검증한 ID 토큰에 이메일과 인증 표시가 있어야 한다. 같은 이메일이라도 제공자와 `sub`가 다르면 별도 회원이다.
+1. 앱은 서버가 발급한 nonce를 그대로 SDK에 전달한다. 서버는 이 값과 ID 토큰의 nonce가 일치하는지 검사한다. 시도는 5분간 한 번만 쓴다. 애플은 서버가 코드를 교환한 결과의 서명과 주체도 확인한다. 앱이 받은 애플 ID 토큰에 유효한 주소가 없으면 같은 신원의 코드 교환 결과에서 이메일을 가져온다.
+2. `AUTHENTICATED`면 기존 회원이다. `session`을 보안 저장소에 보관한다. `COMPLETE_SIGNUP`이면 15분짜리 `signup.signupToken`으로 가입을 진행한다. 재로그인하면 이전 가입 토큰은 무효다.
+3. `signup.email`이 있으면 앱이 가입 요청의 `email`에 그 값을 그대로 채운다. 소셜 계정에서 주소를 받지 못했거나 형식이 잘못된 경우에는 사용자가 직접 입력한다. 두 경우 모두 이메일은 필수이며 최대 254자다.
+4. 이메일은 연락처로만 저장하며 형식만 검사한다. 주소 소유권은 확인하지 않는다. 로그인과 계정 식별에는 검증한 제공자와 `sub`를 사용한다. 같은 이메일로 가입해도 계정을 합치지 않는다.
 
 ## 가입 요청 예시
 
@@ -50,10 +48,10 @@
 
 | HTTP | 앱이 취할 행동 |
 | --- | --- |
-| 400 | `EMAIL_VERIFICATION_REQUIRED`는 주소를 확인하고 `INVALID_EMAIL_CODE`는 새 코드가 필요한지 확인한다. `INVALID_LOGIN_PROOF`, `INVALID_SIGNUP`, `INVALID_REFRESH`는 로그인부터 다시 시작한다. |
+| 400 | `INVALID_REQUEST`는 입력값을 고친다. `EMAIL_MISMATCH`는 가입 요청에 `signup.email`을 그대로 넣는다. `INVALID_LOGIN_PROOF`, `INVALID_SIGNUP`, `INVALID_REFRESH`는 로그인부터 다시 시작한다. |
 | 401, 403 | `ACCESS_EXPIRED`만 한 번 갱신한다. 다른 401은 로그인부터, 403은 접근 중단으로 처리한다. |
 | 409 | `NICKNAME_TAKEN`은 이름을 바꾼다. `POLICY_CHANGED`와 `STATE_CONFLICT`는 재로그인 후 최신 정보로 진행한다. |
-| 429 | `Retry-After`를 따른다. 로그인 시도와 교환은 IP별 각각 분당 60회, 발송은 IP별 10회와 주소별 3회, 갱신은 세션별 5회로 제한한다. |
+| 429 | `Retry-After`를 따른다. 로그인 시도와 교환은 IP별 각각 분당 60회, 갱신은 세션별 5회로 제한한다. |
 | 500, 503 | 문의 시 요청 ID만 전달한다. 제공자 장애와 설정 누락은 `PROVIDER_UNAVAILABLE`로 처리한다. |
 
 ## 서버 설정과 배포
@@ -62,6 +60,6 @@
 
 - `roomaround.auth.clients.<제공자>-<플랫폼>`에 해당 토큰의 수신자를 매핑한다. 키는 `google-android`, `kakao-ios`, `apple-ios`처럼 소문자를 사용한다. 구글에서 별도 앱 ID가 있으면 `roomaround.auth.google-presenters.android`와 `.ios`에 각각 허용할 azp 목록을 설정한다. 카카오는 OIDC를 사용한다.
 - 애플은 `roomaround.auth.apple.secrets.ios`와 `.android`에 각각 해당 앱의 유효한 클라이언트 시크릿을 공급한다. Android는 `roomaround.auth.apple.redirect`도 필요하다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
-- `roomaround.auth.terms-version`, `roomaround.auth.privacy-version`에 게시한 약관 버전을 지정한다. 직접 입력한 주소 확인에는 `roomaround.auth.sender`, `spring.mail.host`, 포트, 인증과 TLS 설정이 필요하다. 메일 장애는 전체 서버 상태 확인에서 제외한다.
+- `roomaround.auth.terms-version`, `roomaround.auth.privacy-version`에 게시한 약관 버전을 지정한다.
 - V1과 V2 다음에 [V3](../../src/main/resources/db/migration/V3__member_auth.sql)를 적용한다. 기존 계정은 PENDING으로 시작하고 소셜 재인증과 필수 정보 확인 후 활성화한다. 구버전으로 복원할 때는 인증 경로를 닫고 데이터와 암호화 키는 유지한다. 이미 적용한 SQL은 고치지 않는다.
-- 앱을 공개하기 전에 실제 SDK별 nonce, 수신자와 요청자, 애플 재로그인, SMTP 수신, 프록시 뒤의 IP 구분을 확인한다. 외부 연결 해제와 탈퇴 처리는 별도 작업이다.
+- 앱을 공개하기 전에 실제 SDK별 nonce, 수신자와 요청자, 애플 재로그인, 이메일 제공 여부에 따른 가입 화면, 프록시 뒤의 IP 구분을 확인한다. 외부 연결 해제와 탈퇴 처리는 별도 작업이다.

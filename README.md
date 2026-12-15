@@ -4,7 +4,7 @@
 
 [![Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml/badge.svg)](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)
 
-방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. [소셜 로그인과 가입 API](docs/api/auth.md)에서 이메일 확인, 필수 동의, 기기별 세션의 사용법과 서버 설정을 확인하세요.
+방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. [소셜 로그인과 가입 API](docs/api/auth.md)에서 이메일 입력, 필수 동의, 기기별 세션의 사용법과 서버 설정을 확인하세요.
 
 ## 로컬 실행
 
