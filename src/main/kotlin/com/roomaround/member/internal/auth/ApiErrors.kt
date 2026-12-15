@@ -47,6 +47,9 @@ internal class ApiErrors {
 
     private fun problem(body: ApiProblem): ResponseEntity<ApiProblem> {
         val builder = ResponseEntity.status(body.status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        if (body.status == HttpStatus.UNAUTHORIZED.value()) {
+            builder.header("WWW-Authenticate", "Bearer error=\"invalid_token\"")
+        }
         if (body.status == HttpStatus.TOO_MANY_REQUESTS.value()) builder.header("Retry-After", "60")
         return builder.body(body)
     }

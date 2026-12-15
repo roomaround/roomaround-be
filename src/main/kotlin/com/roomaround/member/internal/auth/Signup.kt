@@ -63,6 +63,10 @@ internal class Signup(
     fun complete(request: SignupInput): Tokens {
         settings.requirePolicy()
         val identity = verifiedIdentity(request)
+        if (identity.provider == "apple") {
+            val retained = db.update("update apple_grant set expires_at=null where subject=?", identity.subject)
+            if (retained != 1) throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "INVALID_SIGNUP")
+        }
         val member = members.find(identity)
         val id = member?.id ?: MemberId(UUID.randomUUID())
         if (member == null) {
@@ -75,9 +79,6 @@ internal class Signup(
         consent(id, "privacy", settings.privacyVersion)
         request.preferences?.let { savePreferences(id, it) }
         db.update("update member_account set email=?,auth_status='ACTIVE' where id=?", request.email, id.value)
-        if (identity.provider == "apple") {
-            db.update("update apple_grant set expires_at=null where subject=?", identity.subject)
-        }
         consume(request.signupToken)
         return sessions.issue(id.value)
     }

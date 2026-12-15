@@ -34,7 +34,10 @@ internal class AuthQuota(
         db.update("delete from auth_quota where expires_at<=now()")
         db.update("delete from login_attempt where expires_at<=now()")
         db.update("delete from signup where expires_at<=now()")
-        db.update("delete from apple_grant where expires_at<=now()")
+        db.update(
+            """delete from apple_grant g where expires_at<=now()
+               and not exists (select 1 from signup s where s.provider='apple' and s.subject=g.subject)""",
+        )
         db.update("delete from login_session where expires_at<=now()")
     }
 }
