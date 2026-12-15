@@ -33,7 +33,8 @@
 | 404 | NOT_FOUND | 존재를 숨길 비공개 파티는 비참여자와 없는 대상에 같은 결과를 준다. |
 | 409 | NICKNAME_TAKEN, STATE_CONFLICT | 다른 이름을 선택하거나 최신 상태를 다시 읽는다. |
 | 429 | RATE_LIMITED | `Retry-After` 초 이후에 재시도 가능한 요청만 보낸다. |
-| 500, 503 | INTERNAL_ERROR, PROVIDER_UNAVAILABLE | 요청 ID로 문의한다. 503은 일시 장애로 분류한다. |
+| 503 | PROVIDER_UNAVAILABLE | 로그인 중 모든 503은 기존 증빙을 폐기한다. 장애가 해소되면 새 시도와 nonce로 소셜 로그인을 다시 시작한다. |
+| 500 | INTERNAL_ERROR | 요청 ID로 문의한다. |
 
 인증 필터와 MVC 모두 같은 오류 형식을 사용한다. 모르는 코드는 HTTP 상태별 기본 안내로 처리한다. 401 후 원 요청의 자동 재실행은 읽기 또는 멱등성이 보장된 요청에 한정한다.
 
