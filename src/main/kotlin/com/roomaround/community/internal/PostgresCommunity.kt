@@ -7,7 +7,7 @@ import com.roomaround.community.Post
 import com.roomaround.community.PostDraft
 import com.roomaround.community.ReportTarget
 import com.roomaround.member.MemberId
-import com.roomaround.party.Parties
+import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -19,14 +19,17 @@ import java.util.UUID
 @Transactional
 internal class PostgresCommunity(
     private val db: JdbcTemplate,
-    private val parties: Parties,
+    private val bookings: Bookings,
 ) : Community {
     override fun publish(
         actor: MemberId,
         draft: PostDraft,
         party: PartyId?,
     ): Post {
-        val booking = party?.let { parties.reviewBooking(it, actor) }
+        val booking = party?.let { bookings.reviewBooking(it, actor) }
+        require(party == null || draft.manualTheme == null)
+        val theme = booking?.themeId ?: draft.manualTheme
+        require((theme == null) == (draft.halfStars == null))
         val id = UUID.randomUUID()
         val inserted =
             db.update(
@@ -35,16 +38,17 @@ internal class PostgresCommunity(
                 id,
                 actor.value,
                 draft.requestId,
-                draft.title,
-                draft.body,
+                draft.title.trim(),
+                draft.body.trim(),
             )
-        if (inserted == 1 && booking != null) {
+        if (inserted == 1 && theme != null) {
             db.update(
-                "insert into review(post_id,author_id,party_id,theme_id) values (?,?,?,?)",
+                "insert into review(post_id,author_id,party_id,theme_id,half_stars) values (?,?,?,?,?)",
                 id,
                 actor.value,
-                booking.partyId.value,
-                booking.themeId.value,
+                party?.value,
+                theme.value,
+                draft.halfStars,
             )
         }
         val saved =
@@ -55,7 +59,8 @@ internal class PostgresCommunity(
                     actor.value,
                     draft.requestId,
                 ).single()
-        require(saved.title == draft.title && saved.body == draft.body && saved.party == party)
+        require(saved.title == draft.title.trim() && saved.body == draft.body.trim())
+        require(saved.party == party && saved.theme == theme && saved.halfStars == draft.halfStars)
         return saved
     }
 
@@ -71,6 +76,13 @@ internal class PostgresCommunity(
         db.query(
             "$POST_QUERY where r.theme_id=?",
             { row, _ -> row.post() },
+            theme.value,
+        )
+
+    override fun averageStars(theme: ThemeId): Double? =
+        db.queryForObject(
+            "select round(avg(half_stars))/2.0 from review where theme_id=?",
+            Double::class.javaObjectType,
             theme.value,
         )
 
@@ -90,8 +102,9 @@ internal class PostgresCommunity(
         postId: UUID,
         body: String,
     ) {
-        require(body.isNotBlank())
-        db.update("insert into post_comment(author_id,post_id,body) values (?,?,?)", actor.value, postId, body)
+        val text = body.trim()
+        require(text.codePointCount(0, text.length) in 1..MAX_COMMENT)
+        db.update("insert into post_comment(author_id,post_id,body) values (?,?,?)", actor.value, postId, text)
     }
 
     override fun report(
@@ -117,9 +130,12 @@ internal class PostgresCommunity(
             getString("body"),
             getObject("party_id", UUID::class.java)?.let(::PartyId),
             getObject("theme_id", UUID::class.java)?.let(::ThemeId),
+            getObject("half_stars", Int::class.javaObjectType),
         )
 
     private companion object {
-        const val POST_QUERY = "select p.*,r.party_id,r.theme_id from post p left join review r on p.id=r.post_id"
+        const val MAX_COMMENT = 500
+        const val POST_QUERY =
+            "select p.*,r.party_id,r.theme_id,r.half_stars from post p left join review r on p.id=r.post_id"
     }
 }

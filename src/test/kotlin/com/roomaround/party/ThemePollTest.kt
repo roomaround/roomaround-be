@@ -28,6 +28,16 @@ class ThemePollTest {
     }
 
     @Test
+    fun `예정 시각과 5일 중 먼저 오는 시각부터 표를 받지 않는다`() {
+        val early = start.plusSeconds(30)
+        val first = ThemePoll(round, electors, start, emptyMap(), expectedAt = early)
+        assertEquals(PollResult.Voting, first.resultAt(early.minusNanos(1)))
+        assertEquals(PollResult.Invalid, first.resultAt(early))
+        val later = ThemePoll(round, electors, start, emptyMap(), expectedAt = end.plusSeconds(1))
+        assertEquals(PollResult.Invalid, later.resultAt(end))
+    }
+
+    @Test
     fun `무투표는 무효이고 동률은 공동 최다 후보만 확정할 수 있다`() {
         assertEquals(PollResult.Invalid, ThemePoll(round, electors, start, emptyMap()).resultAt(end))
         val tied = ThemePoll(round, electors, start, mapOf(owner to themes.first(), guest to themes.last()))

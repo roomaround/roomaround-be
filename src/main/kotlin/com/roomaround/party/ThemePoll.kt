@@ -7,18 +7,24 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
+data class VoteStarted(
+    val party: PartyId,
+    val roundId: UUID,
+    val members: Set<MemberId>,
+)
+
 class Recommendation(
     val roundId: UUID,
     themes: Collection<ThemeId>,
 ) {
-    val candidates: Set<ThemeId> = java.util.Set.copyOf(themes)
+    val candidates: Set<ThemeId> = java.util.Collections.unmodifiableSet(LinkedHashSet(themes))
 
     init {
-        require(themes.size == CANDIDATE_COUNT && candidates.size == CANDIDATE_COUNT)
+        require(themes.size in 1..MAX_CANDIDATES && candidates.size == themes.size)
     }
 
     private companion object {
-        const val CANDIDATE_COUNT = 3
+        const val MAX_CANDIDATES = 3
     }
 }
 
@@ -36,14 +42,21 @@ sealed interface PollResult {
     ) : PollResult
 }
 
+internal data class PollClosure(
+    val closed: Boolean,
+    val selected: ThemeId?,
+)
+
 internal class ThemePoll(
     val round: Recommendation,
     private val electors: Set<MemberId>,
     private val startedAt: Instant,
     private val votes: Map<MemberId, ThemeId>,
-    private val closed: Boolean = false,
-    private val selected: ThemeId? = null,
+    private val closure: PollClosure = PollClosure(false, null),
+    expectedAt: Instant? = null,
 ) {
+    val deadline = minOf(startedAt.plus(Duration.ofDays(VOTING_DAYS)), expectedAt ?: Instant.MAX)
+
     fun submit(
         member: MemberId,
         roundId: UUID,
@@ -57,9 +70,9 @@ internal class ThemePoll(
     }
 
     fun resultAt(now: Instant): PollResult {
-        if (selected != null) return PollResult.Selected(selected)
-        val expired = now >= startedAt.plus(Duration.ofDays(VOTING_DAYS))
-        return if (closed || expired || votes.size == electors.size) tally(votes) else PollResult.Voting
+        closure.selected?.let { return PollResult.Selected(it) }
+        val expired = now >= deadline
+        return if (closure.closed || expired || votes.size == electors.size) tally(votes) else PollResult.Voting
     }
 
     fun needsVote(

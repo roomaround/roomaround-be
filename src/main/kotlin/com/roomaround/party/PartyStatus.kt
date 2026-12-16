@@ -4,19 +4,26 @@ package com.roomaround.party
 import com.roomaround.catalog.ThemeId
 import com.roomaround.catalog.VenueId
 import java.time.Instant
+import java.util.UUID
 
 data class BookingRequest(
+    val roundId: UUID,
     val venueId: VenueId,
     val scheduledAt: Instant,
-    val headcount: Int?,
+    val headcount: Int,
+    val mismatchConfirmed: Boolean = false,
 )
 
 data class BookingDetails(
     val venueName: String,
     val scheduledAt: Instant,
     val headcount: Int?,
+    val durationSeconds: Int? = null,
 ) {
+    val endsAt: Instant? get() = durationSeconds?.let { scheduledAt.plusSeconds(it.toLong()) }
+
     init {
+        require(durationSeconds == null || durationSeconds > 0)
         require(venueName.isNotBlank() && (headcount == null || headcount > 0))
     }
 }
@@ -47,6 +54,9 @@ data class PartyStatus(
     val needsVote: Boolean,
     val booking: Booking?,
     val canReview: Boolean,
+    val played: Boolean,
+    val expectedAt: Instant?,
+    val votingDeadline: Instant?,
 ) {
     val stage: PartyStage
         get() =
@@ -74,7 +84,7 @@ data class PartyStatus(
                 is PollResult.Selected -> {
                     when {
                         booking == null -> PartyStage.SELECTED
-                        canReview -> PartyStage.PLAYED
+                        played -> PartyStage.PLAYED
                         else -> PartyStage.BOOKED
                     }
                 }

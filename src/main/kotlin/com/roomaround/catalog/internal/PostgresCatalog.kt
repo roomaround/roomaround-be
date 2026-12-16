@@ -22,14 +22,27 @@ internal class PostgresCatalog(
     }
 
     override fun register(theme: Theme) {
-        db.update("insert into theme(id,venue_id,name) values (?,?,?)", theme.id.value, theme.venueId.value, theme.name)
+        db.update(
+            "insert into theme(id,venue_id,name,duration_seconds) values (?,?,?,?)",
+            theme.id.value,
+            theme.venueId.value,
+            theme.name,
+            theme.durationSeconds,
+        )
     }
 
     override fun theme(id: ThemeId): Theme? =
         db
             .query(
-                "select venue_id,name from theme where id=?",
-                { row, _ -> Theme(id, VenueId(row.getObject("venue_id", UUID::class.java)), row.getString("name")) },
+                "select venue_id,name,duration_seconds from theme where id=?",
+                { row, _ ->
+                    Theme(
+                        id,
+                        VenueId(row.getObject("venue_id", UUID::class.java)),
+                        row.getString("name"),
+                        row.getObject("duration_seconds", Int::class.javaObjectType),
+                    )
+                },
                 id.value,
             ).singleOrNull()
 

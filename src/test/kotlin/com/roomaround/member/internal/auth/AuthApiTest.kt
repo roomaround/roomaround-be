@@ -47,7 +47,7 @@ internal class AuthApiTest {
     @Autowired private lateinit var quota: AuthQuota
 
     private var source = "127.0.0.1"
-    private val subject = UUID.randomUUID().toString()
+    private val subject = "M" + UUID.randomUUID().toString().take(13)
     private val email = "$subject@example.org"
     private val consents =
         mapOf("termsVersion" to "v1", "privacyVersion" to "v2", "acceptTerms" to true, "acceptPrivacy" to true)
@@ -67,6 +67,25 @@ internal class AuthApiTest {
                 .response
         assertEquals(expected, response.status)
         return mapper.readTree(response.contentAsByteArray)
+    }
+
+    @Test
+    fun `애플 안드로이드 요청과 형식 오류를 거절하고 영문 대소문자 중복을 막는다`() {
+        post("attempts", mapOf("provider" to "APPLE", "platform" to "ANDROID"), BAD)
+        val first = signup(login())
+        listOf("가", "1234", "_123-", "ab c", "🙂한글", "ㄱㄴ테마", "방".repeat(9)).forEach {
+            post("signup", first + ("nickname" to it), BAD)
+        }
+        val check = first.filterKeys { it in setOf("nickname", "signupToken") }
+        assertEquals(true, post("signup/nickname", check)["available"].asBoolean())
+        post("signup", first)
+        post("signup/nickname", check, BAD)
+        val other = signup(login(UUID.randomUUID().toString()))
+        val duplicate = mapOf("signupToken" to other["signupToken"], "nickname" to subject.lowercase())
+        assertEquals(false, post("signup/nickname", duplicate)["available"].asBoolean())
+        val error = post("signup", other + ("nickname" to subject.lowercase()), CONFLICT)
+        assertEquals("NICKNAME_TAKEN", error["code"].asString())
+        post("signup", other + ("nickname" to "방" + subject))
     }
 
     private fun attempt(provider: String = "GOOGLE"): JsonNode {
@@ -145,7 +164,7 @@ internal class AuthApiTest {
         }
         val other = login()
         assertEquals("COMPLETE_SIGNUP", other["nextStep"].asString())
-        post("signup", signup(other) + ("nickname" to UUID.randomUUID().toString()))
+        post("signup", signup(other) + ("nickname" to "K" + subject))
         val sql = "select count(distinct id) from member_account where email=?"
         assertEquals(2, db.queryForObject(sql, Int::class.java, email))
     }
@@ -263,7 +282,7 @@ internal class AuthApiTest {
     @Test
     fun `가입 시 이메일 누락과 변경을 거부하고 미완료 회원 정보는 그대로 보존한다`() {
         val id = UUID.randomUUID()
-        val oldNickname = "legacy-$subject"
+        val oldNickname = "legacy-" + UUID.randomUUID()
         db.update("insert into member_account(id,nickname) values (?,?)", id, oldNickname)
         db.update("insert into social_identity(provider,subject,member_id) values ('google',?,?)", subject, id)
         db.update("insert into consent(member_id,policy,version,granted) values (?,'terms','v1',true)", id)

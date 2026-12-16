@@ -26,6 +26,15 @@ internal data class Challenge(
     val expiresAt: Instant,
 )
 
+internal class NicknameCheck(
+    @field:NotBlank @field:Size(max = 128) val signupToken: String,
+    @field:NotBlank val nickname: String,
+)
+
+internal data class Availability(
+    val available: Boolean,
+)
+
 internal class Proof(
     val attemptId: UUID,
     @field:NotBlank @field:Size(max = 16384) val idToken: String,
@@ -47,6 +56,7 @@ internal class Verified(
 @Schema(requiredProperties = ["signupToken", "nickname", "email", "consents"])
 internal class SignupInput(
     @field:NotBlank @field:Size(max = 128) val signupToken: String,
+    @field:Schema(description = "신규 닉네임은 한글 2, 영문과 숫자, _, - 각 1로 합계 4~16이며 글자 필수")
     @field:NotBlank val nickname: String,
     @field:Schema(description = "소셜 계정의 이메일이 있으면 해당 주소를 사용하고 없으면 직접 입력")
     @field:NotBlank

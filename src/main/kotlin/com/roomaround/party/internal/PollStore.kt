@@ -4,11 +4,13 @@ package com.roomaround.party.internal
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.PartyId
+import com.roomaround.party.PollClosure
 import com.roomaround.party.PollResult
 import com.roomaround.party.Recommendation
 import com.roomaround.party.ThemePoll
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
+import java.time.Instant
 import java.util.UUID
 
 @Repository
@@ -26,7 +28,7 @@ internal class PollStore(
         val themes =
             db
                 .queryForList(
-                    "select theme_id from candidate where round_id=?",
+                    "select theme_id from candidate where round_id=? order by position,theme_id",
                     UUID::class.java,
                     round,
                 ).map { ThemeId(checkNotNull(it)) }
@@ -35,12 +37,16 @@ internal class PollStore(
 
     fun createRound(
         id: PartyId,
-        themes: Collection<ThemeId>,
+        round: Recommendation,
     ): Recommendation {
-        val round = Recommendation(UUID.randomUUID(), themes)
         db.update("insert into recommendation(id,party_id) values (?,?)", round.roundId, id.value)
-        round.candidates.forEach {
-            db.update("insert into candidate(round_id,theme_id) values (?,?)", round.roundId, it.value)
+        round.candidates.forEachIndexed { index, theme ->
+            db.update(
+                "insert into candidate(round_id,theme_id,position) values (?,?,?)",
+                round.roundId,
+                theme.value,
+                index + 1,
+            )
         }
         return round
     }
@@ -48,12 +54,14 @@ internal class PollStore(
     fun start(
         id: PartyId,
         roundId: UUID,
+        direct: Boolean,
     ) {
         db.update(
             "insert into poll(party_id,round_id,status,started_at) values (?,?,'VOTING',clock_timestamp())",
             id.value,
             roundId,
         )
+        if (direct) return
         db.update(
             """insert into elector(party_id,round_id,member_id)
                select party_id,?,member_id from participant where party_id=?""",
@@ -62,11 +70,14 @@ internal class PollStore(
         )
     }
 
-    fun load(round: Recommendation): ThemePoll? {
+    fun load(
+        round: Recommendation,
+        expectedAt: Instant?,
+    ): ThemePoll? {
         val state =
             db
                 .query(
-                    """select p.started_at,p.status,s.theme_id from poll p left join selection s using(round_id)
+                    """select p.started_at,p.status,p.selected_theme_id as theme_id from poll p
                where p.round_id=?""",
                     { row, _ ->
                         Triple(
@@ -97,8 +108,8 @@ internal class PollStore(
                 .mapNotNull { (k, v) ->
                     v?.let { k to it }
                 }.toMap(),
-            status != "VOTING",
-            selected,
+            PollClosure(status != "VOTING", selected),
+            expectedAt,
         )
     }
 
@@ -115,8 +126,10 @@ internal class PollStore(
             }
         val changed =
             db.update(
-                "update poll set status=? where round_id=? and status in ('VOTING','TIE') and status<>?",
+                """update poll set status=?,selected_theme_id=?
+                   where round_id=? and status in ('VOTING','TIE') and status<>?""",
                 status,
+                (result as? PollResult.Selected)?.themeId?.value,
                 round.roundId,
                 status,
             )

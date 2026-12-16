@@ -8,12 +8,12 @@ servers:
 security:
   - serviceToken: []
 paths:
-  /parties/{partyId}/messages:
+  /posts/{postId}/comments:
     get:
-      operationId: listPartyMessages
-      summary: 참여한 파티의 메시지를 최신 ID부터 읽는다.
+      operationId: listPostComments
+      summary: 게시글의 댓글을 최신 ID부터 읽는다.
       parameters:
-        - name: partyId
+        - name: postId
           in: path
           required: true
           schema: { type: string, format: uuid }
@@ -21,14 +21,14 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: 최신 메시지부터 정렬한 페이지
+          description: 최신 댓글부터 정렬한 페이지
           headers:
             Cache-Control:
               required: true
               schema: { type: string, const: no-store }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/MessagePage' }
+              schema: { $ref: '#/components/schemas/CommentPage' }
               examples:
                 first:
                   summary: limit이 2이고 다음 페이지가 있는 경우
@@ -73,7 +73,7 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
               example: { title: Forbidden, status: 403, code: ONBOARDING_REQUIRED, requestId: req-example-3 }
         '404':
-          description: 파티가 없거나 참여하지 않음
+          description: 게시글이 없거나 접근할 수 없음
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -103,14 +103,14 @@ components:
     Cursor:
       in: query
       name: cursor
-      description: 첫 페이지는 생략한다. 다음 요청은 같은 파티와 정렬을 유지한다.
+      description: 첫 페이지는 생략한다. 다음 요청은 같은 게시글와 정렬을 유지한다.
       schema: { type: string, minLength: 1 }
     Limit:
       in: query
       name: limit
       schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
   schemas:
-    MessagePage:
+    CommentPage:
       type: object
       required: [items, nextCursor]
       properties:
@@ -123,7 +123,7 @@ components:
             properties:
               id: { type: string, pattern: '^[1-9][0-9]*$' }
               authorId: { type: string, format: uuid }
-              body: { type: string, minLength: 1 }
+              body: { type: string, minLength: 1, maxLength: 500 }
         nextCursor:
           type: [string, 'null']
           minLength: 1

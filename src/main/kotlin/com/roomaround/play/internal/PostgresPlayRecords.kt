@@ -3,7 +3,7 @@ package com.roomaround.play.internal
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
-import com.roomaround.party.Parties
+import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecord
@@ -18,19 +18,23 @@ import java.util.UUID
 @Transactional
 internal class PostgresPlayRecords(
     private val db: JdbcTemplate,
-    private val parties: Parties,
+    private val bookings: Bookings,
 ) : PlayRecords {
     override fun record(
         actor: MemberId,
         party: PartyId,
         performance: Performance,
-    ): UUID = save(actor, party, parties.reviewBooking(party, actor).details, performance)
+    ): UUID = save(actor, party, bookings.reviewBooking(party, actor).details, performance)
 
     override fun recordManual(
         actor: MemberId,
         details: BookingDetails,
         performance: Performance,
-    ): UUID = save(actor, null, details, performance)
+    ): UUID {
+        val now = checkNotNull(db.queryForObject("select clock_timestamp()", Timestamp::class.java)).toInstant()
+        require(details.scheduledAt <= now)
+        return save(actor, null, details, performance)
+    }
 
     private fun save(
         actor: MemberId,
@@ -38,19 +42,22 @@ internal class PostgresPlayRecords(
         details: BookingDetails,
         performance: Performance,
     ): UUID {
+        val result = performance.resolve(details.durationSeconds)
         val id = UUID.randomUUID()
         db.update(
             """insert into play_record(id,member_id,party_id,venue_name,played_at,headcount,
-               elapsed_seconds,remaining_seconds,hints) values (?,?,?,?,?,?,?,?,?)""",
+               elapsed_seconds,remaining_seconds,hints,escaped,duration_seconds) values (?,?,?,?,?,?,?,?,?,?,?)""",
             id,
             actor.value,
             party?.value,
             details.venueName,
             Timestamp.from(details.scheduledAt),
             details.headcount,
-            performance.elapsedSeconds,
-            performance.remainingSeconds,
-            performance.hints,
+            result.elapsedSeconds,
+            result.remainingSeconds,
+            result.hints,
+            result.escaped,
+            details.durationSeconds,
         )
         return id
     }
@@ -64,12 +71,14 @@ internal class PostgresPlayRecords(
                         row.getString("venue_name"),
                         row.getTimestamp("played_at").toInstant(),
                         row.getObject("headcount", Int::class.javaObjectType),
+                        row.getObject("duration_seconds", Int::class.javaObjectType),
                     )
                 val performance =
                     Performance(
-                        row.getInt("elapsed_seconds"),
-                        row.getInt("remaining_seconds"),
+                        row.getObject("elapsed_seconds", Int::class.javaObjectType),
+                        row.getObject("remaining_seconds", Int::class.javaObjectType),
                         row.getInt("hints"),
+                        row.getObject("escaped", Boolean::class.javaObjectType),
                     )
                 PlayRecord(
                     row.getObject("id", UUID::class.java),

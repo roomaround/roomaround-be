@@ -2,18 +2,22 @@
 package com.roomaround.party
 
 import com.roomaround.member.MemberId
+import java.time.Instant
 
 internal class Party(
     val id: PartyId,
     val owner: MemberId,
     private val capacity: Int,
     val members: Set<MemberId>,
+    val expectedAt: Instant?,
 ) {
     init {
         require(owner in members && members.size <= capacity)
     }
 
     val full: Boolean get() = members.size == capacity
+
+    fun requireUpcoming(now: Instant) = check(expectedAt == null || expectedAt > now)
 
     fun requireOwner(actor: MemberId) = require(actor == owner)
 

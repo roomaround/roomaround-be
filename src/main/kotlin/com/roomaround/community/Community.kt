@@ -10,9 +10,19 @@ data class PostDraft(
     val requestId: UUID,
     val title: String,
     val body: String,
+    val halfStars: Int? = null,
+    val manualTheme: ThemeId? = null,
 ) {
     init {
-        require(title.isNotBlank() && body.isNotBlank())
+        require(title.trim().let { it.codePointCount(0, it.length) in 1..MAX_TITLE })
+        require(body.trim().let { it.codePointCount(0, it.length) in 1..MAX_BODY })
+        require(halfStars == null || halfStars in 1..MAX_HALF_STARS)
+    }
+
+    private companion object {
+        const val MAX_TITLE = 80
+        const val MAX_BODY = 3000
+        const val MAX_HALF_STARS = 10
     }
 }
 
@@ -23,6 +33,7 @@ data class Post(
     val body: String,
     val party: PartyId?,
     val theme: ThemeId?,
+    val halfStars: Int?,
 )
 
 sealed interface ReportTarget {
@@ -45,6 +56,8 @@ interface Community {
     fun find(id: UUID): Post?
 
     fun reviews(theme: ThemeId): List<Post>
+
+    fun averageStars(theme: ThemeId): Double?
 
     fun reviewed(
         actor: MemberId,

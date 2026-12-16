@@ -7,6 +7,7 @@ import com.roomaround.member.Identity
 import com.roomaround.member.Member
 import com.roomaround.member.MemberId
 import com.roomaround.member.Members
+import com.roomaround.member.Nickname
 import com.roomaround.member.Preferences
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -23,6 +24,7 @@ internal class PostgresMembers(
         identity: Identity,
         profile: Member,
     ) {
+        Nickname.validate(profile.nickname)
         db.update(
             "insert into member_account(id,nickname,avatar) values (?,?,?)",
             profile.id.value,
@@ -78,7 +80,7 @@ internal class PostgresMembers(
             preferences.fear,
         )
         db.update("delete from preferred_region where member_id=?", member.value)
-        preferences.regions.forEach {
+        (preferences.regions - "상관없음").forEach {
             db.update("insert into preferred_region(member_id,region_code) values (?,?)", member.value, it)
         }
     }
