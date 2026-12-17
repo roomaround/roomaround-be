@@ -1,21 +1,20 @@
 // 같은 파티의 변경을 직렬화하고 권한 검사와 쓰기를 한 트랜잭션으로 처리한다.
 package com.roomaround.party.internal
 
-import com.roomaround.catalog.Catalog
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
-import com.roomaround.party.Booking
-import com.roomaround.party.BookingDetails
-import com.roomaround.party.BookingRequest
 import com.roomaround.party.Parties
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyStatus
 import com.roomaround.party.PollResult
 import com.roomaround.party.Recommendation
+import com.roomaround.party.VoteStarted
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.sql.Timestamp
+import java.time.Instant
 import java.util.UUID
 
 @Service
@@ -24,17 +23,47 @@ internal class PostgresParties(
     private val db: JdbcTemplate,
     private val parties: PartyStore,
     private val polls: PollStore,
-    private val catalog: Catalog,
+    private val bookings: BookingStore,
+    private val events: ApplicationEventPublisher,
 ) : Parties {
     override fun create(
         owner: MemberId,
         capacity: Int,
+        expectedAt: Instant,
     ): PartyId {
-        require(capacity > 0)
+        require(capacity > 0 && expectedAt > parties.now())
         val id = UUID.randomUUID()
-        db.update("insert into party(id,owner_id,capacity) values (?,?,?)", id, owner.value, capacity)
+        db.update(
+            "insert into party(id,owner_id,capacity,expected_at) values (?,?,?,?)",
+            id,
+            owner.value,
+            capacity,
+            Timestamp.from(expectedAt),
+        )
         db.update("insert into participant(party_id,member_id) values (?,?)", id, owner.value)
         return PartyId(id)
+    }
+
+    override fun reschedule(
+        id: PartyId,
+        actor: MemberId,
+        roundId: UUID?,
+        expectedAt: Instant,
+    ) {
+        val party = parties.lock(id)
+        party.requireOwner(actor)
+        val round = polls.latest(id)
+        check(round?.roundId == roundId)
+        val poll = round?.let { polls.load(it, party.expectedAt) }
+        val now = parties.now()
+        require(expectedAt > now)
+        if (poll == null) {
+            check(party.expired(now))
+        } else {
+            check(poll.resultAt(now) == PollResult.Invalid)
+            polls.finish(poll.round, PollResult.Invalid)
+        }
+        db.update("update party set expected_at=? where id=?", Timestamp.from(expectedAt), id.value)
     }
 
     override fun recommend(
@@ -45,21 +74,50 @@ internal class PostgresParties(
     ): Recommendation {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        val round = Recommendation(UUID.randomUUID(), themes)
         val current = polls.latest(id)
-        check(party.full && previousRound == current?.roundId && current?.let(polls::load) == null)
-        return polls.createRound(id, themes)
+        party.requireUpcoming(parties.now())
+        check(party.full && previousRound == current?.roundId)
+        val poll = current?.let { polls.load(it, party.expectedAt) }
+        if (poll != null) {
+            val result = poll.resultAt(parties.now())
+            check((result is PollResult.Selected || result == PollResult.Invalid) && parties.booking(id) == null)
+            polls.finish(poll.round, result)
+            db.update("delete from selection where party_id=?", id.value)
+        }
+        return polls.createRound(id, round)
     }
+
+    override fun selectOnly(
+        id: PartyId,
+        actor: MemberId,
+        roundId: UUID,
+    ) = open(id, actor, roundId, direct = true)
 
     override fun startVote(
         id: PartyId,
         actor: MemberId,
         roundId: UUID,
+    ) = open(id, actor, roundId, direct = false)
+
+    private fun open(
+        id: PartyId,
+        actor: MemberId,
+        roundId: UUID,
+        direct: Boolean,
     ) {
         val party = parties.lock(id)
         party.requireOwner(actor)
         val round = checkNotNull(polls.latest(id))
-        check(party.full && round.roundId == roundId && polls.load(round) == null)
-        polls.start(id, roundId)
+        party.requireUpcoming(parties.now())
+        check(party.full && round.roundId == roundId && polls.load(round, party.expectedAt) == null)
+        check(direct == (round.candidates.size == 1))
+        polls.start(id, roundId, direct)
+        if (direct) {
+            polls.finish(round, PollResult.Selected(round.candidates.single()))
+        } else {
+            events.publishEvent(VoteStarted(id, roundId, party.members))
+        }
     }
 
     override fun vote(
@@ -68,8 +126,9 @@ internal class PostgresParties(
         roundId: UUID,
         theme: ThemeId,
     ): PollResult {
-        parties.lock(id).requireMember(actor)
-        val poll = checkNotNull(polls.latest(id)?.let(polls::load))
+        val party = parties.lock(id)
+        party.requireMember(actor)
+        val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
         val result = poll.submit(actor, roundId, theme, parties.now())
         db.update(
             "insert into ballot(round_id,member_id,theme_id) values (?,?,?)",
@@ -84,45 +143,14 @@ internal class PostgresParties(
     override fun breakTie(
         id: PartyId,
         actor: MemberId,
+        roundId: UUID,
         theme: ThemeId,
     ) {
-        parties.lock(id).requireOwner(actor)
-        val poll = checkNotNull(polls.latest(id)?.let(polls::load))
+        val party = parties.lock(id)
+        party.requireOwner(actor)
+        val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
+        check(poll.round.roundId == roundId)
         polls.finish(poll.round, poll.breakTie(theme, parties.now()))
-    }
-
-    override fun confirm(
-        id: PartyId,
-        actor: MemberId,
-        request: BookingRequest,
-    ): Booking {
-        parties.lock(id).requireOwner(actor)
-        val poll = checkNotNull(polls.latest(id)?.let(polls::load))
-        val result = poll.resultAt(parties.now())
-        check(result is PollResult.Selected && parties.booking(id) == null)
-        val venue = checkNotNull(catalog.venueFor(result.themeId))
-        require(venue.id == request.venueId)
-        val details = BookingDetails(venue.name, request.scheduledAt, request.headcount)
-        polls.finish(poll.round, result)
-        db.update(
-            "insert into booking(party_id,confirmed_by,venue_name,scheduled_at,headcount) values (?,?,?,?,?)",
-            id.value,
-            actor.value,
-            details.venueName,
-            Timestamp.from(details.scheduledAt),
-            details.headcount,
-        )
-        return checkNotNull(parties.booking(id))
-    }
-
-    override fun reviewBooking(
-        id: PartyId,
-        actor: MemberId,
-    ): Booking {
-        parties.lock(id).requireMember(actor)
-        val booking = checkNotNull(parties.booking(id))
-        check(parties.now() > booking.details.scheduledAt)
-        return booking
     }
 
     override fun status(
@@ -132,7 +160,7 @@ internal class PostgresParties(
         val party = parties.lock(id)
         party.requireMember(actor)
         val round = polls.latest(id)
-        val poll = round?.let(polls::load)
+        val poll = round?.let { polls.load(it, party.expectedAt) }
         val now = parties.now()
         val result = poll?.resultAt(now)
         if (poll != null) polls.finish(poll.round, checkNotNull(result))
@@ -144,7 +172,11 @@ internal class PostgresParties(
             result,
             poll?.needsVote(actor, now) == true,
             booking,
-            booking != null && now > booking.details.scheduledAt,
+            booking != null && bookings.canReview(booking, actor, now),
+            booking?.details?.endsAt?.let { now >= it } == true,
+            party.expectedAt,
+            party.owner == actor && (result == PollResult.Invalid || (poll == null && party.expired(now))),
+            poll?.deadline?.takeIf { result == PollResult.Voting },
         )
     }
 }

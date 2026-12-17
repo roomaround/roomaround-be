@@ -27,7 +27,7 @@ internal class AuthContract {
                         problem("AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN")
                             .addHeaderObject("WWW-Authenticate", Header().schema(StringSchema()))
                 }
-                if (name in listOf("start", "exchange", "refresh")) {
+                if (name in listOf("start", "exchange", "refresh", "nickname")) {
                     operation.responses["429"] =
                         problem("RATE_LIMITED")
                             .addHeaderObject("Retry-After", Header().schema(StringSchema()).description("초 단위"))
@@ -56,6 +56,7 @@ internal class AuthContract {
     private companion object {
         val inputs =
             mapOf(
+                "nickname" to ", INVALID_SIGNUP",
                 "exchange" to ", INVALID_LOGIN_PROOF",
                 "complete" to ", INVALID_SIGNUP, CONSENT_REQUIRED, EMAIL_MISMATCH, INVALID_REGION",
                 "refresh" to ", INVALID_REFRESH",

@@ -29,6 +29,7 @@ import java.util.UUID
 internal class AuthApi(
     private val login: Login,
     private val signup: Signup,
+    private val names: NicknameLookup,
     private val sessions: Sessions,
 ) {
     @Operation(summary = "5분간 유효한 로그인 시도와 SDK에 전달할 nonce 발급")
@@ -46,6 +47,14 @@ internal class AuthApi(
         @Valid @RequestBody body: Proof,
         request: HttpServletRequest,
     ): LoginResult = login.exchange(body, request.remoteAddr)
+
+    @Operation(summary = "가입 도중 닉네임 사용 가능 여부 확인")
+    @PostMapping("/auth/signup/nickname", consumes = ["application/json"])
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
+    fun nickname(
+        @Valid @RequestBody body: NicknameCheck,
+        request: HttpServletRequest,
+    ): Availability = names.availability(body, request.remoteAddr)
 
     @Operation(summary = "이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
     @PostMapping("/auth/signup", consumes = ["application/json"])

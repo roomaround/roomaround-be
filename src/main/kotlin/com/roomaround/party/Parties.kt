@@ -3,13 +3,22 @@ package com.roomaround.party
 
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
+import java.time.Instant
 import java.util.UUID
 
 interface Parties {
     fun create(
         owner: MemberId,
         capacity: Int,
+        expectedAt: Instant,
     ): PartyId
+
+    fun reschedule(
+        id: PartyId,
+        actor: MemberId,
+        roundId: UUID?,
+        expectedAt: Instant,
+    )
 
     fun recommend(
         id: PartyId,
@@ -17,6 +26,12 @@ interface Parties {
         themes: Collection<ThemeId>,
         previousRound: UUID? = null,
     ): Recommendation
+
+    fun selectOnly(
+        id: PartyId,
+        actor: MemberId,
+        roundId: UUID,
+    )
 
     fun startVote(
         id: PartyId,
@@ -34,24 +49,45 @@ interface Parties {
     fun breakTie(
         id: PartyId,
         actor: MemberId,
+        roundId: UUID,
         theme: ThemeId,
     )
 
+    fun status(
+        id: PartyId,
+        actor: MemberId,
+    ): PartyStatus
+}
+
+interface Bookings {
     fun confirm(
         id: PartyId,
         actor: MemberId,
         request: BookingRequest,
     ): Booking
 
-    fun reviewBooking(
+    fun revise(
         id: PartyId,
         actor: MemberId,
+        revision: UUID,
+        request: BookingRequest,
     ): Booking
 
-    fun status(
+    fun cancelBooking(
         id: PartyId,
         actor: MemberId,
-    ): PartyStatus
+        revision: UUID,
+    )
+
+    fun confirmCompletion(
+        ref: BookingRef,
+        actor: MemberId,
+    )
+
+    fun reviewBooking(
+        ref: BookingRef,
+        actor: MemberId,
+    ): Booking
 }
 
 interface Invitations {
@@ -72,24 +108,3 @@ interface Invitations {
         ids: Set<UUID>,
     ): Map<UUID, Invitation>
 }
-
-interface PartyChat {
-    fun send(
-        id: PartyId,
-        actor: MemberId,
-        body: String,
-    )
-
-    fun messages(
-        id: PartyId,
-        actor: MemberId,
-        before: Long = Long.MAX_VALUE,
-        limit: Int = 50,
-    ): List<Message>
-}
-
-data class Message(
-    val id: Long,
-    val author: MemberId,
-    val body: String,
-)

@@ -44,9 +44,6 @@ internal class AppleExchange(
         form.add("client_secret", secret)
         form.add("grant_type", "authorization_code")
         form.add("code", code)
-        if (attempt.client.platform == Platform.ANDROID) {
-            form.add("redirect_uri", settings.apple.redirect.takeIf { it.isNotBlank() } ?: unavailable())
-        }
         return try {
             client
                 .post()

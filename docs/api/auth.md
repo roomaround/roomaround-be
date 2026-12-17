@@ -1,6 +1,6 @@
 # 모바일 앱에서 로그인하고 가입하기
 
-[이슈 #13](https://github.com/roomaround/roomaround-be/issues/13)에서 구현한 계약이다. [로컬 실행](../../README.md#로컬-실행) 후 [OpenAPI](http://localhost:8080/v3/api-docs)와 [Swagger UI](http://localhost:8080/swagger-ui/index.html)로 필드와 오류 응답을 확인한다. 실제 계정 없이 전체 흐름을 보려면 [HTTP 통합 테스트](../../src/test/kotlin/com/roomaround/member/internal/auth/AuthApiTest.kt)를 읽는다.
+[이슈 #13](https://github.com/roomaround/roomaround-be/issues/13)과 [이슈 #15](https://github.com/roomaround/roomaround-be/issues/15)에서 구현한 계약이다. [로컬 실행](../../README.md#로컬-실행) 후 [OpenAPI](http://localhost:8080/v3/api-docs)와 [Swagger UI](http://localhost:8080/swagger-ui/index.html)로 필드와 오류 응답을 확인한다. 실제 계정 없이 전체 흐름을 보려면 [HTTP 통합 테스트](../../src/test/kotlin/com/roomaround/member/internal/auth/AuthApiTest.kt)를 읽는다.
 
 ## 로그인 시도와 다음 화면
 
@@ -8,8 +8,9 @@
 
 | 요청 | 입력 | 성공 |
 | --- | --- | --- |
-| POST `/auth/attempts` | `provider`는 GOOGLE, KAKAO, APPLE 중 하나, `platform`은 ANDROID 또는 IOS | 200, `attemptId`, `nonce`, `expiresAt` |
+| POST `/auth/attempts` | `provider`는 GOOGLE, KAKAO, APPLE 중 하나, `platform`은 ANDROID 또는 IOS. APPLE은 IOS만 허용 | 200, `attemptId`, `nonce`, `expiresAt` |
 | POST `/auth/login` | `attemptId`, `idToken`, 애플은 `authorizationCode`도 필수 | 200, `nextStep`과 `signup` 또는 `session` |
+| POST `/auth/signup/nickname` | `signupToken`, `nickname` | 200, `available` 불리언. 이름을 예약하지 않는다. |
 | POST `/auth/signup` | 아래 가입 예시 | 200, 새 기기의 토큰 쌍 |
 | POST `/auth/refresh` | `refreshToken` | 200, 교체된 토큰 쌍 |
 | GET `/members/me` | 접근 토큰 | 200, `id`, `nickname`, `email` |
@@ -22,7 +23,12 @@
 
 ## 가입 요청 예시
 
-예시의 버전은 실제 약관 버전으로 사용하지 않는다. 앱이 보여 준 약관 버전과 `signup.termsVersion`, `signup.privacyVersion`이 같은지 확인한 뒤 사용자가 두 항목에 동의해야 한다. 신규 닉네임은 공백만 있거나 앞뒤 공백이 있으면 거부하며 길이는 40자 이하다. 기존 닉네임이 내려오면 그 값을 유지한다.
+예시의 버전은 실제 약관 버전으로 사용하지 않는다. 앱이 보여 준 약관 버전과 `signup.termsVersion`, `signup.privacyVersion`이 같은지 확인한 뒤 사용자가 두 항목에 동의해야 한다. `signup.nickname`이 null이 아니면 신규 형식 검사와 중복 조회를 모두 생략하고 받은 값을 그대로 제출한다. 다른 값은 409 `STATE_CONFLICT`로 거절한다.
+
+- 신규 닉네임은 완성형 한글 음절(2), 영문자, 숫자, `_`, `-`(각 1)로 합계 4~16이다. 한글 또는 영문자가 하나 이상 필요하다. 예를 들어 `방탈`은 4로 허용하고 `1234`는 거부한다. 공백은 사용할 수 없다.
+- `signup.nickname`이 null일 때만 `POST /api/v1/auth/signup/nickname`에 `{"signupToken":"<가입 토큰>","nickname":"방탈"}`을 보낸다. `{"available":false}`면 다른 이름을 입력받는다. 대소문자를 구별하지 않는다. 조회 후 다른 사용자가 먼저 등록하면 최종 가입에서 409 `NICKNAME_TAKEN`이 온다. 토큰과 다른 입력값은 유지한다.
+- 조회는 IP당 분당 60회까지다. 형식 오류는 400 `INVALID_REQUEST`, 만료되거나 사용한 가입 토큰은 400 `INVALID_SIGNUP`, 한도 초과는 429 `RATE_LIMITED`다. Apple과 Android 조합은 400 `INVALID_REQUEST`로 거절한다.
+- 취향은 가입 조건에서 제외한다. 같은 분류에서 `상관없음`과 구체 항목을 함께 보내지 않는다.
 
 ```json
 {
@@ -59,7 +65,7 @@
 서버 설정은 저장소 밖에서 주입한다. 미등록 앱과 정책이 없는 가입은 허용하지 않는다.
 
 - `roomaround.auth.clients.<제공자>-<플랫폼>`에 해당 토큰의 수신자를 매핑한다. 키는 `google-android`, `kakao-ios`, `apple-ios`처럼 소문자를 사용한다. 구글에서 별도 앱 ID가 있으면 `roomaround.auth.google-presenters.android`와 `.ios`에 각각 허용할 azp 목록을 설정한다. 카카오는 OIDC를 사용한다.
-- 애플은 `roomaround.auth.apple.secrets.ios`와 `.android`에 각각 해당 앱의 유효한 클라이언트 시크릿을 공급한다. Android는 `roomaround.auth.apple.redirect`도 필요하다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
+- 애플은 iOS에서만 지원한다. `roomaround.auth.apple.secrets.ios`에 유효한 클라이언트 시크릿을 공급한다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
 - `roomaround.auth.terms-version`, `roomaround.auth.privacy-version`에 게시한 약관 버전을 지정한다.
-- V1과 V2 다음에 [V3](../../src/main/resources/db/migration/V3__member_auth.sql)를 적용한다. 기존 계정은 PENDING으로 시작하고 소셜 재인증과 필수 정보 확인 후 활성화한다. 구버전으로 복원할 때는 인증 경로를 닫고 데이터와 암호화 키는 유지한다. 이미 적용한 SQL은 고치지 않는다.
+- V1과 V2 다음에 [V3](../../src/main/resources/db/migration/V3__member_auth.sql)를 적용한다. [V4 적용 전 확인 사항](../tasks/15/design.md)을 확인한다. 기존 계정은 PENDING으로 시작하고 소셜 재인증과 필수 정보 확인 후 활성화한다. 구버전으로 복원할 때는 인증 경로를 닫고 데이터와 암호화 키는 유지한다. 이미 적용한 SQL은 고치지 않는다.
 - 앱을 공개하기 전에 실제 SDK별 nonce, 수신자와 요청자, 애플 재로그인, 이메일 제공 여부에 따른 가입 화면, 프록시 뒤의 IP 구분을 확인한다. 외부 연결 해제와 탈퇴 처리는 별도 작업이다.

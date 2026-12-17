@@ -1,5 +1,7 @@
 # 도메인 설계와 구현의 인수 조건
 
+> 이 문서는 초기 설계 기록이다. 후보 수, 알림, 채팅 제외, 예약과 후기 기준은 [#15 변경 사항](../15/design.md)을 따른다.
+
 [이슈 #6](https://github.com/roomaround/roomaround-be/issues/6) · [설계와 ERD](design.md) · [계획](plan.md)
 
 ## 범위

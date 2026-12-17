@@ -27,8 +27,10 @@ data class Theme(
     val id: ThemeId,
     val venueId: VenueId,
     val name: String,
+    val durationSeconds: Int? = null,
 ) {
     init {
+        require(durationSeconds == null || durationSeconds > 0)
         require(name.isNotBlank())
     }
 }
