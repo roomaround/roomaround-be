@@ -23,11 +23,17 @@ internal class PartyStore(
     private val db: JdbcTemplate,
 ) {
     fun lock(id: PartyId): Party {
-        val (owner, capacity) =
+        val (owner, capacity, expected) =
             db
                 .query(
-                    "select owner_id,capacity from party where id=? for update",
-                    { row, _ -> MemberId(row.uuid("owner_id")) to row.getInt("capacity") },
+                    "select owner_id,capacity,expected_at from party where id=? for update",
+                    { row, _ ->
+                        Triple(
+                            MemberId(row.uuid("owner_id")),
+                            row.getInt("capacity"),
+                            row.getTimestamp("expected_at")?.toInstant(),
+                        )
+                    },
                     id.value,
                 ).single()
         val members =
@@ -38,7 +44,7 @@ internal class PartyStore(
                     id.value,
                 ).map { MemberId(checkNotNull(it)) }
                 .toSet()
-        return Party(id, owner, capacity, members)
+        return Party(id, owner, capacity, members, expected)
     }
 
     fun now(): Instant = checkNotNull(db.queryForObject("select clock_timestamp()", Timestamp::class.java)).toInstant()
@@ -68,8 +74,9 @@ internal class PartyStore(
                             row.getString("venue_name"),
                             row.getTimestamp("scheduled_at").toInstant(),
                             row.getObject("headcount", Int::class.javaObjectType),
+                            row.getObject("duration_seconds", Int::class.javaObjectType),
                         )
-                    Booking(id, ThemeId(row.uuid("theme_id")), details)
+                    Booking(id, ThemeId(row.uuid("theme_id")), details, row.uuid("revision"))
                 },
                 id.value,
             ).singleOrNull()

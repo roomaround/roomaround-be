@@ -6,6 +6,8 @@ import com.roomaround.notification.Inbox
 import com.roomaround.notification.Notice
 import com.roomaround.party.Invitation
 import com.roomaround.party.Invitations
+import com.roomaround.party.PartyId
+import com.roomaround.party.VoteStarted
 import org.springframework.context.event.EventListener
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
@@ -20,41 +22,66 @@ internal class PostgresInbox(
     fun notify(invitation: Invitation) {
         val target = if (invitation.reply == null) invitation.recipient else invitation.sender
         db.update(
-            """insert into notification(recipient_id,invitation_id,kind) values (?,?,?)
+            """insert into notification(recipient_id,invitation_id,kind,party_id) values (?,?,?,?)
                on conflict do nothing""",
             target.value,
             invitation.id,
             invitation.reply?.name ?: "INVITED",
+            invitation.party.value,
+        )
+    }
+
+    @EventListener
+    fun notify(event: VoteStarted) {
+        db.update(
+            """insert into notification(recipient_id,round_id,kind,party_id)
+               select unnest(?::uuid[]),?,'VOTE_STARTED',? on conflict do nothing""",
+            event.members.map { it.value }.toTypedArray(),
+            event.roundId,
+            event.party.value,
         )
     }
 
     override fun list(actor: MemberId): List<Notice> {
         val rows =
             db.query(
-                "select invitation_id,kind,read_at from notification where recipient_id=?",
+                """select * from notification
+                   where recipient_id=? order by created_at desc,coalesce(invitation_id,round_id)""",
                 { row, _ ->
-                    Triple(
-                        row.getObject("invitation_id", UUID::class.java),
-                        row.getString("kind"),
-                        row.getTimestamp("read_at")?.toInstant(),
-                    )
+                    val notice =
+                        Notice(
+                            null,
+                            row.getObject("round_id", UUID::class.java),
+                            PartyId(row.getObject("party_id", UUID::class.java)),
+                            row.getTimestamp("created_at").toInstant(),
+                            row.getString("kind"),
+                            row.getTimestamp("read_at")?.toInstant(),
+                        )
+                    row.getObject("invitation_id", UUID::class.java) to notice
                 },
                 actor.value,
             )
-        if (rows.isEmpty()) return emptyList()
-        val current = invitations.findForMember(actor, rows.map { it.first }.toSet())
-        return rows.map { (id, kind, readAt) -> Notice(current.getValue(id), kind, readAt) }
+        val ids = rows.mapNotNull { it.first }.toSet()
+        val current = if (ids.isEmpty()) emptyMap() else invitations.findForMember(actor, ids)
+        return rows.map { (id, notice) -> notice.copy(invitation = id?.let(current::getValue)) }
     }
 
     override fun read(
         actor: MemberId,
-        invitationId: UUID,
+        sourceId: UUID,
     ) {
         db.update(
             """update notification set read_at=clock_timestamp()
-               where recipient_id=? and invitation_id=? and read_at is null""",
+               where recipient_id=? and coalesce(invitation_id,round_id)=? and read_at is null""",
             actor.value,
-            invitationId,
+            sourceId,
+        )
+    }
+
+    override fun readAll(actor: MemberId) {
+        db.update(
+            "update notification set read_at=clock_timestamp() where recipient_id=? and read_at is null",
+            actor.value,
         )
     }
 }

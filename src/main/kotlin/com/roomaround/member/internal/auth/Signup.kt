@@ -70,7 +70,6 @@ internal class Signup(
         val member = members.find(identity)
         val id = member?.id ?: MemberId(UUID.randomUUID())
         if (member == null) {
-            require(request.nickname.length <= MAX_NICKNAME)
             register(identity, Member(id, request.nickname, null))
         } else if (status(id) != "PENDING" || member.nickname != request.nickname) {
             throw AuthFailure(HttpStatus.CONFLICT.value(), "STATE_CONFLICT")
@@ -118,7 +117,7 @@ internal class Signup(
         try {
             members.register(identity, member)
         } catch (e: DuplicateKeyException) {
-            if (e.constraint() == "member_account_nickname_key") {
+            if (e.constraint() in setOf("member_account_nickname_key", "nickname_case_key")) {
                 throw AuthFailure(HttpStatus.CONFLICT.value(), "NICKNAME_TAKEN")
             }
             throw AuthFailure(HttpStatus.CONFLICT.value(), "STATE_CONFLICT")
@@ -170,10 +169,6 @@ internal class Signup(
             "ACTIVE", "PENDING" -> status
             else -> throw AuthFailure(HttpStatus.FORBIDDEN.value(), "FORBIDDEN")
         }
-    }
-
-    private companion object {
-        const val MAX_NICKNAME = 40
     }
 
     private fun consume(token: String) {

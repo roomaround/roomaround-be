@@ -21,6 +21,7 @@ internal class AuthSettings(
     val privacyVersion: String = "",
 ) {
     fun audience(client: StartLogin): String {
+        require(client.provider != Provider.APPLE || client.platform == Platform.IOS)
         val key = client.provider.name.lowercase() + "-" + client.platform.name.lowercase()
         return clients[key]?.takeIf { it.isNotBlank() } ?: unavailable()
     }
@@ -33,7 +34,6 @@ internal class AuthSettings(
 internal class AppleSettings(
     val secrets: Map<String, String> = emptyMap(),
     val key: String = "",
-    val redirect: String = "",
 )
 
 internal object Secrets {

@@ -33,6 +33,7 @@ internal class PostgresInvitations(
     ): Invitation {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireUpcoming(parties.now())
         party.requireVacancy(recipient)
         val invitation = Invitation(UUID.randomUUID(), id, actor, recipient)
         db.update(
@@ -56,6 +57,7 @@ internal class PostgresInvitations(
         val answer = original.answeredBy(actor, reply)
         if (original.reply == null) {
             if (reply == Reply.ACCEPTED) {
+                party.requireUpcoming(parties.now())
                 party.requireVacancy(actor)
                 db.update("insert into participant(party_id,member_id) values (?,?)", id, actor.value)
             }

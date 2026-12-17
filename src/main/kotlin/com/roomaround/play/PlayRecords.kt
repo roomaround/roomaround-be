@@ -3,16 +3,28 @@ package com.roomaround.play
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
+import com.roomaround.party.BookingRef
 import com.roomaround.party.PartyId
 import java.util.UUID
 
 data class Performance(
-    val elapsedSeconds: Int,
-    val remainingSeconds: Int,
+    val elapsedSeconds: Int?,
+    val remainingSeconds: Int?,
     val hints: Int,
+    val escaped: Boolean? = true,
 ) {
     init {
-        require(elapsedSeconds >= 0 && remainingSeconds >= 0 && hints >= 0)
+        require(hints >= 0 && listOfNotNull(elapsedSeconds, remainingSeconds).all { it >= 0 })
+        require((escaped == false) == (elapsedSeconds == null && remainingSeconds == null))
+    }
+
+    internal fun resolve(duration: Int?): Performance {
+        require(escaped != null)
+        if (!escaped) return this
+        val elapsed = elapsedSeconds ?: requireNotNull(duration) - requireNotNull(remainingSeconds)
+        val remaining = remainingSeconds ?: requireNotNull(duration) - elapsed
+        require(duration == null || elapsed.toLong() + remaining == duration.toLong())
+        return copy(elapsedSeconds = elapsed, remainingSeconds = remaining)
     }
 }
 
@@ -26,7 +38,7 @@ data class PlayRecord(
 interface PlayRecords {
     fun record(
         actor: MemberId,
-        party: PartyId,
+        ref: BookingRef,
         performance: Performance,
     ): UUID
 

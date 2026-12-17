@@ -56,6 +56,7 @@ internal class Login(
             invalidProof()
         }
         // 서버가 발급한 시도에만 별도 한도를 두어 임의 ID로 버킷이 늘어나지 않게 한다.
+        require(attempt.client.provider != Provider.APPLE || attempt.client.platform == Platform.IOS)
         quota.check("proof:${proof.attemptId}", PROOF_LIMIT)
         val user = proofs.verify(attempt, proof.idToken)
         val claimed =

@@ -42,6 +42,7 @@ data class Preferences private constructor(
 ) {
     init {
         require(fear.isNotBlank())
+        require(listOf(genres, difficulties, regions).none { "상관없음" in it && it.size > 1 })
         require((genres + difficulties + regions).none { it.isBlank() })
     }
 

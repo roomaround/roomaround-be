@@ -39,6 +39,7 @@ internal class ApiSecurity(
                         "/api/v1/auth/attempts",
                         "/api/v1/auth/login",
                         "/api/v1/auth/signup",
+                        "/api/v1/auth/signup/nickname",
                         "/api/v1/auth/refresh",
                     ).permitAll()
                 it.anyRequest().authenticated()
