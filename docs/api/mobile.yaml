@@ -4148,7 +4148,7 @@ paths:
                   summary: 직접 작성
                   value:
                     review:
-                      postId: 00000000-0000-4000-8000-000000000008
+                      postId: 00000000-0000-4000-8000-000000000033
                       author:
                         id: 00000000-0000-4000-8000-000000000001
                         nickname: 방탈첫날
@@ -4166,7 +4166,7 @@ paths:
               description: 생성된 리소스 경로
               schema:
                 type: string
-                example: /api/v1/reviews/00000000-0000-4000-8000-000000000008
+                example: /api/v1/reviews/00000000-0000-4000-8000-000000000033
         '400':
           $ref: '#/components/responses/E400InvalidRequest'
         '401':
@@ -4929,7 +4929,7 @@ paths:
                   summary: 모집 중
                   value:
                     items:
-                    - id: 00000000-0000-4000-8000-000000000008
+                    - id: 00000000-0000-4000-8000-000000000031
                       author:
                         id: 00000000-0000-4000-8000-000000000001
                         nickname: 방탈첫날
@@ -5090,7 +5090,7 @@ paths:
                   summary: 일반글
                   value:
                     post:
-                      id: 00000000-0000-4000-8000-000000000008
+                      id: 00000000-0000-4000-8000-000000000032
                       author:
                         id: 00000000-0000-4000-8000-000000000001
                         nickname: 방탈첫날
@@ -5107,7 +5107,7 @@ paths:
                   summary: 모집글
                   value:
                     post:
-                      id: 00000000-0000-4000-8000-000000000008
+                      id: 00000000-0000-4000-8000-000000000031
                       author:
                         id: 00000000-0000-4000-8000-000000000001
                         nickname: 방탈첫날
@@ -5144,7 +5144,7 @@ paths:
               description: 생성된 리소스 경로
               schema:
                 type: string
-                example: /api/v1/posts/00000000-0000-4000-8000-000000000008
+                example: /api/v1/posts/00000000-0000-4000-8000-000000000032
         '400':
           $ref: '#/components/responses/E400InvalidRequestInvalidScheduleInvalidCapacity'
         '401':
@@ -5198,7 +5198,7 @@ paths:
                 $ref: '#/components/schemas/PostDetail'
               example:
                 post:
-                  id: 00000000-0000-4000-8000-000000000008
+                  id: 00000000-0000-4000-8000-000000000032
                   author:
                     id: 00000000-0000-4000-8000-000000000001
                     nickname: 방탈첫날
@@ -5227,7 +5227,7 @@ paths:
         required: true
         schema:
           type: string
-          example: 00000000-0000-4000-8000-000000000008
+          example: 00000000-0000-4000-8000-000000000032
           format: uuid
     put:
       tags:
@@ -5248,7 +5248,7 @@ paths:
                 $ref: '#/components/schemas/PostDetail'
               example:
                 post:
-                  id: 00000000-0000-4000-8000-000000000008
+                  id: 00000000-0000-4000-8000-000000000032
                   author:
                     id: 00000000-0000-4000-8000-000000000001
                     nickname: 방탈첫날
@@ -5288,7 +5288,7 @@ paths:
         required: true
         schema:
           type: string
-          example: 00000000-0000-4000-8000-000000000008
+          example: 00000000-0000-4000-8000-000000000032
           format: uuid
     delete:
       tags:
@@ -5355,7 +5355,7 @@ paths:
         required: true
         schema:
           type: string
-          example: 00000000-0000-4000-8000-000000000008
+          example: 00000000-0000-4000-8000-000000000031
           format: uuid
   /api/v1/posts/{postId}/comments:
     get:
@@ -5722,7 +5722,7 @@ paths:
                       reasons:
                       - 선호 장르 일치
                     recruitments:
-                    - id: 00000000-0000-4000-8000-000000000008
+                    - id: 00000000-0000-4000-8000-000000000031
                       author:
                         id: 00000000-0000-4000-8000-000000000001
                         nickname: 방탈첫날
@@ -8576,7 +8576,7 @@ components:
       properties:
         id:
           type: string
-          example: 00000000-0000-4000-8000-000000000008
+          example: 00000000-0000-4000-8000-000000000032
           format: uuid
           description: 게시글 ID입니다. 후기에서는 postId로 사용합니다.
         author:

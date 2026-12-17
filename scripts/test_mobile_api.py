@@ -43,6 +43,24 @@ class MobileFlows(unittest.TestCase):
         self.assertIn("FORBIDDEN", self.error_codes("deletePost", "403"))
         self.assertIn("NOT_FOUND", self.error_codes("getParty", "404"))
 
+    def test_post_ids_keep_their_category_across_screens(self):
+        categories = {}
+
+        def remember(post_id, category):
+            self.assertEqual(categories.setdefault(post_id, category), category, post_id)
+
+        for name in ("review", "writeManualReview", "writePartyReview", "editReview"):
+            for detail in self.examples(name):
+                remember(detail["review"]["postId"], "REVIEW")
+        for name in ("publishPost", "getPost", "editPost"):
+            for detail in self.examples(name):
+                post = detail["post"]
+                remember(post["id"], post["category"])
+        for name, key in (("listPosts", "items"), ("home", "recruitments")):
+            for page in self.examples(name):
+                for post in page[key]:
+                    remember(post["id"], post["category"])
+
     def test_booking_recovery(self):
         parties = self.examples("getParty")
         current = [p["booking"] for p in parties if p["booking"]]
