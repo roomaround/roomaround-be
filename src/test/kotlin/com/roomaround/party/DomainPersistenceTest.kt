@@ -267,7 +267,7 @@ class DomainPersistenceTest {
         parties.vote(id, owner, round, themes.first())
         parties.vote(id, guest, round, themes.first())
         val draft = PostDraft(UUID.randomUUID(), "제목", "본문", 9)
-        assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
+        assertThrows<IllegalStateException> { community.publish(owner, draft, BookingRef(id, UUID.randomUUID())) }
         val future = BookingRequest(round, venue.id, Instant.parse("2100-01-01T00:00:00Z"), 2, UUID.randomUUID())
         assertThrows<IllegalArgumentException> { bookings.confirm(id, guest, future) }
         val other = venue.copy(id = VenueId(UUID.randomUUID()))
@@ -275,7 +275,7 @@ class DomainPersistenceTest {
         assertThrows<IllegalArgumentException> { bookings.confirm(id, owner, future.copy(venueId = other.id)) }
         assertNull(parties.status(id, owner).booking)
         assertEquals(venue.name, bookings.confirm(id, owner, future).details.venueName)
-        assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
+        assertThrows<IllegalStateException> { community.publish(owner, draft, BookingRef(id, future.requestId)) }
         assertTrue(community.reviews(themes.first()).isEmpty())
     }
 
@@ -285,22 +285,23 @@ class DomainPersistenceTest {
         parties.vote(id, guest, round, themes.first())
         parties.vote(id, owner, round, themes.first())
         val details = BookingDetails(venue.name, Instant.EPOCH, 2)
-        bookings.confirm(id, owner, BookingRequest(round, venue.id, details.scheduledAt, 2, UUID.randomUUID()))
-        bookings.confirmCompletion(id, owner)
-        bookings.confirmCompletion(id, guest)
+        val request = BookingRequest(round, venue.id, details.scheduledAt, 2, UUID.randomUUID())
+        val ref = bookings.confirm(id, owner, request).ref
+        bookings.confirmCompletion(ref, owner)
+        bookings.confirmCompletion(ref, guest)
         val draft = PostDraft(UUID.randomUUID(), "제목", "본문", 9)
         val stranger = member()
-        assertThrows<IllegalArgumentException> { community.publish(stranger, draft, id) }
-        val posts = concurrently(listOf(draft, draft)) { community.publish(owner, it, id) }
+        assertThrows<IllegalArgumentException> { community.publish(stranger, draft, ref) }
+        val posts = concurrently(listOf(draft, draft)) { community.publish(owner, it, ref) }
         val post = posts.map { it.getOrThrow() }.distinct().single()
         assertEquals(post, community.find(post.id))
         assertEquals(post, community.reviews(themes.first()).single())
-        assertThrows<IllegalArgumentException> { community.publish(owner, draft.copy(title = "변경"), id) }
+        assertThrows<IllegalArgumentException> { community.publish(owner, draft.copy(title = "변경"), ref) }
         assertTrue(views.forMember(id, guest).needsReview)
         assertFalse(views.forMember(id, owner).needsReview)
         assertTrue(records.list(owner).isEmpty())
         val performance = Performance(100, 50, 1)
-        records.record(owner, id, performance)
+        records.record(owner, ref, performance)
         assertTrue(records.list(guest).isEmpty())
         assertEquals(details, records.list(owner).single().details)
         records.recordManual(guest, details, performance)
@@ -373,6 +374,55 @@ class DomainPersistenceTest {
     }
 
     @Test
+    fun `개시 전에 시간이 지나면 방장만 최신 후보를 유지한 채 일정을 복구한다`() {
+        join()
+        val later = Instant.now().plusSeconds(86400)
+        db.update("update party set expected_at=clock_timestamp() where id=?", id.value)
+        assertTrue(views.forMember(id, owner).status.canReschedule)
+        parties.reschedule(id, owner, null, later)
+        val round = parties.recommend(id, owner, themes).roundId
+        assertThrows<IllegalStateException> { parties.reschedule(id, owner, round, later) }
+        db.update("update party set expected_at=clock_timestamp() where id=?", id.value)
+        assertThrows<IllegalStateException> { parties.startVote(id, owner, round) }
+        assertThrows<IllegalArgumentException> { parties.reschedule(id, guest, round, later) }
+        assertThrows<IllegalStateException> { parties.reschedule(id, owner, null, later) }
+        assertThrows<IllegalStateException> { parties.reschedule(id, owner, UUID.randomUUID(), later) }
+        assertThrows<IllegalArgumentException> { parties.reschedule(id, owner, round, Instant.EPOCH) }
+        assertFalse(parties.status(id, guest).canReschedule)
+        assertTrue(parties.status(id, owner).canReschedule)
+        parties.reschedule(id, owner, round, later)
+        val restored = parties.status(id, owner).recommendation
+        assertEquals(themes, restored?.candidates?.toList())
+        parties.startVote(id, owner, round)
+        assertFalse(parties.status(id, owner).canReschedule)
+        assertThrows<IllegalStateException> { parties.reschedule(id, owner, round, later) }
+        assertEquals(PartyStage.VOTING, parties.status(id, guest).stage)
+    }
+
+    @Test
+    fun `교체 전 예약의 후기와 기록은 새 예약이 끝났어도 저장하지 않는다`() {
+        join()
+        val theme = themes.first()
+        db.update("update theme set duration_seconds=3600 where id=?", theme.value)
+        val round = parties.recommend(id, owner, listOf(theme)).roundId
+        parties.selectOnly(id, owner, round)
+        val request = BookingRequest(round, venue.id, Instant.now().plusSeconds(3600), 2, UUID.randomUUID())
+        val old = bookings.confirm(id, owner, request)
+        val update = request.copy(scheduledAt = Instant.EPOCH, requestId = UUID.randomUUID())
+        val current = bookings.revise(id, owner, old.revision, update)
+        val draft = PostDraft(UUID.randomUUID(), "후기", "본문", 9)
+        val performance = Performance(100, null, 0)
+        assertThrows<IllegalStateException> { community.publish(guest, draft, old.ref) }
+        assertThrows<IllegalStateException> { records.record(guest, old.ref, performance) }
+        assertTrue(community.reviews(theme).isEmpty())
+        assertTrue(records.list(guest).isEmpty())
+        community.publish(guest, draft, current.ref)
+        records.record(guest, current.ref, performance)
+        assertEquals(1, community.reviews(theme).size)
+        assertEquals(current.details, records.list(guest).single().details)
+    }
+
+    @Test
     fun `예정 시각에 마감하고 무효 회차는 새 일정에서 다시 투표한다`() {
         assertThrows<IllegalArgumentException> { parties.create(owner, 1, Instant.EPOCH) }
         val round = start()
@@ -381,8 +431,8 @@ class DomainPersistenceTest {
         assertEquals(PartyStage.INVALID, parties.status(id, guest).stage)
         assertThrows<IllegalStateException> { parties.recommend(id, owner, themes, round) }
         val later = Instant.now().plusSeconds(86400)
-        assertThrows<IllegalArgumentException> { parties.rescheduleInvalid(id, guest, round, later) }
-        parties.rescheduleInvalid(id, owner, round, later)
+        assertThrows<IllegalArgumentException> { parties.reschedule(id, guest, round, later) }
+        parties.reschedule(id, owner, round, later)
         val next = parties.recommend(id, owner, themes, round)
         parties.startVote(id, owner, next.roundId)
         val status = parties.status(id, guest)
@@ -401,7 +451,7 @@ class DomainPersistenceTest {
         assertThrows<IllegalStateException> { bookings.confirm(id, owner, accepted.copy(roundId = UUID.randomUUID())) }
         val booking = bookings.confirm(id, owner, accepted)
         assertEquals(booking, bookings.confirm(id, owner, accepted))
-        assertThrows<IllegalStateException> { bookings.confirmCompletion(id, guest) }
+        assertThrows<IllegalStateException> { bookings.confirmCompletion(booking.ref, guest) }
         assertThrows<IllegalStateException> { parties.recommend(id, owner, themes, round) }
         assertThrows<IllegalArgumentException> { bookings.cancelBooking(id, guest, booking.revision) }
         assertThrows<IllegalArgumentException> { bookings.revise(id, owner, booking.revision, request) }
@@ -411,10 +461,12 @@ class DomainPersistenceTest {
         assertThrows<IllegalStateException> { bookings.cancelBooking(id, owner, booking.revision) }
         bookings.cancelBooking(id, owner, revised.revision)
         assertEquals(PartyStage.SELECTED, parties.status(id, guest).stage)
-        assertThrows<IllegalStateException> { bookings.reviewBooking(id, guest) }
-        bookings.confirm(id, owner, update.copy(scheduledAt = Instant.EPOCH, requestId = UUID.randomUUID()))
+        assertThrows<IllegalStateException> { bookings.reviewBooking(revised.ref, guest) }
+        val current = update.copy(scheduledAt = Instant.EPOCH, requestId = UUID.randomUUID())
+        val ref = bookings.confirm(id, owner, current).ref
+        assertThrows<IllegalStateException> { bookings.confirmCompletion(revised.ref, guest) }
         assertFalse(parties.status(id, guest).canReview)
-        bookings.confirmCompletion(id, guest)
+        bookings.confirmCompletion(ref, guest)
         assertTrue(parties.status(id, guest).canReview)
         assertFalse(parties.status(id, owner).canReview)
         assertEquals(parties.status(id, owner).stage, parties.status(id, guest).stage)
@@ -452,17 +504,17 @@ class DomainPersistenceTest {
         val round = parties.recommend(id, owner, listOf(theme)).roundId
         parties.selectOnly(id, owner, round)
         val request = BookingRequest(round, venue.id, Instant.now().minusSeconds(60), 2, UUID.randomUUID())
-        bookings.confirm(id, owner, request)
+        val ref = bookings.confirm(id, owner, request).ref
         db.update("update theme set duration_seconds=1 where id=?", theme.value)
         val draft = PostDraft(UUID.randomUUID(), "후기", "본문", 8)
-        assertThrows<IllegalStateException> { community.publish(owner, draft, id) }
-        assertThrows<IllegalStateException> { bookings.confirmCompletion(id, owner) }
+        assertThrows<IllegalStateException> { community.publish(owner, draft, ref) }
+        assertThrows<IllegalStateException> { bookings.confirmCompletion(ref, owner) }
         db.update("update booking set scheduled_at=clock_timestamp()-interval '1 hour' where party_id=?", id.value)
         assertEquals(PartyStage.PLAYED, parties.status(id, owner).stage)
         assertNull(community.averageStars(theme))
-        community.publish(owner, draft, id)
+        community.publish(owner, draft, ref)
         assertThrows<DataIntegrityViolationException> {
-            community.publish(owner, draft.copy(requestId = UUID.randomUUID()), id)
+            community.publish(owner, draft.copy(requestId = UUID.randomUUID()), ref)
         }
         val manual = draft.copy(requestId = UUID.randomUUID(), manualTheme = theme, halfStars = 9)
         community.publish(guest, manual)
@@ -471,12 +523,12 @@ class DomainPersistenceTest {
         assertThrows<IllegalArgumentException> { community.publish(guest, manual.copy(halfStars = null)) }
         assertThrows<IllegalArgumentException> { draft.copy(halfStars = 11) }
         assertThrows<IllegalArgumentException> { draft.copy(body = "a".repeat(3001)) }
-        assertThrows<IllegalArgumentException> { records.record(owner, id, Performance(10, 20, 0)) }
-        records.record(owner, id, Performance(null, 30, 1))
+        assertThrows<IllegalArgumentException> { records.record(owner, ref, Performance(10, 20, 0)) }
+        records.record(owner, ref, Performance(null, 30, 1))
         val success = records.list(owner).single()
         assertEquals(3570, success.performance.elapsedSeconds)
-        assertThrows<DataIntegrityViolationException> { records.record(owner, id, Performance(10, null, 1)) }
-        records.record(guest, id, Performance(null, null, 2, escaped = false))
+        assertThrows<DataIntegrityViolationException> { records.record(owner, ref, Performance(10, null, 1)) }
+        records.record(guest, ref, Performance(null, null, 2, escaped = false))
         val failure = records.list(guest).single()
         assertNull(failure.performance.elapsedSeconds)
         assertThrows<IllegalArgumentException> { Performance(10, null, 2, escaped = false) }

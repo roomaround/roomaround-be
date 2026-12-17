@@ -3,6 +3,7 @@ package com.roomaround.community
 
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
+import com.roomaround.party.BookingRef
 import com.roomaround.party.PartyId
 import java.util.UUID
 
@@ -50,7 +51,7 @@ interface Community {
     fun publish(
         actor: MemberId,
         draft: PostDraft,
-        party: PartyId? = null,
+        ref: BookingRef? = null,
     ): Post
 
     fun find(id: UUID): Post?

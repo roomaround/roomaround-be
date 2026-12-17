@@ -68,14 +68,14 @@ internal class BookingStore(
     }
 
     fun complete(
-        id: PartyId,
+        booking: Booking,
         actor: MemberId,
     ) {
-        val details = checkNotNull(parties.booking(id)).details
+        val details = booking.details
         check(details.endsAt == null && parties.now() > details.scheduledAt)
         db.update(
             "insert into play_completion(party_id,member_id) values (?,?) on conflict do nothing",
-            id.value,
+            booking.partyId.value,
             actor.value,
         )
     }

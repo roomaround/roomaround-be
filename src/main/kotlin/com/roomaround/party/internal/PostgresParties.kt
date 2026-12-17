@@ -44,21 +44,25 @@ internal class PostgresParties(
         return PartyId(id)
     }
 
-    override fun rescheduleInvalid(
+    override fun reschedule(
         id: PartyId,
         actor: MemberId,
-        roundId: UUID,
+        roundId: UUID?,
         expectedAt: Instant,
     ) {
         val party = parties.lock(id)
         party.requireOwner(actor)
-        val round = checkNotNull(polls.latest(id))
-        check(round.roundId == roundId)
-        val poll = checkNotNull(polls.load(round, party.expectedAt))
+        val round = polls.latest(id)
+        check(round?.roundId == roundId)
+        val poll = round?.let { polls.load(it, party.expectedAt) }
         val now = parties.now()
         require(expectedAt > now)
-        check(poll.resultAt(now) == PollResult.Invalid)
-        polls.finish(round, PollResult.Invalid)
+        if (poll == null) {
+            check(party.expired(now))
+        } else {
+            check(poll.resultAt(now) == PollResult.Invalid)
+            polls.finish(poll.round, PollResult.Invalid)
+        }
         db.update("update party set expected_at=? where id=?", Timestamp.from(expectedAt), id.value)
     }
 
@@ -171,6 +175,7 @@ internal class PostgresParties(
             booking != null && bookings.canReview(booking, actor, now),
             booking?.details?.endsAt?.let { now >= it } == true,
             party.expectedAt,
+            party.owner == actor && (result == PollResult.Invalid || (poll == null && party.expired(now))),
             poll?.deadline?.takeIf { result == PollResult.Voting },
         )
     }

@@ -13,10 +13,10 @@ interface Parties {
         expectedAt: Instant,
     ): PartyId
 
-    fun rescheduleInvalid(
+    fun reschedule(
         id: PartyId,
         actor: MemberId,
-        roundId: UUID,
+        roundId: UUID?,
         expectedAt: Instant,
     )
 
@@ -80,12 +80,12 @@ interface Bookings {
     )
 
     fun confirmCompletion(
-        id: PartyId,
+        ref: BookingRef,
         actor: MemberId,
     )
 
     fun reviewBooking(
-        id: PartyId,
+        ref: BookingRef,
         actor: MemberId,
     ): Booking
 }

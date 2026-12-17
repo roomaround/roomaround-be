@@ -7,6 +7,7 @@ import com.roomaround.community.Post
 import com.roomaround.community.PostDraft
 import com.roomaround.community.ReportTarget
 import com.roomaround.member.MemberId
+import com.roomaround.party.BookingRef
 import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
 import org.springframework.jdbc.core.JdbcTemplate
@@ -24,9 +25,10 @@ internal class PostgresCommunity(
     override fun publish(
         actor: MemberId,
         draft: PostDraft,
-        party: PartyId?,
+        ref: BookingRef?,
     ): Post {
-        val booking = party?.let { bookings.reviewBooking(it, actor) }
+        val party = ref?.partyId
+        val booking = ref?.let { bookings.reviewBooking(it, actor) }
         require(party == null || draft.manualTheme == null)
         val theme = booking?.themeId ?: draft.manualTheme
         require((theme == null) == (draft.halfStars == null))

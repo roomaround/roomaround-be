@@ -29,12 +29,19 @@ data class BookingDetails(
     }
 }
 
+data class BookingRef(
+    val partyId: PartyId,
+    val revision: UUID,
+)
+
 data class Booking(
     val partyId: PartyId,
     val themeId: ThemeId,
     val details: BookingDetails,
     val revision: UUID,
-)
+) {
+    val ref: BookingRef get() = BookingRef(partyId, revision)
+}
 
 enum class PartyStage {
     RECRUITING,
@@ -58,6 +65,7 @@ data class PartyStatus(
     val canReview: Boolean,
     val played: Boolean,
     val expectedAt: Instant?,
+    val canReschedule: Boolean,
     val votingDeadline: Instant?,
 ) {
     val stage: PartyStage

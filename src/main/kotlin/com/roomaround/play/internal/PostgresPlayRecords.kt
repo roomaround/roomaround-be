@@ -3,6 +3,7 @@ package com.roomaround.play.internal
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
+import com.roomaround.party.BookingRef
 import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
 import com.roomaround.play.Performance
@@ -22,9 +23,9 @@ internal class PostgresPlayRecords(
 ) : PlayRecords {
     override fun record(
         actor: MemberId,
-        party: PartyId,
+        ref: BookingRef,
         performance: Performance,
-    ): UUID = save(actor, party, bookings.reviewBooking(party, actor).details, performance)
+    ): UUID = save(actor, ref.partyId, bookings.reviewBooking(ref, actor).details, performance)
 
     override fun recordManual(
         actor: MemberId,

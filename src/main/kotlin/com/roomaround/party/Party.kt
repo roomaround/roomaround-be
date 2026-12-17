@@ -17,7 +17,9 @@ internal class Party(
 
     val full: Boolean get() = members.size == capacity
 
-    fun requireUpcoming(now: Instant) = check(expectedAt == null || expectedAt > now)
+    fun expired(now: Instant): Boolean = expectedAt != null && expectedAt <= now
+
+    fun requireUpcoming(now: Instant) = check(!expired(now))
 
     fun requireOwner(actor: MemberId) = require(actor == owner)
 

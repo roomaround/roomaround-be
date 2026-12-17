@@ -3,6 +3,7 @@ package com.roomaround.play
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
+import com.roomaround.party.BookingRef
 import com.roomaround.party.PartyId
 import java.util.UUID
 
@@ -37,7 +38,7 @@ data class PlayRecord(
 interface PlayRecords {
     fun record(
         actor: MemberId,
-        party: PartyId,
+        ref: BookingRef,
         performance: Performance,
     ): UUID
 

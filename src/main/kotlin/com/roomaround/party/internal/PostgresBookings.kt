@@ -3,6 +3,7 @@ package com.roomaround.party.internal
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.Booking
+import com.roomaround.party.BookingRef
 import com.roomaround.party.BookingRequest
 import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
@@ -57,20 +58,28 @@ internal class PostgresBookings(
     }
 
     override fun confirmCompletion(
-        id: PartyId,
+        ref: BookingRef,
         actor: MemberId,
     ) {
-        parties.lock(id).requireMember(actor)
-        bookings.complete(id, actor)
+        bookings.complete(currentBooking(ref, actor), actor)
     }
 
     override fun reviewBooking(
-        id: PartyId,
+        ref: BookingRef,
         actor: MemberId,
     ): Booking {
-        parties.lock(id).requireMember(actor)
-        val booking = checkNotNull(parties.booking(id))
+        val booking = currentBooking(ref, actor)
         check(bookings.canReview(booking, actor, parties.now()))
+        return booking
+    }
+
+    private fun currentBooking(
+        ref: BookingRef,
+        actor: MemberId,
+    ): Booking {
+        parties.lock(ref.partyId).requireMember(actor)
+        val booking = checkNotNull(parties.booking(ref.partyId))
+        check(booking.revision == ref.revision)
         return booking
     }
 }
