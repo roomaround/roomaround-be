@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
 
-def check(path, actual, scope):
+def check(path, actual):
     spec = yaml.safe_load(path.read_text())
     validate(spec)
     validator = Draft202012Validator(spec, format_checker=FormatChecker())
@@ -64,7 +64,7 @@ def check(path, actual, scope):
         for method, op in methods.items():
             name = op["operationId"]
             state = op["x-status"]
-            if name in names or state not in {"develop", "pr-16", "design"}:
+            if name in names or state not in {"develop", "design"}:
                 raise ValueError(name)
             names.add(name)
             counts[state] += 1
@@ -79,7 +79,7 @@ def check(path, actual, scope):
                 if key:
                     seen.add(key)
                 check_examples(expand(wrapper), f"{name} {status}")
-            if not api or state not in {"develop", scope}:
+            if not api or state != "develop":
                 continue
             live = api["paths"][route][method]
             compared.add((route, method))
@@ -110,6 +110,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("spec", type=Path, nargs="?", default=Path("docs/api/mobile.yaml"))
     parser.add_argument("--actual", type=Path, help="비교할 서버의 springdoc JSON")
-    parser.add_argument("--scope", choices=["develop", "pr-16"], default="pr-16")
     options = parser.parse_args()
-    check(options.spec, options.actual, options.scope)
+    check(options.spec, options.actual)
