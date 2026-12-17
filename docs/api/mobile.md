@@ -1,6 +1,6 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2Frefs%2Fheads%2Fdocs%2F17%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/refs/heads/docs/17/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F5e6290fdf67914c1512a4c79d50407be5c9171ec%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/5e6290fdf67914c1512a4c79d50407be5c9171ec/docs/api/mobile.yaml)
 
 **2026-12-17 기준**으로 12개 기능 그룹의 94개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
@@ -56,4 +56,4 @@
 
 마케팅 채널 코드, 지역과 필터 예시값, 신규 URL과 오류명은 제안입니다. 계정 탈퇴 보존 정책과 외부 연동은 구현 전 확인합니다. 온보딩 표시, 설치 후 화면 복귀, 공유 이미지 생성은 앱에서 처리합니다. 실시간 채팅, 별도 모집 지원, 게시글 스크랩과 SMS는 포함하지 않습니다.
 
-설계 원본은 이 브랜치의 mobile.yaml입니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다. 서버 경로를 구현할 때 두 문서의 입력, 응답과 오류를 대조한 뒤 상태를 변경합니다. 자세한 검증 방법은 [작업 기록](../tasks/17/plan.md)을 참고하세요.
+설계 원본은 이 브랜치의 mobile.yaml입니다. 위 Swagger와 다운로드 링크는 검증한 버전에 고정했습니다. 명세를 변경하면 검증 후 README와 이 문서의 링크를 새 커밋으로 갱신합니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다. 서버 경로를 구현할 때 두 문서의 입력, 응답과 오류를 대조한 뒤 상태를 변경합니다. 자세한 검증 방법은 [작업 기록](../tasks/17/plan.md)을 참고하세요.
