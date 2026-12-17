@@ -5,11 +5,12 @@ info:
   description: |-
     **총 94개   ·   develop 구현 6개   ·   PR #16 1개   ·   설계 87개**
 
-    2026-12-17 기준 모바일 개발용 계약입니다. [구현]은 develop 소스, [PR #16]은 미병합, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. [연동 순서와 오류 처리](https://github.com/roomaround/roomaround-be/blob/docs/17/docs/api/mobile.md)
+    2026-12-17 기준 모바일 개발용 계약입니다. [구현]은 develop 소스, [PR #16]은 미병합, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
     - 요청과 응답의 예시 선택 메뉴에서 화면별 데이터를 확인하세요. 모든 예시는 모의 데이터입니다. 서버 주소는 호출할 수 없는 예시입니다. 실제 토큰을 입력하지 마세요.
     - 시각은 UTC, 일정 입력과 표시는 한국 시간입니다. 목록은 기본 20건, 최대 50건입니다. nextCursor가 null이면 마지막입니다.
-    - 401 ACCESS_EXPIRED일 때만 갱신합니다. 409는 상태와 원래 요청 키를 확인합니다. 429는 Retry-After 초 이후 재시도합니다. 오류 형식은 application/problem+json입니다.
+    - 401 ACCESS_EXPIRED일 때만 갱신합니다. 409는 상태와 원래 요청 키를 확인합니다. 429는 Retry-After 초 이후 재시도합니다. 오류 형식은 application/problem+json입니다. 406과 415에서는 본문에 의존하지 말고 Accept와 Content-Type을 확인합니다.
+    - 예시는 2027년 1월의 가상 시나리오입니다. 1월 3일에 예약하고 1월 20일 종료 후 기록합니다. 직접 기록 시 미래 일시는 사용할 수 없습니다.
 servers:
 - url: https://api.example.invalid
   description: 명세 확인 전용 · 실제 호출 불가
@@ -1944,6 +1945,9 @@ paths:
                   avatarUrl: https://example.org/avatar.png
                 status: PENDING
                 expiresReason: null
+                partyName: 평일 추리 모임
+                expectedAt: '2027-01-20T09:00:00Z'
+                vacancies: 1
         '400':
           $ref: '#/components/responses/E400InvalidRequest'
         '401':
@@ -2006,6 +2010,9 @@ paths:
                         avatarUrl: https://example.org/avatar.png
                       status: PENDING
                       expiresReason: null
+                      partyName: 평일 추리 모임
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      vacancies: 1
                     nextCursor: null
                 case2:
                   summary: 결과 없음
@@ -2083,6 +2090,9 @@ paths:
                   avatarUrl: https://example.org/avatar.png
                 status: PENDING
                 expiresReason: null
+                partyName: 평일 추리 모임
+                expectedAt: '2027-01-20T09:00:00Z'
+                vacancies: 1
         '400':
           $ref: '#/components/responses/E400InvalidRequest'
         '401':
@@ -2135,6 +2145,9 @@ paths:
                       avatarUrl: https://example.org/avatar.png
                     status: ACCEPTED
                     expiresReason: null
+                    partyName: 평일 추리 모임
+                    expectedAt: '2027-01-20T09:00:00Z'
+                    vacancies: 0
                 case2:
                   summary: 거절
                   value:
@@ -2150,6 +2163,9 @@ paths:
                       avatarUrl: https://example.org/avatar.png
                     status: DECLINED
                     expiresReason: null
+                    partyName: 평일 추리 모임
+                    expectedAt: '2027-01-20T09:00:00Z'
+                    vacancies: 1
         '400':
           $ref: '#/components/responses/E400InvalidRequest'
         '401':
@@ -2345,7 +2361,7 @@ paths:
       operationId: recommendThemes
       summary: '[설계] 추천과 재추천'
       description: |-
-        방장만 가능합니다. 정원이 차야 합니다. 인원과 지역으로 거른 뒤 미경험, 파티 조건, 참여자 취향 순으로 정렬합니다. 예약 전까지 다시 추천할 수 있습니다. 결과가 없으면 이전 회차를 유지합니다.
+        방장만 가능합니다. 정원이 차야 합니다. 인원과 지역으로 거른 뒤 미경험, 파티 조건, 참여자 취향 순으로 정렬합니다. 예정 시각 전에만 추천할 수 있습니다. 재추천은 최신 회차가 RECOMMENDED, SELECTED, INVALID 중 하나이고 예약이 없을 때만 가능합니다. VOTING 중이거나 TIED 상태라면 먼저 투표 결과를 확정하세요. 결과가 없으면 이전 회차를 유지합니다.
 
         서비스 접근 토큰 필수.
       x-status: design
@@ -3527,7 +3543,7 @@ paths:
                     headcount: 2
                     durationSeconds: 3600
                     endsAt: '2027-01-20T11:00:00Z'
-                    revision: 00000000-0000-4000-8000-000000000010
+                    revision: 00000000-0000-4000-8000-000000000011
         '400':
           $ref: '#/components/responses/E400InvalidRequestInvalidVenueInvalidHeadcount'
         '401':
@@ -3554,7 +3570,7 @@ paths:
                   venueId: 00000000-0000-4000-8000-000000000004
                   scheduledAt: '2027-01-20T10:00:00Z'
                   headcount: 2
-                  requestId: 00000000-0000-4000-8000-000000000010
+                  requestId: 00000000-0000-4000-8000-000000000011
       parameters:
       - name: partyId
         in: path
@@ -3568,7 +3584,7 @@ paths:
         required: true
         schema:
           type: string
-          example: 00000000-0000-4000-8000-000000000011
+          example: 00000000-0000-4000-8000-000000000010
           format: uuid
     delete:
       tags:
@@ -4431,7 +4447,7 @@ paths:
       operationId: editRecord
       summary: '[설계] 내 기록 수정'
       description: |-
-        개인 성과만 수정해도 됩니다. 파티에서 가져온 지점과 일시는 읽기 전용입니다.
+        파티에서 가져온 지점과 일시는 읽기 전용입니다. 직접 기록을 수정하다 409 POSSIBLE_DUPLICATE를 받으면 사용자 확인 후 같은 내용에 duplicateConfirmed=true를 추가해 제출합니다.
 
         서비스 접근 토큰 필수.
       x-status: design
@@ -4592,7 +4608,7 @@ paths:
         description: 분류. 생략하면 전체입니다.
         schema:
           type: string
-          example: GENERAL
+          example: RECRUITMENT
           enum:
           - GENERAL
           - RECRUITMENT
@@ -6127,6 +6143,7 @@ components:
       properties:
         status:
           type: integer
+          format: int32
           minimum: 400
           example: 400
           maximum: 599
@@ -6138,7 +6155,8 @@ components:
           example: Bad Request
         requestId:
           type: string
-          example: demo-request-01
+          example: 00000000-0000-4000-8000-000000000099
+          format: uuid
         errors:
           type: array
           items:
@@ -7151,6 +7169,22 @@ components:
             - ALREADY_JOINED
           - type: 'null'
           description: 정원 마감, 시작, 해산, 만료, 이미 참여한 회원을 구분합니다.
+        partyName:
+          type: string
+          example: 평일 추리 모임
+          minLength: 1
+          maxLength: 20
+        expectedAt:
+          anyOf:
+          - type: string
+            example: '2027-01-20T09:00:00Z'
+            format: date-time
+          - type: 'null'
+          description: 일정이 없는 이전 파티는 null입니다.
+        vacancies:
+          type: integer
+          minimum: 0
+          example: 1
       required:
       - id
       - partyId
@@ -7158,6 +7192,9 @@ components:
       - recipient
       - status
       - expiresReason
+      - partyName
+      - expectedAt
+      - vacancies
     Link:
       type: object
       properties:
@@ -7958,6 +7995,10 @@ components:
           $ref: '#/components/schemas/Performance'
         manualDetails:
           $ref: '#/components/schemas/ManualDetails'
+        duplicateConfirmed:
+          type: boolean
+          default: false
+          description: 직접 입력한 기록의 중복 가능성을 사용자가 확인한 뒤에만 true입니다.
       required:
       - performance
       description: 파티 기록은 performance만 변경할 수 있습니다. 직접 기록의 상세를 변경할 경우 전체 상세를 넣습니다.
@@ -8616,10 +8657,8 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
     E429RateLimited:
       description: RATE_LIMITED
       content:
@@ -8632,14 +8671,14 @@ components:
                 status: 429
                 code: RATE_LIMITED
                 title: Too Many Requests
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
       headers:
         Retry-After:
           schema:
-            type: integer
-            minimum: 1
-            example: 60
+            type: string
+            pattern: ^[0-9]+$
+            example: '60'
           description: 다시 시도하기까지 기다릴 초 수
     E500InternalError:
       description: INTERNAL_ERROR
@@ -8653,7 +8692,7 @@ components:
                 status: 500
                 code: INTERNAL_ERROR
                 title: Internal Server Error
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E503ProviderUnavailable:
       description: PROVIDER_UNAVAILABLE
@@ -8667,7 +8706,7 @@ components:
                 status: 503
                 code: PROVIDER_UNAVAILABLE
                 title: Service Unavailable
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidLoginProof:
       description: INVALID_REQUEST, INVALID_LOGIN_PROOF
@@ -8681,16 +8720,16 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
-                - field: nickname
+                - field: idToken
                   code: INVALID_VALUE
             INVALID_LOGIN_PROOF:
               value:
                 status: 400
                 code: INVALID_LOGIN_PROOF
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E403Forbidden:
       description: FORBIDDEN
@@ -8704,7 +8743,7 @@ components:
                 status: 403
                 code: FORBIDDEN
                 title: Forbidden
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidSignup:
       description: INVALID_REQUEST, INVALID_SIGNUP
@@ -8718,7 +8757,7 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
                 - field: nickname
                   code: INVALID_VALUE
@@ -8727,7 +8766,7 @@ components:
                 status: 400
                 code: INVALID_SIGNUP
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidSignupConsentRequiredEmailMismatchInvalidRegion:
       description: INVALID_REQUEST, INVALID_SIGNUP, CONSENT_REQUIRED, EMAIL_MISMATCH, INVALID_REGION
@@ -8741,7 +8780,7 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
                 - field: nickname
                   code: INVALID_VALUE
@@ -8750,28 +8789,28 @@ components:
                 status: 400
                 code: INVALID_SIGNUP
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             CONSENT_REQUIRED:
               value:
                 status: 400
                 code: CONSENT_REQUIRED
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             EMAIL_MISMATCH:
               value:
                 status: 400
                 code: EMAIL_MISMATCH
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_REGION:
               value:
                 status: 400
                 code: INVALID_REGION
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409PolicyChangedNicknameTakenStateConflict:
       description: POLICY_CHANGED, NICKNAME_TAKEN, STATE_CONFLICT
@@ -8785,21 +8824,21 @@ components:
                 status: 409
                 code: POLICY_CHANGED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             NICKNAME_TAKEN:
               value:
                 status: 409
                 code: NICKNAME_TAKEN
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidRefresh:
       description: INVALID_REQUEST, INVALID_REFRESH
@@ -8813,16 +8852,16 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
-                - field: nickname
+                - field: refreshToken
                   code: INVALID_VALUE
             INVALID_REFRESH:
               value:
                 status: 400
                 code: INVALID_REFRESH
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E401AuthRequiredAccessExpiredInvalidToken:
       description: AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN
@@ -8836,21 +8875,21 @@ components:
                 status: 401
                 code: AUTH_REQUIRED
                 title: Unauthorized
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             ACCESS_EXPIRED:
               value:
                 status: 401
                 code: ACCESS_EXPIRED
                 title: Unauthorized
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_TOKEN:
               value:
                 status: 401
                 code: INVALID_TOKEN
                 title: Unauthorized
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
       headers:
         WWW-Authenticate:
@@ -8869,7 +8908,7 @@ components:
                 status: 409
                 code: NICKNAME_TAKEN
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidRegion:
       description: INVALID_REQUEST, INVALID_REGION
@@ -8883,16 +8922,16 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
-                - field: nickname
+                - field: regions
                   code: INVALID_VALUE
             INVALID_REGION:
               value:
                 status: 400
                 code: INVALID_REGION
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E404NotFound:
       description: NOT_FOUND
@@ -8906,7 +8945,7 @@ components:
                 status: 404
                 code: NOT_FOUND
                 title: Not Found
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidCursor:
       description: INVALID_REQUEST, INVALID_CURSOR
@@ -8920,16 +8959,14 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_CURSOR:
               value:
                 status: 400
                 code: INVALID_CURSOR
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidScheduleInvalidCapacityInvalidRegion:
       description: INVALID_REQUEST, INVALID_SCHEDULE, INVALID_CAPACITY, INVALID_REGION
@@ -8943,30 +8980,28 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_SCHEDULE:
               value:
                 status: 400
                 code: INVALID_SCHEDULE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_CAPACITY:
               value:
                 status: 400
                 code: INVALID_CAPACITY
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_REGION:
               value:
                 status: 400
                 code: INVALID_REGION
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StateConflict:
       description: STATE_CONFLICT
@@ -8980,7 +9015,7 @@ components:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StateConflictConfirmInvalidation:
       description: STATE_CONFLICT, CONFIRM_INVALIDATION
@@ -8994,14 +9029,14 @@ components:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             CONFIRM_INVALIDATION:
               value:
                 status: 409
                 code: CONFIRM_INVALIDATION
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409OwnerActionRequiredStateConflict:
       description: OWNER_ACTION_REQUIRED, STATE_CONFLICT
@@ -9015,14 +9050,14 @@ components:
                 status: 409
                 code: OWNER_ACTION_REQUIRED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409InvitePendingPartyFullAlreadyJoinedStateConflict:
       description: INVITE_PENDING, PARTY_FULL, ALREADY_JOINED, STATE_CONFLICT
@@ -9036,28 +9071,28 @@ components:
                 status: 409
                 code: INVITE_PENDING
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             PARTY_FULL:
               value:
                 status: 409
                 code: PARTY_FULL
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             ALREADY_JOINED:
               value:
                 status: 409
                 code: ALREADY_JOINED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409PartyFullInviteExpiredAlreadyJoinedStateConflict:
       description: PARTY_FULL, INVITE_EXPIRED, ALREADY_JOINED, STATE_CONFLICT
@@ -9071,28 +9106,28 @@ components:
                 status: 409
                 code: PARTY_FULL
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVITE_EXPIRED:
               value:
                 status: 409
                 code: INVITE_EXPIRED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             ALREADY_JOINED:
               value:
                 status: 409
                 code: ALREADY_JOINED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409PartyFullInviteExpiredStateConflict:
       description: PARTY_FULL, INVITE_EXPIRED, STATE_CONFLICT
@@ -9106,21 +9141,21 @@ components:
                 status: 409
                 code: PARTY_FULL
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVITE_EXPIRED:
               value:
                 status: 409
                 code: INVITE_EXPIRED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StaleRoundStateConflict:
       description: STALE_ROUND, STATE_CONFLICT
@@ -9134,14 +9169,14 @@ components:
                 status: 409
                 code: STALE_ROUND
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidCandidate:
       description: INVALID_REQUEST, INVALID_CANDIDATE
@@ -9155,16 +9190,16 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
-                - field: nickname
+                - field: themeId
                   code: INVALID_VALUE
             INVALID_CANDIDATE:
               value:
                 status: 400
                 code: INVALID_CANDIDATE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409AlreadyVotedPollClosedStaleRound:
       description: ALREADY_VOTED, POLL_CLOSED, STALE_ROUND
@@ -9178,21 +9213,21 @@ components:
                 status: 409
                 code: ALREADY_VOTED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             POLL_CLOSED:
               value:
                 status: 409
                 code: POLL_CLOSED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STALE_ROUND:
               value:
                 status: 409
                 code: STALE_ROUND
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidSchedule:
       description: INVALID_REQUEST, INVALID_SCHEDULE
@@ -9206,16 +9241,16 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors:
-                - field: nickname
+                - field: expectedAt
                   code: INVALID_VALUE
             INVALID_SCHEDULE:
               value:
                 status: 400
                 code: INVALID_SCHEDULE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidVenueInvalidHeadcount:
       description: INVALID_REQUEST, INVALID_VENUE, INVALID_HEADCOUNT
@@ -9229,23 +9264,21 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_VENUE:
               value:
                 status: 400
                 code: INVALID_VENUE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_HEADCOUNT:
               value:
                 status: 400
                 code: INVALID_HEADCOUNT
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StaleRoundHeadcountMismatchStateConflictRequestReused:
       description: STALE_ROUND, HEADCOUNT_MISMATCH, STATE_CONFLICT, REQUEST_REUSED
@@ -9259,28 +9292,28 @@ components:
                 status: 409
                 code: STALE_ROUND
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             HEADCOUNT_MISMATCH:
               value:
                 status: 409
                 code: HEADCOUNT_MISMATCH
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             REQUEST_REUSED:
               value:
                 status: 409
                 code: REQUEST_REUSED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StaleRoundHeadcountMismatchStateConflictRequestReusedStaleBooking:
       description: STALE_ROUND, HEADCOUNT_MISMATCH, STATE_CONFLICT, REQUEST_REUSED, STALE_BOOKING
@@ -9294,35 +9327,35 @@ components:
                 status: 409
                 code: STALE_ROUND
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             HEADCOUNT_MISMATCH:
               value:
                 status: 409
                 code: HEADCOUNT_MISMATCH
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             REQUEST_REUSED:
               value:
                 status: 409
                 code: REQUEST_REUSED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STALE_BOOKING:
               value:
                 status: 409
                 code: STALE_BOOKING
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StaleBookingStateConflict:
       description: STALE_BOOKING, STATE_CONFLICT
@@ -9336,14 +9369,14 @@ components:
                 status: 409
                 code: STALE_BOOKING
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409ReviewExistsNotFinishedStateConflict:
       description: REVIEW_EXISTS, NOT_FINISHED, STATE_CONFLICT
@@ -9357,21 +9390,21 @@ components:
                 status: 409
                 code: REVIEW_EXISTS
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             NOT_FINISHED:
               value:
                 status: 409
                 code: NOT_FINISHED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidPerformance:
       description: INVALID_REQUEST, INVALID_PERFORMANCE
@@ -9385,16 +9418,14 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_PERFORMANCE:
               value:
                 status: 400
                 code: INVALID_PERFORMANCE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409RecordExistsNotFinishedStateConflict:
       description: RECORD_EXISTS, NOT_FINISHED, STATE_CONFLICT
@@ -9408,21 +9439,21 @@ components:
                 status: 409
                 code: RECORD_EXISTS
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             NOT_FINISHED:
               value:
                 status: 409
                 code: NOT_FINISHED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidPerformanceFuturePlay:
       description: INVALID_REQUEST, INVALID_PERFORMANCE, FUTURE_PLAY
@@ -9436,23 +9467,21 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_PERFORMANCE:
               value:
                 status: 400
                 code: INVALID_PERFORMANCE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             FUTURE_PLAY:
               value:
                 status: 400
                 code: FUTURE_PLAY
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409PossibleDuplicateStateConflict:
       description: POSSIBLE_DUPLICATE, STATE_CONFLICT
@@ -9466,14 +9495,14 @@ components:
                 status: 409
                 code: POSSIBLE_DUPLICATE
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             STATE_CONFLICT:
               value:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409StateConflictPossibleDuplicate:
       description: STATE_CONFLICT, POSSIBLE_DUPLICATE
@@ -9487,14 +9516,14 @@ components:
                 status: 409
                 code: STATE_CONFLICT
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             POSSIBLE_DUPLICATE:
               value:
                 status: 409
                 code: POSSIBLE_DUPLICATE
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestInvalidScheduleInvalidCapacity:
       description: INVALID_REQUEST, INVALID_SCHEDULE, INVALID_CAPACITY
@@ -9508,23 +9537,21 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             INVALID_SCHEDULE:
               value:
                 status: 400
                 code: INVALID_SCHEDULE
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
             INVALID_CAPACITY:
               value:
                 status: 400
                 code: INVALID_CAPACITY
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E400InvalidRequestSelfBlock:
       description: INVALID_REQUEST, SELF_BLOCK
@@ -9538,16 +9565,14 @@ components:
                 status: 400
                 code: INVALID_REQUEST
                 title: Bad Request
-                requestId: demo-request-01
-                errors:
-                - field: nickname
-                  code: INVALID_VALUE
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
             SELF_BLOCK:
               value:
                 status: 400
                 code: SELF_BLOCK
                 title: Bad Request
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
     E409PolicyChanged:
       description: POLICY_CHANGED
@@ -9561,5 +9586,5 @@ components:
                 status: 409
                 code: POLICY_CHANGED
                 title: Conflict
-                requestId: demo-request-01
+                requestId: 00000000-0000-4000-8000-000000000099
                 errors: []

@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
 
-def check(path, actual):
+def check(path, actual, scope):
     spec = yaml.safe_load(path.read_text())
     validate(spec)
     validator = Draft202012Validator(spec, format_checker=FormatChecker())
@@ -20,6 +20,8 @@ def check(path, actual):
     compared = set()
     api = json.loads(actual.read_text()) if actual else None
 
+    live_validator = Draft202012Validator(api, format_checker=FormatChecker()) if api else None
+
     def expand(obj):
         if "$ref" not in obj:
             return obj
@@ -28,17 +30,35 @@ def check(path, actual):
             value = value[key]
         return value
 
-    def check_examples(wrapper, context):
-        for content in wrapper.get("content", {}).values():
+    def check_examples(wrapper, context, live=None):
+        content_map = wrapper.get("content", {})
+        if live is not None:
+            if content_map.keys() != live.get("content", {}).keys():
+                raise ValueError(f"{context} 본문 형식 불일치")
+            if wrapper.get("required", False) != live.get("required", False):
+                raise ValueError(f"{context} 본문 필수 여부 불일치")
+            for key, header in live.get("headers", {}).items():
+                expected = wrapper.get("headers", {}).get(key, {})
+                if expected.get("schema", {}).get("type") != header["schema"]["type"]:
+                    raise ValueError(f"{context} {key} 헤더 불일치")
+        for mime, content in content_map.items():
+            schema = content["schema"]
+            if live is not None:
+                live_schema = live["content"][mime]["schema"]
+                if schema.get("$ref") != live_schema.get("$ref"):
+                    raise ValueError(f"{context} 모델 불일치")
+                checker = live_validator.evolve(schema=live_schema)
+            else:
+                checker = validator.evolve(schema=schema)
             examples = [v["value"] for v in content.get("examples", {}).values()]
             if "example" in content:
                 examples.append(content["example"])
             if not examples:
                 raise ValueError(f"{context} 예시 누락")
             for example in examples:
-                for err in validator.evolve(schema=content["schema"]).iter_errors(example):
+                for err in checker.iter_errors(example):
                     raise ValueError(f"{context} {err.json_path} {err.message}")
-                counts["examples"] += 1
+                counts["examples" if live is None else "live_examples"] += 1
 
     for route, methods in spec["paths"].items():
         for method, op in methods.items():
@@ -59,7 +79,7 @@ def check(path, actual):
                 if key:
                     seen.add(key)
                 check_examples(expand(wrapper), f"{name} {status}")
-            if not api or state == "design":
+            if not api or state not in {"develop", scope}:
                 continue
             live = api["paths"][route][method]
             compared.add((route, method))
@@ -71,17 +91,8 @@ def check(path, actual):
                 expected = expand(op["responses"][status])
                 if not status.startswith("2") and item["description"] != expected["description"]:
                     raise ValueError(f"{name} {status} 오류 코드 불일치")
-                if item.get("content", {}).keys() != expected.get("content", {}).keys():
-                    raise ValueError(f"{name} {status} 응답 형식 불일치")
-                for mime, value in item.get("content", {}).items():
-                    if value["schema"].get("$ref") != expected["content"][mime]["schema"].get("$ref"):
-                        raise ValueError(f"{name} {status} 응답 모델 불일치")
-            for obj in (live, op):
-                if "requestBody" not in obj:
-                    continue
-                body = obj["requestBody"]["content"]["application/json"]["schema"]
-                if any(v["requestBody"]["content"]["application/json"]["schema"].get("$ref") != body.get("$ref") for v in (live, op)):
-                    raise ValueError(f"{name} 입력 모델 불일치")
+                check_examples(expected, f"{name} {status}", item)
+            check_examples(op.get("requestBody", {}), name, live.get("requestBody", {}))
     if api:
         implemented = {(p, m) for p, item in api["paths"].items() for m in item if p.startswith("/api/v1/")}
         if implemented != compared:
@@ -98,6 +109,7 @@ def check(path, actual):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("spec", type=Path, nargs="?", default=Path("docs/api/mobile.yaml"))
-    parser.add_argument("--actual", type=Path, help="PR #16 기준 springdoc JSON")
+    parser.add_argument("--actual", type=Path, help="비교할 서버의 springdoc JSON")
+    parser.add_argument("--scope", choices=["develop", "pr-16"], default="pr-16")
     options = parser.parse_args()
-    check(options.spec, options.actual)
+    check(options.spec, options.actual, options.scope)
