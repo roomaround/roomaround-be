@@ -23,10 +23,10 @@
 
 ## 가입 요청 예시
 
-예시의 버전은 실제 약관 버전으로 사용하지 않는다. 앱이 보여 준 약관 버전과 `signup.termsVersion`, `signup.privacyVersion`이 같은지 확인한 뒤 사용자가 두 항목에 동의해야 한다. 기존 닉네임이 내려오면 그 값을 유지한다.
+예시의 버전은 실제 약관 버전으로 사용하지 않는다. 앱이 보여 준 약관 버전과 `signup.termsVersion`, `signup.privacyVersion`이 같은지 확인한 뒤 사용자가 두 항목에 동의해야 한다. `signup.nickname`이 null이 아니면 신규 형식 검사와 중복 조회를 모두 생략하고 받은 값을 그대로 제출한다. 다른 값은 409 `STATE_CONFLICT`로 거절한다.
 
 - 신규 닉네임은 완성형 한글 음절(2), 영문자, 숫자, `_`, `-`(각 1)로 합계 4~16이다. 한글 또는 영문자가 하나 이상 필요하다. 예를 들어 `방탈`은 4로 허용하고 `1234`는 거부한다. 공백은 사용할 수 없다.
-- 가입 중 `POST /api/v1/auth/signup/nickname`에 `{"signupToken":"<가입 토큰>","nickname":"방탈"}`을 보낸다. `{"available":false}`면 다른 이름을 입력받는다. 대소문자를 구별하지 않는다. 조회 후 다른 사용자가 먼저 등록하면 최종 가입에서 409 `NICKNAME_TAKEN`이 온다. 토큰과 다른 입력값은 유지한다.
+- `signup.nickname`이 null일 때만 `POST /api/v1/auth/signup/nickname`에 `{"signupToken":"<가입 토큰>","nickname":"방탈"}`을 보낸다. `{"available":false}`면 다른 이름을 입력받는다. 대소문자를 구별하지 않는다. 조회 후 다른 사용자가 먼저 등록하면 최종 가입에서 409 `NICKNAME_TAKEN`이 온다. 토큰과 다른 입력값은 유지한다.
 - 조회는 IP당 분당 60회까지다. 형식 오류는 400 `INVALID_REQUEST`, 만료되거나 사용한 가입 토큰은 400 `INVALID_SIGNUP`, 한도 초과는 429 `RATE_LIMITED`다. Apple과 Android 조합은 400 `INVALID_REQUEST`로 거절한다.
 - 취향은 가입 조건에서 제외한다. 같은 분류에서 `상관없음`과 구체 항목을 함께 보내지 않는다.
 

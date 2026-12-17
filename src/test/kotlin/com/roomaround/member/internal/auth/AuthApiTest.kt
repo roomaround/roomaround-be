@@ -286,7 +286,9 @@ internal class AuthApiTest {
         db.update("insert into member_account(id,nickname) values (?,?)", id, oldNickname)
         db.update("insert into social_identity(provider,subject,member_id) values ('google',?,?)", subject, id)
         db.update("insert into consent(member_id,policy,version,granted) values (?,'terms','v1',true)", id)
-        val input = signup(login()) + ("nickname" to oldNickname)
+        val pending = login()
+        assertEquals(oldNickname, pending["signup"]["nickname"].asString())
+        val input = signup(pending) + ("nickname" to pending["signup"]["nickname"].asString())
         post("signup", input - "email", BAD)
         post("signup", input + ("email" to ""), BAD)
         post("signup", input + ("email" to "new@example.org"), BAD)
@@ -340,6 +342,10 @@ internal class AuthApiTest {
             jsonPath("$.components.schemas.SignupInput.required") { value(org.hamcrest.Matchers.hasItem("email")) }
             jsonPath("$.components.schemas.ApiProblem.properties.code") { exists() }
             jsonPath("$.paths['/api/v1/auth/signup'].post.security") { isEmpty() }
+            val nickname = "$.paths['/api/v1/auth/signup/nickname'].post"
+            jsonPath("$nickname.security") { isEmpty() }
+            jsonPath("$nickname.responses['400'].description") { value("INVALID_REQUEST, INVALID_SIGNUP") }
+            jsonPath("$nickname.responses['429'].headers['Retry-After']") { exists() }
             val errors = "$.paths['/api/v1/auth/signup'].post.responses['400']"
             jsonPath("$errors.content['application/problem+json']") { exists() }
             val ok = "$.paths['/api/v1/auth/signup'].post.responses['200']"

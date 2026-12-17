@@ -103,7 +103,9 @@ internal class PostgresMembers(
 
     private fun ResultSet.values(column: String): Set<String> {
         val items = getArray(column).array as Array<*>
-        return items.filterIsInstance<String>().toSet()
+        val values = items.filterIsInstance<String>().toSet()
+        // V3까지 허용됐던 혼합 선택은 원본을 보존하고 구체적인 선택만 복원한다.
+        return if (values.size > 1) values - "상관없음" else values
     }
 
     override fun bookmark(
