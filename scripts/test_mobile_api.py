@@ -1,0 +1,128 @@
+# 모바일 화면 사이에서 공유하는 권한, 예약 버전과 응답 예시의 일관성을 검증한다.
+import unittest
+from pathlib import Path
+
+import yaml
+from jsonschema import Draft202012Validator
+
+
+class MobileFlows(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = yaml.safe_load(Path("docs/api/mobile.yaml").read_text())
+        cls.paths = cls.doc["paths"]
+        cls.ops = {op["operationId"]: op for path in cls.paths.values() for op in path.values()}
+
+    def examples(self, name):
+        responses = self.ops[name]["responses"]
+        success = next(v for k, v in responses.items() if k.startswith("2"))
+        media = success["content"]["application/json"]
+        if "example" in media:
+            return [media["example"]]
+        return [case["value"] for case in media["examples"].values()]
+
+    def error_codes(self, name, status):
+        key = self.ops[name]["responses"][status]["$ref"].split("/")[-1]
+        response = self.doc["components"]["responses"][key]
+        return response["content"]["application/problem+json"]["examples"]
+
+    def test_routes_and_access(self):
+        self.assertNotIn("/api/v1/members/me/posts", self.paths)
+        self.assertNotIn("delete", self.paths["/api/v1/reviews/{postId}"])
+        self.assertNotIn("get", self.paths["/api/v1/parties/{partyId}/booking"])
+        for name in ("listPosts", "deletePost", "getParty"):
+            self.assertEqual(self.ops[name].get("security", self.doc["security"]), [{"serviceToken": []}])
+        posts = self.paths["/api/v1/posts"]["get"]
+        mine = next(p for p in posts["parameters"] if p["name"] == "mine")
+        self.assertEqual((mine["in"], mine["schema"]["type"]), ("query", "boolean"))
+        self.assertFalse(mine["required"] or mine["schema"]["default"])
+        self.assertIn("INVALID_CURSOR", self.error_codes("listPosts", "400"))
+        delete = self.paths["/api/v1/posts/{postId}"]["delete"]
+        self.assertNotIn("requestBody", delete)
+        self.assertNotIn("content", delete["responses"]["204"])
+        self.assertIn("FORBIDDEN", self.error_codes("deletePost", "403"))
+        self.assertIn("NOT_FOUND", self.error_codes("getParty", "404"))
+
+    def test_post_ids_keep_their_category_across_screens(self):
+        categories = {}
+
+        def remember(post_id, category):
+            self.assertEqual(categories.setdefault(post_id, category), category, post_id)
+
+        for name in ("review", "writeManualReview", "writePartyReview", "editReview"):
+            for detail in self.examples(name):
+                remember(detail["review"]["postId"], "REVIEW")
+        for name in ("publishPost", "getPost", "editPost"):
+            for detail in self.examples(name):
+                post = detail["post"]
+                remember(post["id"], post["category"])
+        for name, key in (("listPosts", "items"), ("home", "recruitments")):
+            for page in self.examples(name):
+                for post in page[key]:
+                    remember(post["id"], post["category"])
+
+    def test_booking_recovery(self):
+        parties = self.examples("getParty")
+        current = [p["booking"] for p in parties if p["booking"]]
+        for name in ("confirmBooking", "reviseBooking"):
+            response = self.examples(name)[0]
+            self.assertIn(response, current)
+            media = self.ops[name]["requestBody"]["content"]["application/json"]
+            request = media["example"] if "example" in media else next(iter(media["examples"].values()))["value"]
+            self.assertEqual(response["revision"], request["requestId"])
+        for p in parties:
+            booking = p["booking"]
+            if p["party"]["stage"] == "SELECTED":
+                self.assertIsNone(booking)
+            if booking:
+                self.assertEqual(booking["partyId"], p["party"]["id"])
+                self.assertEqual(booking["themeId"], p["selectedThemeId"])
+        for name in ("confirmCompletion", "writePartyReview", "writePartyRecord", "reviseBooking", "cancelBooking"):
+            revision = next(p for p in self.ops[name]["parameters"] if p["name"] == "revision")
+            self.assertTrue(revision["required"])
+            booking = next(b for b in current if b["revision"] == revision["schema"]["example"])
+            if name == "confirmCompletion":
+                self.assertIsNone(booking["endsAt"])
+            self.assertIn("STALE_BOOKING", self.error_codes(name, "409"))
+
+    def test_private_votes(self):
+        for name in ("startPoll", "castVote", "selectTheme", "roundDetail"):
+            for vote in self.examples(name):
+                progress = vote["voteProgress"]
+                if vote["status"] == "VOTING":
+                    self.assertIsNone(vote["totals"])
+                    self.assertEqual(vote["leaders"], [])
+                    self.assertIsNone(vote["selectedThemeId"])
+                    self.assertLess(progress["votedCount"], progress["eligibleCount"])
+                elif vote["totals"] is None:
+                    self.assertIsNone(progress)
+                else:
+                    self.assertEqual(sum(t["votes"] for t in vote["totals"]), progress["votedCount"])
+                    self.assertLessEqual(progress["votedCount"], progress["eligibleCount"])
+        for name, key in (("home", "parties"), ("myParties", "items")):
+            for page in self.examples(name):
+                for card in page[key]:
+                    preview = card["memberPreview"]
+                    self.assertIn(card["ownerId"], {m["id"] for m in preview})
+                    self.assertLessEqual(len(preview), min(3, card["memberCount"]))
+                    if card["stage"] in {"VOTING", "TIED"}:
+                        self.assertIsNotNone(card["voteProgress"])
+
+    def test_theme_preview(self):
+        previews = [v["recentReviews"] for v in self.examples("themeDetail")]
+        self.assertIn({"items": [], "nextCursor": None}, previews)
+        first = next(v for v in previews if v["nextCursor"])
+        schema = {"$ref": "#/components/schemas/ReviewPreview"}
+        validator = Draft202012Validator(self.doc).evolve(schema=schema)
+        card = first["items"][0]
+        self.assertFalse(validator.is_valid({"items": [card] * 4, "nextCursor": None}))
+        for field in ("body", "partyId"):
+            self.assertFalse(validator.is_valid({"items": [{**card, field: "private"}], "nextCursor": None}))
+        self.assertIn("INVALID_CURSOR", self.error_codes("themeReviews", "400"))
+        for detail in self.examples("themeDetail"):
+            for review in detail["recentReviews"]["items"]:
+                self.assertEqual(review["themeId"], detail["theme"]["id"])
+
+
+if __name__ == "__main__":
+    unittest.main()
