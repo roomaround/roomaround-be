@@ -69,14 +69,14 @@ interface Bookings {
     fun revise(
         id: PartyId,
         actor: MemberId,
-        previous: BookingDetails,
+        revision: UUID,
         request: BookingRequest,
     ): Booking
 
     fun cancelBooking(
         id: PartyId,
         actor: MemberId,
-        previous: BookingDetails,
+        revision: UUID,
     )
 
     fun confirmCompletion(

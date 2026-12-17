@@ -3,13 +3,13 @@ package com.roomaround.party.internal
 
 import com.roomaround.member.MemberId
 import com.roomaround.party.Booking
-import com.roomaround.party.BookingDetails
 import com.roomaround.party.BookingRequest
 import com.roomaround.party.Bookings
 import com.roomaround.party.PartyId
 import com.roomaround.party.PollResult
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
 
 @Service
 @Transactional
@@ -36,24 +36,24 @@ internal class PostgresBookings(
     override fun revise(
         id: PartyId,
         actor: MemberId,
-        previous: BookingDetails,
+        revision: UUID,
         request: BookingRequest,
     ): Booking {
         val party = parties.lock(id)
         party.requireOwner(actor)
         val booking = checkNotNull(parties.booking(id))
-        check(booking.details == previous && polls.latest(id)?.roundId == request.roundId)
-        bookings.cancel(id, previous)
+        check(booking.revision == revision && polls.latest(id)?.roundId == request.roundId)
+        bookings.cancel(id, revision)
         return bookings.confirm(party, booking.themeId, request)
     }
 
     override fun cancelBooking(
         id: PartyId,
         actor: MemberId,
-        previous: BookingDetails,
+        revision: UUID,
     ) {
         parties.lock(id).requireOwner(actor)
-        bookings.cancel(id, previous)
+        bookings.cancel(id, revision)
     }
 
     override fun confirmCompletion(

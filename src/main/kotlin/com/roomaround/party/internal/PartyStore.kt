@@ -76,7 +76,7 @@ internal class PartyStore(
                             row.getObject("headcount", Int::class.javaObjectType),
                             row.getObject("duration_seconds", Int::class.javaObjectType),
                         )
-                    Booking(id, ThemeId(row.uuid("theme_id")), details)
+                    Booking(id, ThemeId(row.uuid("theme_id")), details, row.uuid("revision"))
                 },
                 id.value,
             ).singleOrNull()

@@ -11,6 +11,7 @@ data class BookingRequest(
     val venueId: VenueId,
     val scheduledAt: Instant,
     val headcount: Int,
+    val requestId: UUID,
     val mismatchConfirmed: Boolean = false,
 )
 
@@ -32,6 +33,7 @@ data class Booking(
     val partyId: PartyId,
     val themeId: ThemeId,
     val details: BookingDetails,
+    val revision: UUID,
 )
 
 enum class PartyStage {

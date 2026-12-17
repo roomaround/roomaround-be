@@ -5,7 +5,6 @@ import com.roomaround.catalog.Catalog
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.Booking
-import com.roomaround.party.BookingDetails
 import com.roomaround.party.BookingRequest
 import com.roomaround.party.Party
 import com.roomaround.party.PartyId
@@ -14,6 +13,7 @@ import org.springframework.stereotype.Component
 import java.sql.Timestamp
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 @Component
 internal class BookingStore(
@@ -31,31 +31,40 @@ internal class BookingStore(
         val scheduled = request.scheduledAt.truncatedTo(ChronoUnit.MICROS)
         val existing = parties.booking(party.id)
         if (existing != null) {
+            check(existing.revision == request.requestId)
             check(existing.details.headcount == request.headcount && existing.details.scheduledAt == scheduled)
             return existing
         }
         require(request.mismatchConfirmed || request.headcount == party.members.size)
+        val claimed =
+            db.update(
+                "insert into booking_request(party_id,revision) values (?,?) on conflict do nothing",
+                party.id.value,
+                request.requestId,
+            )
+        check(claimed == 1)
         val venue = checkNotNull(catalog.venueFor(themeId))
         db.update(
-            """insert into booking(party_id,confirmed_by,venue_name,scheduled_at,headcount,duration_seconds)
-               values (?,?,?,?,?,?)""",
+            """insert into booking(party_id,confirmed_by,venue_name,scheduled_at,headcount,duration_seconds,revision)
+               values (?,?,?,?,?,?,?)""",
             party.id.value,
             party.owner.value,
             venue.name,
             Timestamp.from(scheduled),
             request.headcount,
             theme.durationSeconds,
+            request.requestId,
         )
         return checkNotNull(parties.booking(party.id))
     }
 
     fun cancel(
         id: PartyId,
-        previous: BookingDetails,
+        revision: UUID,
     ) {
         val booking = parties.booking(id) ?: return
-        check(booking.details == previous && parties.now() < booking.details.scheduledAt)
-        db.update("delete from booking where party_id=?", id.value)
+        check(booking.revision == revision && parties.now() < booking.details.scheduledAt)
+        check(db.update("delete from booking where party_id=? and revision=?", id.value, revision) == 1)
     }
 
     fun complete(
