@@ -1,6 +1,6 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F5e6290fdf67914c1512a4c79d50407be5c9171ec%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/5e6290fdf67914c1512a4c79d50407be5c9171ec/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F551a28855952d6e3bb4a0929ec7927bfc1501d7b%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/551a28855952d6e3bb4a0929ec7927bfc1501d7b/docs/api/mobile.yaml)
 
 **2026-12-17 기준**으로 12개 기능 그룹의 94개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
