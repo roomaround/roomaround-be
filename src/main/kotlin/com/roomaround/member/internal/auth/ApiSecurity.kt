@@ -14,6 +14,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
 import tools.jackson.databind.ObjectMapper
+import java.io.File
 
 @SecurityScheme(name = "serviceToken", type = SecuritySchemeType.HTTP, scheme = "bearer")
 @Configuration(proxyBeanMethods = false)
@@ -26,7 +27,17 @@ internal class ApiSecurity(
         sessions: Sessions,
     ): SecurityFilterChain =
         http
-            .csrf { it.disable() }
+            .headers { headers ->
+                System.getenv("ROOMAROUND_REVISION")?.takeIf { it.matches(Regex("[0-9a-f]{40}")) }?.let { revision ->
+                    headers.addHeaderWriter { request, response ->
+                        response.setHeader("X-Roomaround-Revision", revision)
+                        if (request.requestURI == "/api/v1/members/me") {
+                            val saved = File("/run/roomaround-status/last-good.json").lastModified()
+                            response.setHeader("X-Roomaround-Completed", saved.toString())
+                        }
+                    }
+                }
+            }.csrf { it.disable() }
             .logout { it.disable() }
             .requestCache { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }

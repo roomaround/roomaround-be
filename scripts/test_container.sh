@@ -24,7 +24,8 @@ with zipfile.ZipFile("build/libs/roomaround.jar") as jar:
 PY
 docker compose --env-file /dev/null -f compose.api.yaml config --quiet
 "${compose[@]}" config --quiet
-docker build -t "$ROOMAROUND_IMAGE" .
+revision=0123456789abcdef0123456789abcdef01234567
+docker build --build-arg "REVISION=$revision" -t "$ROOMAROUND_IMAGE" .
 cleanup() {
     "${compose[@]}" down -v
     docker image rm "$ROOMAROUND_IMAGE"
@@ -38,6 +39,8 @@ start_api() {
     test "$(docker inspect -f '{{.HostConfig.Memory}}' "$id")" = 536870912
     test -z "$(docker port "$id")"
     docker exec "$id" wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '"status":"UP"'
+    docker exec "$id" wget -SO /dev/null http://127.0.0.1:8080/actuator/health 2>&1 |
+        grep -i "X-Roomaround-Revision: $revision"
     docker exec "$id" uname -m
     docker stats --no-stream --format '{{.MemUsage}}' "$id"
 }
