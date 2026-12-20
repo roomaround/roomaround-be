@@ -8,6 +8,8 @@
 
 ## 1. 로컬에서 서버 확인하기
 
+[컨테이너 실행 가이드](https://github.com/roomaround/roomaround-be/blob/develop/docs/container.md)에서 일회용 DB로 이미지를 검증하거나 외부 DB로 실행하는 방법을 확인할 수 있습니다.
+
 JDK 21과 Docker Compose를 준비합니다.
 
 ```sh

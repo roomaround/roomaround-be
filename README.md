@@ -8,6 +8,8 @@
 
 방탈출 동행과 테마 선택을 돕는 방방곳곳의 API 서버입니다. Kotlin과 Spring Boot MVC를 사용하고 PostgreSQL에 데이터를 저장합니다. [소셜 로그인과 가입 API](docs/api/auth.md)에서 이메일 입력, 필수 동의, 기기별 세션의 사용법과 서버 설정을 확인하세요.
 
+[API 컨테이너 실행과 진단](docs/container.md)에서 ARM64와 x86-64의 검증 절차를 확인하세요.
+
 ## 로컬 실행
 
 JDK 21과 Docker Compose v2 이상이 필요합니다. 프로젝트의 Gradle Wrapper를 사용합니다.
