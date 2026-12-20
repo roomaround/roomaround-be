@@ -31,6 +31,7 @@ internal class AuthApi(
     private val signup: Signup,
     private val names: NicknameLookup,
     private val sessions: Sessions,
+    private val addresses: ClientAddress,
 ) {
     @Operation(summary = "5분간 유효한 로그인 시도와 SDK에 전달할 nonce 발급")
     @PostMapping("/auth/attempts", consumes = ["application/json"])
@@ -38,7 +39,7 @@ internal class AuthApi(
     fun start(
         @Valid @RequestBody body: StartLogin,
         request: HttpServletRequest,
-    ): Challenge = login.start(body, request.remoteAddr)
+    ): Challenge = login.start(body, addresses.resolve(request))
 
     @Operation(summary = "ID 토큰 검증 후 가입 단계 또는 기기 세션 발급")
     @PostMapping("/auth/login", consumes = ["application/json"])
@@ -46,7 +47,7 @@ internal class AuthApi(
     fun exchange(
         @Valid @RequestBody body: Proof,
         request: HttpServletRequest,
-    ): LoginResult = login.exchange(body, request.remoteAddr)
+    ): LoginResult = login.exchange(body, addresses.resolve(request))
 
     @Operation(summary = "가입 도중 닉네임 사용 가능 여부 확인")
     @PostMapping("/auth/signup/nickname", consumes = ["application/json"])
@@ -54,7 +55,7 @@ internal class AuthApi(
     fun nickname(
         @Valid @RequestBody body: NicknameCheck,
         request: HttpServletRequest,
-    ): Availability = names.availability(body, request.remoteAddr)
+    ): Availability = names.availability(body, addresses.resolve(request))
 
     @Operation(summary = "이메일, 닉네임과 필수 동의로 가입 완료 또는 재개")
     @PostMapping("/auth/signup", consumes = ["application/json"])

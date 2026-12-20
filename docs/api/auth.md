@@ -69,3 +69,11 @@
 - `roomaround.auth.terms-version`, `roomaround.auth.privacy-version`에 게시한 약관 버전을 지정한다.
 - V1과 V2 다음에 [V3](../../src/main/resources/db/migration/V3__member_auth.sql)를 적용한다. [V4 적용 전 확인 사항](../tasks/15/design.md)을 확인한다. 기존 계정은 PENDING으로 시작하고 소셜 재인증과 필수 정보 확인 후 활성화한다. 구버전으로 복원할 때는 인증 경로를 닫고 데이터와 암호화 키는 유지한다. 이미 적용한 SQL은 고치지 않는다.
 - 앱을 공개하기 전에 실제 SDK별 nonce, 수신자와 요청자, 애플 재로그인, 이메일 제공 여부에 따른 가입 화면, 프록시 뒤의 IP 구분을 확인한다. 외부 연결 해제와 탈퇴 처리는 별도 작업이다.
+
+### 개발 서버의 요청 주소
+
+배포 시 `SPRING_PROFILES_ACTIVE=dev`와 `ROOMAROUND_PROXY_ADDRESS`에 해당하는 Caddy 전용 고정 IPv4 주소를 지정한다. 서버 포트를 호스트에 공개하지 않고 두 컨테이너만 해당 네트워크를 사용한다. Docker가 임의로 부여한 주소나 게이트웨이를 신뢰하지 않는다. DNS 전용으로 연결하며 [Caddy의 기본 전달 정책](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults)을 유지한다.
+
+- 인증 시도, 증빙 교환과 닉네임 확인에서는 실제 상대가 Caddy일 때만 단일 `X-Forwarded-For` 주소를 사용한다. 값이 없거나 여러 개이면 400으로 거절한다. 직접 접속 시 전달 헤더를 무시한다.
+- 개발 환경은 최소 한 개의 유효한 앱 ID 설정과 두 정책 버전이 필요하다. Apple iOS를 설정할 때는 코드 교환용 비밀값과 Base64로 인코딩한 32바이트 저장 키도 필요하다. 설정 형식만 검사하므로 실제 SDK 로그인은 별도로 확인한다.
+- Spring의 전달 헤더 자동 처리와 상태 상세 노출은 끈다. Caddy는 관리 경로를 외부에 공개하지 않는다. 다단 프록시가 필요해지면 전달 규칙과 테스트를 함께 변경한다.

@@ -40,3 +40,7 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 `./gradlew build`로 정적 분석, 테스트와 패키징을 실행합니다. Docker 없이 일부만 확인하는 방법은 [README](https://github.com/roomaround/roomaround-be#검증)에 있습니다. [작업 기록 작성법](https://github.com/roomaround/roomaround-be/tree/develop/docs/tasks)과 [Kotlin 검사 도구 충돌 사례](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/2026-12-12-kotlin-tools.md)를 참고해 변경 이유와 검증 결과를 남깁니다.
 
 [Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/develop/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/develop/docs/wiki/Home.md)
+
+## 개발 서버 인증 경로
+
+프록시 뒤에서 로그인 요청을 구분하려면 [개발 인증 설정](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)과 [ADR 0006](https://github.com/roomaround/roomaround-be/wiki/ADR-0006)을 확인하세요.
