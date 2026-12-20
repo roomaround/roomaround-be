@@ -34,3 +34,4 @@ jobs:
       - run: docker compose config --quiet
       - run: ./gradlew build --no-daemon
       - run: scripts/test_container.sh
+      - run: scripts/test_dev_db.sh
