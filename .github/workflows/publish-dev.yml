@@ -1,0 +1,60 @@
+name: Dev publish
+
+on:
+  workflow_call:
+    outputs:
+      digest:
+        value: ${{ jobs.publish.outputs.digest }}
+    secrets:
+      account:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-${{ github.sha }}
+          path: build/libs
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ap-northeast-2
+          role-to-assume: arn:aws:iam::${{ secrets.account }}:role/roomaround-dev-publish
+          allowed-account-ids: ${{ secrets.account }}
+          mask-aws-account-id: true
+          role-duration-seconds: 900
+      - name: Publish one immutable ARM64 image
+        id: image
+        env:
+          ACCOUNT: ${{ secrets.account }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          registry="$ACCOUNT.dkr.ecr.ap-northeast-2.amazonaws.com"
+          tag="$registry/roomaround-dev-api:$GITHUB_SHA"
+          lookup() {
+            aws ecr batch-get-image --repository-name roomaround-dev-api --image-ids "imageTag=$GITHUB_SHA" --output json
+          }
+          result=$(lookup)
+          if jq -e '.failures[0].failureCode == "ImageNotFound"' <<<"$result" >/dev/null; then
+            aws ecr get-login-password | docker login -u AWS --password-stdin "$registry"
+            trap 'docker logout "$registry" >/dev/null' EXIT
+            docker build --platform linux/arm64 --build-arg "REVISION=$GITHUB_SHA" -t "$tag" .
+            docker push "$tag"
+            result=$(lookup)
+          fi
+          digest=$(jq -er '.images[0].imageId.imageDigest' <<<"$result")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"

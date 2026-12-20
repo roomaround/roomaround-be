@@ -10,9 +10,45 @@ permissions:
 
 concurrency:
   group: verify-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  migrate:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/migrate-dev.yml
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+      db_user: ${{ secrets.DEV_MIGRATION_USER }}
+      db_ca: ${{ secrets.DEV_DB_CA_BASE64 }}
+
+  publish:
+    needs: migrate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-dev.yml
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+
+  deploy:
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-dev.yml
+    with:
+      digest: ${{ needs.publish.outputs.digest }}
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+      instance: ${{ secrets.DEV_INSTANCE_ID }}
+      host: ${{ secrets.DEV_API_HOST }}
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -31,7 +67,16 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - run: python3 -B scripts/test_release.py
       - run: docker compose config --quiet
       - run: ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+        with:
+          name: api-${{ github.sha }}
+          path: build/libs/roomaround.jar
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
       - run: scripts/test_container.sh
       - run: scripts/test_dev_db.sh

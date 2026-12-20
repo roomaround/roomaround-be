@@ -1,0 +1,51 @@
+name: Dev deploy
+
+on:
+  workflow_call:
+    inputs:
+      digest:
+        type: string
+        required: true
+    secrets:
+      account:
+        required: true
+      instance:
+        required: true
+      host:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ap-northeast-2
+          role-to-assume: arn:aws:iam::${{ secrets.account }}:role/roomaround-dev-deploy
+          allowed-account-ids: ${{ secrets.account }}
+          mask-aws-account-id: true
+          role-duration-seconds: 900
+      - name: Dispatch and verify deployed revision
+        env:
+          INSTANCE: ${{ secrets.instance }}
+          HOST: ${{ secrets.host }}
+          DIGEST: ${{ inputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          [[ "$INSTANCE" =~ ^i-[0-9a-f]{17}$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)" = "$GITHUB_SHA"
+          issued=$(date +%s%3N)
+          aws ssm send-command --instance-ids "$INSTANCE" --document-name roomaround-dev-release \
+            --timeout-seconds 60 --parameters "ImageDigest=$DIGEST" >/dev/null
+          python3 -I scripts/release.py verify "$HOST" "$GITHUB_SHA" "$issued"
