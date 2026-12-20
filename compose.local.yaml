@@ -1,0 +1,10 @@
+services:
+  postgres:
+    ports: !reset []
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_FLYWAY_ENABLED: "true"
+    restart: "no"

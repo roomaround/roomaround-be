@@ -75,3 +75,12 @@ val detektCheck = tasks.register<JavaExec>("detektCheck") {
 tasks.check {
     dependsOn(ktlintCheck, detektCheck)
 }
+
+tasks.processResources {
+    include("application.properties", "application-local.properties", "db/migration/V*__*.sql")
+}
+
+tasks.bootJar {
+    archiveFileName.set("roomaround.jar")
+    exclude("**/application-local.properties")
+}
