@@ -43,6 +43,8 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 
 [Agent 작업 규칙](https://github.com/roomaround/roomaround-be/blob/develop/AGENTS.md) · [CI 결과](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml) · [이 페이지 수정](https://github.com/roomaround/roomaround-be/blob/develop/docs/wiki/Home.md)
 
+[개발 배포는 검증한 이미지와 DB 버전을 함께 확인한다](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/26/design.md) · [ADR 0008](https://github.com/roomaround/roomaround-be/wiki/ADR-0008)
+
 ## 개발 서버 인증 경로
 
 프록시 뒤에서 로그인 요청을 구분하려면 [개발 인증 설정](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)과 [ADR 0006](https://github.com/roomaround/roomaround-be/wiki/ADR-0006)을 확인하세요.
