@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: roomaround/roomaround-iac
-          ref: c7427244d87c61ae28d5ff80ab73cd65b38e5b1b
+          ref: 33e3f57960a6486bd09f05302b0bcb601281b25e
           path: iac
           persist-credentials: false
       - name: Verify applied migrations
