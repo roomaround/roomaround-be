@@ -1,0 +1,60 @@
+name: Dev migrate
+
+on:
+  workflow_call:
+    secrets:
+      account:
+        required: true
+      db_user:
+        required: true
+      db_ca:
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  migrate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: api-${{ github.sha }}
+          path: build/libs
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: ap-northeast-2
+          role-to-assume: arn:aws:iam::${{ secrets.account }}:role/roomaround-dev-migrate
+          allowed-account-ids: ${{ secrets.account }}
+          mask-aws-account-id: true
+          role-duration-seconds: 900
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: roomaround/roomaround-iac
+          ref: c7427244d87c61ae28d5ff80ab73cd65b38e5b1b
+          path: iac
+          persist-credentials: false
+      - name: Verify applied migrations
+        env:
+          ACCOUNT: ${{ secrets.account }}
+          DB_USER: ${{ secrets.db_user }}
+          CA: ${{ secrets.db_ca }}
+          VERSION: ${{ vars.DEV_MIGRATION_VERSION }}
+        run: |
+          set -euo pipefail
+          root=/opt/roomaround
+          sudo install -d -m 700 -o "$(id -un)" "$root"
+          sudo ln -sf "$JAVA_HOME/bin/java" /usr/local/bin/java
+          cp -R scripts build src "$root/"
+          printf '%s' "$CA" | base64 -d > "$root/db-ca.crt"
+          python3 -I iac/scripts/runtime.py migrate "$ACCOUNT" "$DB_USER" "$VERSION" ready
