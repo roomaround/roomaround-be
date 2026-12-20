@@ -23,6 +23,8 @@ docker compose up -d --wait postgres
 
 연결에 실패하면 `docker compose ps`에서 PostgreSQL의 상태와 포트 55432를 확인하세요. 종료할 때는 서버에서 Ctrl+C를 누르고 `docker compose down`을 실행합니다.
 
+[개발 DB 이행과 앱 권한을 분리한다](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/24/design.md) · [ADR 0007](https://github.com/roomaround/roomaround-be/wiki/ADR-0007)
+
 ## 2. 코드 경계 이해하기
 
 Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합니다. Flyway가 스키마를 변경하고 Hibernate가 매핑을 검증합니다. 기능은 `com.roomaround` 바로 아래의 패키지로 구분합니다.
