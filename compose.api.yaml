@@ -1,6 +1,8 @@
 services:
   api:
     image: ${ROOMAROUND_IMAGE:?Set ROOMAROUND_IMAGE}
+    volumes:
+      - ./deploy-status:/run/roomaround-status:ro
     env_file:
       - path: ${ROOMAROUND_ENV_FILE:?Set ROOMAROUND_ENV_FILE}
         format: raw
