@@ -79,3 +79,4 @@ jobs:
           retention-days: 1
           overwrite: true
       - run: scripts/test_container.sh
+      - run: scripts/test_dev_db.sh
