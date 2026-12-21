@@ -9,6 +9,7 @@ import com.roomaround.catalog.VenueId
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.util.UUID
 
 @Service
@@ -31,10 +32,13 @@ internal class PostgresCatalog(
         )
     }
 
-    override fun theme(id: ThemeId): Theme? =
-        db
+    @Transactional(readOnly = true)
+    override fun theme(id: ThemeId): Theme? {
+        // 예약 쓰기 중 테마와 지점을 읽는 사이에 두 행의 갱신이 커밋되지 않게 한다.
+        val lock = if (TransactionSynchronizationManager.isCurrentTransactionReadOnly()) "" else " for share"
+        return db
             .query(
-                "select venue_id,name,duration_seconds from theme where id=?",
+                "select venue_id,name,duration_seconds from theme where id=?$lock",
                 { row, _ ->
                     Theme(
                         id,
@@ -45,6 +49,7 @@ internal class PostgresCatalog(
                 },
                 id.value,
             ).singleOrNull()
+    }
 
     override fun venueFor(theme: ThemeId): Venue? =
         db
