@@ -56,6 +56,13 @@ internal class ApiSecurity(
                         "/api/v1/auth/signup/nickname",
                         "/api/v1/auth/refresh",
                     ).permitAll()
+                it
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/catalog/filters",
+                        "/api/v1/themes",
+                        "/api/v1/themes/{themeId}",
+                    ).permitAll()
                 it.anyRequest().authenticated()
             }.oauth2ResourceServer { server ->
                 server.opaqueToken { it.introspector(sessions) }
