@@ -53,7 +53,7 @@ internal class Signup(
             consume(token)
             return LoginResult(NextStep.AUTHENTICATED, session = sessions.issue(member.id.value))
         }
-        settings.requirePolicy()
+        settings.latestPolicies()
         val progress =
             SignupProgress(token, user.email, member?.nickname, settings.termsVersion, settings.privacyVersion)
         return LoginResult(NextStep.COMPLETE_SIGNUP, signup = progress)
@@ -61,7 +61,7 @@ internal class Signup(
 
     @Transactional
     fun complete(request: SignupInput): Tokens {
-        settings.requirePolicy()
+        settings.latestPolicies()
         val identity = verifiedIdentity(request)
         if (identity.provider == "apple") {
             val retained = db.update("update apple_grant set expires_at=null where subject=?", identity.subject)

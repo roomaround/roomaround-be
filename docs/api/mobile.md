@@ -1,19 +1,19 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F70c52000f49c201740acca916ffc5cf5bb7640bf%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/70c52000f49c201740acca916ffc5cf5bb7640bf/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2Ffb65dd556dee4200dbd587cad0648e4765fffbcb%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/fb65dd556dee4200dbd587cad0648e4765fffbcb/docs/api/mobile.yaml)
 
-**2026-12-18 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
+**2026-12-21 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
 | 표시 | 범위 | FE 작업 |
 | --- | --- | --- |
-| 구현 7개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
-| 설계 84개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
+| 구현 9개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
+| 설계 82개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
 
 모든 경로에 `/api/v1`이 포함되어 있습니다. 도구에 원본을 가져올 때 접두사를 중복해서 붙이지 마세요. `operationId`는 작업 식별자이고 `x-status`는 `develop` 또는 `design`입니다. 구현 표시는 배포 여부를 보장하지 않습니다.
 
 ## 이전 초안에서 바뀐 호출
 
-이번 문서는 `1.0.0-draft.2`입니다. 미구현 API를 대상으로 한 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
+이번 문서는 `1.0.0-draft.3`입니다. 현행 및 지정 버전 약관 조회가 구현되어 가입 화면에서 실제 게시본을 조회할 수 있습니다. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
 
 | 이전 작업 | 새 요청 | 화면에서 확인할 동작 |
 | --- | --- | --- |
@@ -38,7 +38,7 @@
 | 화면 | 호출 순서 또는 시작점 | 분기 |
 | --- | --- | --- |
 | 소셜 로그인 | `start` → 모바일 SDK → `exchange` | `AUTHENTICATED`는 session 저장, `COMPLETE_SIGNUP`은 가입 화면으로 이동합니다. |
-| 회원가입 | `policyVersion` → `nickname` → `complete` | 기존 닉네임은 그대로 제출합니다. 기존 값이 없을 때만 이름을 검사합니다. 약관 조회는 설계 단계라 모의 본문을 사용하세요. |
+| 회원가입 | `latestPolicies` → `policyVersion` → `nickname` → `complete` | 로그인 결과의 두 버전과 현행 목록의 버전이 일치하는지 확인하고 지정 버전의 URL로 약관을 표시합니다. 기존 닉네임은 그대로 제출합니다. 기존 값이 없을 때만 이름을 검사합니다. |
 | 프로필과 취향 | `me` → `myPreferences` → `savePreferences` | 취향은 건너뛸 수 있습니다. 내 계정 정보와 공개 프로필을 구분합니다. |
 | 홈과 테마 | `home` 또는 `catalogFilters` → `themes` → `themeDetail` | 게스트의 찜 상태는 null입니다. 로그인 후 중단했던 행동을 이어갑니다. |
 | 파티와 초대 | `createParty` → 필요 시 `inviteMember` 또는 `issueInviteLink` | 생성과 링크 참여 성공 시 반환된 PartyDetail로 진입합니다. 지명 초대는 `invitation`에서 파티명과 일정을 확인합니다. 링크는 미리보기 후 사용자가 직접 수락합니다. 로그인이 필요하면 먼저 링크를 보존합니다. |
@@ -52,6 +52,7 @@
 
 ## 앱 공통 처리
 
+- 약관 조회에는 접근 토큰이 필요 없습니다. 현행 목록의 필수 약관 두 건을 가입 응답의 `termsVersion`, `privacyVersion`과 대조하고, 지정 버전의 `url`을 열어 사용자에게 표시합니다. 정확한 게시본을 조회할 수 없거나 버전이 다르면 가입을 중단하고 다시 로그인합니다. 게시본이 확정되기 전에는 합성 예시로 화면을 개발하세요.
 - 인증이 필요한 호출은 `Authorization: Bearer {accessToken}`을 사용합니다. 가입과 갱신은 해당 토큰을 JSON 본문에만 넣습니다. 서비스 토큰은 보안 저장소에 보관합니다.
 - Google과 Kakao는 Android 및 iOS, Apple은 iOS만 대상으로 합니다. 새 닉네임은 한글 2, 영문과 숫자, 밑줄, 하이픈 각 1로 합계 4~16이며 한글 또는 영문이 필요합니다. 이메일은 필수이며 별도 인증 메일은 없습니다.
 - 날짜는 UTC로 주고받고 한국 시간으로 표시합니다. 목록의 기본 개수는 20개입니다. 같은 필터로 다음 cursor를 보내고 nextCursor가 null이면 중단합니다. 다중 값은 `?genres=추리&genres=모험`처럼 보냅니다.
@@ -70,10 +71,10 @@
 | 400 INVALID_REFRESH | 인증 정보를 지우고 로그인합니다. 갱신 응답을 잃어도 이전 갱신 토큰을 다시 보내지 않습니다. |
 | 401 ACCESS_EXPIRED | 갱신 요청을 하나만 보내고 모든 대기 요청이 결과를 공유합니다. 두 토큰을 교체하고 재시도 가능한 요청만 한 번 재실행합니다. |
 | 다른 401, 403, 404 | 자격 증명, 권한 또는 접근 가능한 대상인지 확인합니다. 자동 갱신하지 않습니다. |
-| 409 NICKNAME_TAKEN, POLICY_CHANGED | 이름 중복은 다른 입력을 유지합니다. 약관 변경은 로그인 후 최신 버전을 다시 받습니다. |
+| 409 NICKNAME_TAKEN, POLICY_CHANGED | 이름 중복은 다른 입력을 유지합니다. 약관 변경은 재로그인 후 현행 게시본과 버전을 다시 조회하고 사용자의 동의를 새로 받습니다. 이전 가입 토큰과 동의는 재사용하지 않습니다. |
 | 409 POSSIBLE_DUPLICATE | 직접 입력 기록을 저장하거나 수정할 때 중복 가능성을 설명하고 확인 후에만 duplicateConfirmed를 true로 다시 제출합니다. |
 | 409 STALE_ROUND, STALE_BOOKING, PARTY_FULL | 화면을 새로 조회합니다. 이전 투표, 예약, 수락 요청을 그대로 보내지 않습니다. |
-| 429, 503 | 429는 Retry-After 초를 지킵니다. 로그인 중 503은 장애 해소 후 새로운 시도부터 진행합니다. |
+| 429, 503 | 429는 Retry-After 초를 지킵니다. 약관 조회나 가입 중 503은 필수 게시본 설정이 없을 때도 발생합니다. 장애 해소 후 다시 조회하고 로그인 중 503은 새로운 시도부터 진행합니다. |
 
 ## 범위와 갱신
 

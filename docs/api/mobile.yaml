@@ -1,11 +1,11 @@
 openapi: 3.1.1
 info:
   title: 방방곳곳 모바일 API
-  version: 1.0.0-draft.2
+  version: 1.0.0-draft.3
   description: |-
-    **총 91개   ·   develop 구현 7개   ·   설계 84개**
+    **총 91개   ·   develop 구현 9개   ·   설계 82개**
 
-    2026-12-18 기준 모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
+    2026-12-21 기준 모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
     - 요청과 응답의 예시 선택 메뉴에서 화면별 데이터를 확인하세요. 모든 예시는 모의 데이터입니다. 서버 주소는 호출할 수 없는 예시입니다. 실제 토큰을 입력하지 마세요.
     - 시각은 UTC, 일정 입력과 표시는 한국 시간입니다. 목록은 기본 20건, 최대 50건입니다. nextCursor가 null이면 마지막입니다.
@@ -6243,12 +6243,12 @@ paths:
       tags:
       - 12 공지와 설정
       operationId: latestPolicies
-      summary: '[설계] 현행 약관과 개인정보 처리방침'
+      summary: '[구현] 현행 약관과 개인정보 처리방침'
       description: |-
-        가입 시 받은 버전과 일치하는지 확인합니다. 예시 URL과 버전은 실제 게시본이 아닙니다.
+        설정한 현행 필수 약관 두 건을 반환합니다. 게시본 설정이 없으면 503입니다. 가입 시 받은 버전과 일치하는지 확인합니다. 예시 URL과 버전은 합성 값입니다.
 
         서비스 접근 토큰 불필요.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -6261,27 +6261,29 @@ paths:
                 - policy: TERMS
                   version: 2026-12
                   effectiveAt: '2027-01-03T09:00:00Z'
-                  url: https://example.org/terms
+                  url: https://example.org/terms/2026-12
                   required: true
                 - policy: PRIVACY
                   version: 2026-12
                   effectiveAt: '2027-01-03T09:00:00Z'
-                  url: https://example.org/privacy
+                  url: https://example.org/privacy/2026-12
                   required: true
         '500':
           $ref: '#/components/responses/E500InternalError'
+        '503':
+          $ref: '#/components/responses/E503ProviderUnavailable'
       security: []
   /api/v1/policies/{policy}/versions/{version}:
     get:
       tags:
       - 12 공지와 설정
       operationId: policyVersion
-      summary: '[설계] 지정 버전 약관'
+      summary: '[구현] 지정 버전 약관'
       description: |-
-        버전이 맞지 않으면 가입을 완료하지 말고 새 로그인 결과의 버전을 확인합니다.
+        등록된 게시본을 정확한 정책과 버전으로 찾습니다. 과거 버전도 등록되어 있으면 조회할 수 있습니다. 버전이 맞지 않거나 404이면 가입을 완료하지 말고 새 로그인 결과와 현행 목록을 확인합니다.
 
         서비스 접근 토큰 불필요.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -6293,7 +6295,7 @@ paths:
                 policy: TERMS
                 version: 2026-12
                 effectiveAt: '2027-01-03T09:00:00Z'
-                url: https://example.org/terms
+                url: https://example.org/terms/2026-12
                 required: true
         '400':
           $ref: '#/components/responses/E400InvalidRequest'
@@ -6321,6 +6323,7 @@ paths:
           example: 2026-12
           minLength: 1
           maxLength: 64
+          pattern: '^(?!\.{1,2}$)[a-zA-Z0-9._~-]{1,64}$'
   /api/v1/members/me/consents:
     get:
       tags:
@@ -8943,6 +8946,7 @@ components:
           example: 2026-12
           minLength: 1
           maxLength: 64
+          pattern: '^(?!\.{1,2}$)[a-zA-Z0-9._~-]{1,64}$'
         effectiveAt:
           type: string
           example: '2027-01-03T09:00:00Z'
