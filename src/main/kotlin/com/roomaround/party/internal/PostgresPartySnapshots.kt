@@ -29,7 +29,7 @@ internal class PostgresPartySnapshots(
         id: PartyId?,
     ): List<PartySnapshot> =
         db.query(
-            """select p.*, transaction_timestamp() as as_of, r.id as round_id,
+            """select p.*, statement_timestamp() as as_of, r.id as round_id,
                       v.started_at,v.status,v.selected_theme_id,
                       b.revision,b.scheduled_at,b.duration_seconds,b.venue_name,b.headcount,s.theme_id,
                       c.member_id is not null as completed,

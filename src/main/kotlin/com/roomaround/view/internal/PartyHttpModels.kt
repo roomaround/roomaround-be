@@ -17,19 +17,25 @@ import io.swagger.v3.oas.annotations.media.Schema
 import tools.jackson.core.JsonParser
 import tools.jackson.core.JsonToken
 import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ValueDeserializer
 import tools.jackson.databind.annotation.JsonDeserialize
 import java.time.Instant
+import java.time.format.DateTimeParseException
 import java.util.UUID
 
 internal data class PartyInput(
+    @param:JsonDeserialize(using = PartyStringDeserializer::class)
     val name: String,
+    @param:JsonDeserialize(using = PartyStringDeserializer::class)
     val intro: String,
     @param:JsonProperty(required = true)
     @param:JsonDeserialize(using = PartyCapacityDeserializer::class)
     @field:Schema(minimum = "1")
     val capacity: Int,
+    @param:JsonDeserialize(using = PartyInstantDeserializer::class)
     val expectedAt: Instant,
+    @param:JsonDeserialize(using = PartyCriteriaDeserializer::class)
     val criteria: PartyCriteria,
     val requestId: UUID,
 ) {
@@ -38,13 +44,17 @@ internal data class PartyInput(
 
 @Schema(requiredProperties = ["name", "intro", "capacity", "expectedAt", "criteria", "invalidateCandidates"])
 internal data class PartyEdit(
+    @param:JsonDeserialize(using = PartyStringDeserializer::class)
     val name: String,
+    @param:JsonDeserialize(using = PartyStringDeserializer::class)
     val intro: String,
     @param:JsonProperty(required = true)
     @param:JsonDeserialize(using = PartyCapacityDeserializer::class)
     @field:Schema(minimum = "1")
     val capacity: Int,
+    @param:JsonDeserialize(using = PartyInstantDeserializer::class)
     val expectedAt: Instant,
+    @param:JsonDeserialize(using = PartyCriteriaDeserializer::class)
     val criteria: PartyCriteria,
     @param:JsonProperty(required = true)
     @param:JsonDeserialize(using = PartyConfirmationDeserializer::class)
@@ -57,6 +67,65 @@ internal data class PartyEdit(
     fun confirmedRound(): UUID? {
         require(invalidateCandidates || confirmedRoundId == null)
         return if (invalidateCandidates) requireNotNull(confirmedRoundId) else null
+    }
+}
+
+// JSON 문자열과 문자열 배열만 파티 조건 입력으로 허용한다.
+internal class PartyStringDeserializer : ValueDeserializer<String>() {
+    override fun deserialize(
+        parser: JsonParser,
+        context: DeserializationContext,
+    ): String =
+        if (parser.hasToken(JsonToken.VALUE_STRING)) {
+            parser.string
+        } else {
+            context.reportInputMismatch(this, "string required")
+        }
+}
+
+internal class PartyInstantDeserializer : ValueDeserializer<Instant>() {
+    override fun deserialize(
+        parser: JsonParser,
+        context: DeserializationContext,
+    ): Instant {
+        if (!parser.hasToken(JsonToken.VALUE_STRING)) {
+            return context.reportInputMismatch(this, "date-time string required")
+        }
+        return try {
+            Instant.parse(parser.string)
+        } catch (_: DateTimeParseException) {
+            context.reportInputMismatch(this, "date-time string required")
+        }
+    }
+}
+
+internal class PartyCriteriaDeserializer : ValueDeserializer<PartyCriteria>() {
+    override fun deserialize(
+        parser: JsonParser,
+        context: DeserializationContext,
+    ): PartyCriteria {
+        val node = context.readTree(parser)
+        return PartyCriteria(
+            strings(node, "regions", context),
+            strings(node, "genres", context),
+            strings(node, "difficulties", context),
+        )
+    }
+
+    private fun strings(
+        node: JsonNode,
+        name: String,
+        context: DeserializationContext,
+    ): List<String> {
+        val values = node.path(name)
+        if (!values.isArray || values.any { !it.isString }) {
+            return context.reportInputMismatch(this, "string array required for %s", name)
+        }
+        return values
+            .iterator()
+            .asSequence()
+            .map { it.asString() }
+            .toList()
     }
 }
 

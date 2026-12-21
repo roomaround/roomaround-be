@@ -55,6 +55,7 @@ import tools.jackson.databind.ObjectMapper
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
+import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
 
@@ -215,6 +216,39 @@ internal class PartyHttpTest {
     }
 
     @Test
+    fun `파티 입력의 문자열과 배열 원소 및 일정 형식을 강제로 변환하지 않는다`() {
+        val token = sessions.accessToken(member().value)
+        val body = input()
+        val path = "$PARTIES/${create(token, body)["party"]["id"].asString()}"
+        val invalid =
+            listOf(
+                body + ("name" to 123),
+                body + ("intro" to false),
+                body + ("expectedAt" to 4102444800L),
+                body + ("expectedAt" to 4102444800.0),
+                body + ("expectedAt" to "4102444800"),
+            ) +
+                listOf("regions", "genres", "difficulties").flatMap { key ->
+                    val criteria =
+                        mapOf(
+                            "regions" to listOf("SEOUL-MAPO"),
+                            "genres" to listOf("추리"),
+                            "difficulties" to emptyList<String>(),
+                        )
+                    listOf(listOf(42), listOf(false), listOf(null), "추리").map { bad ->
+                        body + ("criteria" to (criteria + (key to bad)))
+                    }
+                }
+        invalid.forEach { request ->
+            assertEquals("INVALID_REQUEST", call(HttpMethod.POST, PARTIES, token, 400, request)["code"].asString())
+            assertEquals(
+                "INVALID_REQUEST",
+                call(HttpMethod.PUT, path, token, 400, editBody(request))["code"].asString(),
+            )
+        }
+    }
+
+    @Test
     fun `잘못된 입력과 인증 및 참여 여부를 구분한다`() {
         val actor = member()
         val guest = member()
@@ -367,6 +401,38 @@ internal class PartyHttpTest {
         val otherCard = call(HttpMethod.GET, MINE, guestToken, 200)["items"][0]
         assertEquals("REVIEW", otherCard["nextAction"].asString())
         assertTrue(!call(HttpMethod.GET, path, guestToken, 200)["hasRecord"].asBoolean())
+    }
+
+    @Test
+    fun `쓰기 응답은 트랜잭션 시작 뒤 확정된 예약의 현재 행동을 계산한다`() {
+        val owner = member()
+        val token = sessions.accessToken(owner.value)
+        val body = input(1)
+        val id = PartyId(UUID.fromString(create(token, body)["party"]["id"].asString()))
+        val venue = Venue(VenueId(UUID.randomUUID()), "지점", "SEOUL-MAPO")
+        catalog.register(venue)
+        val theme = ThemeId(UUID.randomUUID())
+        catalog.register(Theme(theme, venue.id, "테마"))
+        val round = parties.recommend(id, owner, listOf(theme)).roundId
+        parties.selectOnly(id, owner, round)
+
+        TransactionTemplate(transactions).execute {
+            val began =
+                checkNotNull(db.queryForObject("select transaction_timestamp()", Timestamp::class.java)).toInstant()
+            val independent = TransactionTemplate(transactions)
+            independent.propagationBehavior = TransactionTemplate.PROPAGATION_REQUIRES_NEW
+            independent.execute {
+                val scheduled =
+                    checkNotNull(db.queryForObject("select clock_timestamp()", Timestamp::class.java)).toInstant()
+                assertTrue(scheduled > began)
+                val booking =
+                    bookings.confirm(id, owner, BookingRequest(round, venue.id, scheduled, 1, UUID.randomUUID()))
+                bookings.confirmCompletion(booking.ref, owner)
+            }
+            val replayed = create(token, body)
+            assertTrue(replayed["canReview"].asBoolean())
+            assertEquals("REVIEW", replayed["party"]["nextAction"].asString())
+        }
     }
 
     @Test
