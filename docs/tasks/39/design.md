@@ -32,9 +32,9 @@ CatalogFilterProvider의 확인된 지역 코드와 검증 테마 최대 정원�
 
 ## 공통 모바일 명세 반영 근거
 
-2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README를 반영했다. myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 기준 구현 18개, 설계 73개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V8 및 제공자 조건을 기록하고 고정 Swagger 링크를 사용한다.
+2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README를 반영했다. myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 기준 구현 21개, 설계 70개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V8 및 제공자 조건을 기록하고 고정 Swagger 링크를 사용한다.
 
-#36이 병합된 최신 develop의 취향 API 계약을 보존하고 #37 미병합 HTTP는 제외한다. YAML 커밋 SHA에 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 맞춘다. 공용 명세가 합쳐진 뒤 구현 개수, 버전, 링크 및 실제 OpenAPI 검사를 다시 맞춰야 한다.
+#36과 #37이 병합된 최신 develop의 취향 및 테마 탐색 API 계약을 보존한다. YAML 커밋 SHA에 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 맞춘다. 공용 명세 병합 후 draft.7의 구현 개수, 링크 및 실제 OpenAPI를 검증한다.
 
 ## 후속 이행 순서
 
@@ -42,4 +42,4 @@ CatalogFilterProvider의 확인된 지역 코드와 검증 테마 최대 정원�
 
 공용 fixture 인계 후 실제 브랜치에서 #37 fixture 기준으로 DevDatabase의 로컬 목표 및 승인 키를 V8로 변경하고 공유 목표 V6 및 미래 이행 포함 시 공유 승인 거절 조건을 유지한다. 로컬 애플리케이션 권한 검사에서 V8 추가 테이블을 포함한 35개 일반 테이블을 검사하고 공유 V6의 34개는 유지한다. 로컬 seed-v7 경로를 추가해 기존 후기 및 파티 행을 V7에서 V8로 순차 이행한다.
 
-test_dev_db에서는 기존 #37의 후기 작성 시각 및 공개 프로필 뷰 검사와 권한·이력 검사에 V8의 기존 파티·참여자·추천 보존 및 새 생성 키 테이블 검사, V7 승인으로 V8 이행 거절, V8 승인 누락 및 복구 조건 거절, 재실행 검사를 추가한다. 이 검사는 격리 로컬 DB에만 적용한다. #37 선행 병합 후 최신 develop과 통합하여 CI 및 계약을 재검증한다. 공유 DB 정책은 V6 고정이며 V7, V8 적용에는 별도 승인이 필요하다.
+test_dev_db에서는 기존 #37의 후기 작성 시각 및 공개 프로필 뷰 검사와 권한·이력 검사에 V8의 기존 파티·참여자·추천 보존 및 새 생성 키 테이블 검사, V7 승인으로 V8 이행 거절, V8 승인 누락 및 복구 조건 거절, 재실행 검사를 추가한다. 이 검사는 격리 로컬 DB에만 적용한다. #37 선행 병합 후 최신 develop과 통합했다. CI 및 계약을 재검증한다. 공유 DB 정책은 V6 고정이며 V7, V8 적용에는 별도 승인이 필요하다.
