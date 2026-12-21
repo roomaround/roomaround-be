@@ -1,9 +1,14 @@
 // 격리한 PostgreSQL에서 취향 교체의 원자성과 회원 및 투표 간 경계를 검증한다.
 package com.roomaround.member.internal.preference
 
+import com.roomaround.api.ApiFailure
+import com.roomaround.catalog.Affinity
 import com.roomaround.catalog.Catalog
+import com.roomaround.catalog.FearLevel
 import com.roomaround.catalog.Theme
 import com.roomaround.catalog.ThemeId
+import com.roomaround.catalog.ThemeOption
+import com.roomaround.catalog.ThemeRanking
 import com.roomaround.catalog.Venue
 import com.roomaround.catalog.VenueId
 import com.roomaround.member.Identity
@@ -69,6 +74,11 @@ internal class PreferencesServiceTest {
     private fun member(): MemberId {
         val id = MemberId(UUID.randomUUID())
         members.register(Identity("test", id.value.toString()), Member(id, "M" + id.value.toString().take(14)))
+        db.update(
+            "update member_account set auth_status='ACTIVE', email=? where id=?",
+            "${id.value}@example.org",
+            id.value,
+        )
         return id
     }
 
@@ -153,6 +163,46 @@ internal class PreferencesServiceTest {
             checkNotNull(pending).get(5, TimeUnit.SECONDS)
         }
         assertEquals(input.fear, service.myPreferences(principal)?.fear)
+    }
+
+    @Test
+    fun `비활성화된 회원의 진행 중 저장은 거절된다`() {
+        val me = member()
+        catalog.register(venue)
+        val before = service.savePreferences(me.principal(), input)
+        db.update("update member_account set auth_status='BLOCKED' where id=?", me.value)
+        val failure = assertThrows<ApiFailure> { service.savePreferences(me.principal(), input.copy(fear = "높음")) }
+        assertEquals("INVALID_TOKEN", failure.code)
+        assertEquals(before, members.preferences(me))
+    }
+
+    @Test
+    fun `저장된 취향을 새 개인 추천 계산에 사용하면 적합한 후보가 바뀐다`() {
+        val me = member().principal()
+        catalog.register(venue)
+        val mystery =
+            ThemeOption(ThemeId(UUID.randomUUID()), venue.region, 2..4, setOf("추리"), "보통", FearLevel.LOW.rank)
+        val comedy =
+            ThemeOption(ThemeId(UUID.randomUUID()), venue.region, 2..4, setOf("코미디"), "보통", FearLevel.HIGH.rank)
+        val options = listOf(mystery, comedy)
+        service.savePreferences(me, input)
+        assertEquals(listOf(mystery.id), rank(me, options))
+        service.savePreferences(me, input.copy(genres = listOf("코미디"), fear = "높음"))
+        assertEquals(listOf(comedy.id, mystery.id), rank(me, options))
+    }
+
+    private fun rank(
+        principal: DefaultOAuth2AuthenticatedPrincipal,
+        options: List<ThemeOption>,
+    ): List<ThemeId> {
+        val taste = checkNotNull(service.myPreferences(principal))
+        return ThemeRanking.personal(
+            options,
+            taste.regions,
+            FearLevel.entries.find { it.label == taste.fear }?.rank,
+            Affinity(taste.genres, taste.difficulties),
+            emptySet(),
+        )
     }
 
     @Test
