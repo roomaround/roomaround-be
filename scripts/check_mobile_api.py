@@ -10,6 +10,9 @@ from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
 
+HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+
+
 def check(path, actual):
     spec = yaml.safe_load(path.read_text())
     validate(spec)
@@ -18,9 +21,10 @@ def check(path, actual):
     counts = Counter()
     names = set()
     compared = set()
-    api = json.loads(actual.read_text()) if actual else None
-
-    live_validator = Draft202012Validator(api, format_checker=FormatChecker()) if api else None
+    api = json.loads(actual.read_text()) if actual is not None else None
+    if actual is not None and (not isinstance(api, dict) or not isinstance(api.get("paths"), dict)):
+        raise ValueError("서버 springdoc JSON에 paths 누락")
+    live_validator = Draft202012Validator(api, format_checker=FormatChecker()) if api is not None else None
 
     def expand(obj):
         if "$ref" not in obj:
@@ -30,16 +34,19 @@ def check(path, actual):
             value = value[key]
         return value
 
-    def check_examples(wrapper, context, live=None):
+    def check_examples(wrapper, context, live=None, status=None):
         content_map = wrapper.get("content", {})
         if live is not None:
             if content_map.keys() != live.get("content", {}).keys():
                 raise ValueError(f"{context} 본문 형식 불일치")
             if wrapper.get("required", False) != live.get("required", False):
                 raise ValueError(f"{context} 본문 필수 여부 불일치")
-            for key, header in live.get("headers", {}).items():
-                expected = wrapper.get("headers", {}).get(key, {})
-                if expected.get("schema", {}).get("type") != header["schema"]["type"]:
+            headers = wrapper.get("headers", {})
+            live_headers = live.get("headers", {})
+            if headers.keys() != live_headers.keys():
+                raise ValueError(f"{context} 헤더 누락 또는 추가")
+            for key, header in live_headers.items():
+                if headers[key]["schema"].get("type") != header["schema"].get("type"):
                     raise ValueError(f"{context} {key} 헤더 불일치")
         for mime, content in content_map.items():
             schema = content["schema"]
@@ -59,16 +66,24 @@ def check(path, actual):
                 for err in checker.iter_errors(example):
                     raise ValueError(f"{context} {err.json_path} {err.message}")
                 counts["examples" if live is None else "live_examples"] += 1
+            if live is not None and mime == "application/problem+json" and status is not None:
+                codes = {code.strip() for code in live["description"].split(",")}
+                if {example["code"] for example in examples} != codes:
+                    raise ValueError(f"{context} 오류 코드 예시 불일치")
+                if status.isdigit() and any(str(example["status"]) != status for example in examples):
+                    raise ValueError(f"{context} 오류 상태 예시 불일치")
 
     for route, methods in spec["paths"].items():
         for method, op in methods.items():
+            if method not in HTTP_METHODS:
+                continue
             name = op["operationId"]
             state = op["x-status"]
             if name in names or state not in {"develop", "design"}:
                 raise ValueError(name)
             names.add(name)
             counts[state] += 1
-            params = op.get("parameters", [])
+            params = methods.get("parameters", []) + op.get("parameters", [])
             if set(re.findall(r"\{(\w+)\}", route)) != {p["name"] for p in params if p["in"] == "path"}:
                 raise ValueError(route)
             check_examples(op.get("requestBody", {}), name)
@@ -79,29 +94,49 @@ def check(path, actual):
                 if key:
                     seen.add(key)
                 check_examples(expand(wrapper), f"{name} {status}")
-            if not api or state != "develop":
+            if api is None or state != "develop":
                 continue
-            live = api["paths"][route][method]
+            live = api["paths"].get(route, {}).get(method)
+            if live is None:
+                raise ValueError(f"{name} {method.upper()} {route} 구현 경로 누락")
             compared.add((route, method))
-            if live["operationId"] != name or live.get("security", api.get("security")) != op.get("security", spec["security"]):
+            security = op.get("security", spec.get("security", []))
+            live_security = live.get("security", api.get("security", []))
+            if live["operationId"] != name or live_security != security:
                 raise ValueError(f"{name} 이름 또는 인증 불일치")
+            for requirement in security:
+                for key in requirement:
+                    expected = spec["components"]["securitySchemes"][key]
+                    scheme = api.get("components", {}).get("securitySchemes", {}).get(key, {})
+                    if any(expected.get(field) != scheme.get(field) for field in ("type", "scheme", "in", "name")):
+                        raise ValueError(f"{name} {key} 인증 방식 불일치")
             if set(live["responses"]) != set(op["responses"]):
                 raise ValueError(f"{name} 상태 코드 불일치")
             for status, item in live["responses"].items():
                 expected = expand(op["responses"][status])
                 if not status.startswith("2") and item["description"] != expected["description"]:
                     raise ValueError(f"{name} {status} 오류 코드 불일치")
-                check_examples(expected, f"{name} {status}", item)
+                check_examples(expected, f"{name} {status}", item, status)
             check_examples(op.get("requestBody", {}), name, live.get("requestBody", {}))
-    if api:
-        implemented = {(p, m) for p, item in api["paths"].items() for m in item if p.startswith("/api/v1/")}
-        if implemented != compared:
-            raise ValueError(implemented ^ compared)
-        for key, schema in api["components"]["schemas"].items():
-            if key not in spec["components"]["schemas"]:
+    if api is not None:
+        implemented = {
+            (p, m)
+            for p, item in api["paths"].items()
+            for m in item
+            if p.startswith("/api/v1/") and m in HTTP_METHODS
+        }
+        if implemented - compared:
+            routes = ", ".join(f"{m.upper()} {p}" for p, m in sorted(implemented - compared))
+            raise ValueError(f"서버 구현 경로의 develop 상태 누락: {routes}")
+        schemas = spec.get("components", {}).get("schemas", {})
+        for key, schema in api.get("components", {}).get("schemas", {}).items():
+            if key not in schemas:
                 continue
-            expected = spec["components"]["schemas"][key]
-            if schema["properties"].keys() != expected["properties"].keys() or set(schema.get("required", [])) != set(expected.get("required", [])):
+            expected = schemas[key]
+            if (
+                schema.get("properties", {}).keys() != expected.get("properties", {}).keys()
+                or set(schema.get("required", [])) != set(expected.get("required", []))
+            ):
                 raise ValueError(f"{key} 필드 불일치")
     print(f"{len(names)} operations, {len(compared)} compared, {dict(counts)}")
 
