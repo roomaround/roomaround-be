@@ -25,11 +25,6 @@ import org.springframework.web.bind.annotation.RestController
     content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ApiProblem::class))],
 )
 @ApiResponse(
-    responseCode = "403",
-    description = "FORBIDDEN",
-    content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ApiProblem::class))],
-)
-@ApiResponse(
     responseCode = "500",
     description = "INTERNAL_ERROR",
     content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ApiProblem::class))],
