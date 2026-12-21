@@ -1,19 +1,19 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2Ffb65dd556dee4200dbd587cad0648e4765fffbcb%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/fb65dd556dee4200dbd587cad0648e4765fffbcb/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F5b1e89e7473896ce07f19c5ee58b6275aaeb8032%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/5b1e89e7473896ce07f19c5ee58b6275aaeb8032/docs/api/mobile.yaml)
 
-**2026-12-21 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
+**2026-12-22 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
 | 표시 | 범위 | FE 작업 |
 | --- | --- | --- |
-| 구현 9개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
-| 설계 82개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
+| 구현 12개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회, 프로필 변경, 프로필용 닉네임 확인, 공개 프로필 조회 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
+| 설계 79개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
 
 모든 경로에 `/api/v1`이 포함되어 있습니다. 도구에 원본을 가져올 때 접두사를 중복해서 붙이지 마세요. `operationId`는 작업 식별자이고 `x-status`는 `develop` 또는 `design`입니다. 구현 표시는 배포 여부를 보장하지 않습니다.
 
 ## 이전 초안에서 바뀐 호출
 
-이번 문서는 `1.0.0-draft.3`입니다. 현행 및 지정 버전 약관 조회가 구현되어 가입 화면에서 실제 게시본을 조회할 수 있습니다. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
+이번 문서는 `1.0.0-draft.4`입니다. 프로필 변경, 프로필용 닉네임 확인과 공개 조회를 구현했습니다. 세 호출 모두 서비스 접근 토큰이 필요합니다. 모의 응답에서 세 호출의 403을 제거하고 공개 대상에 접근할 수 없을 때는 404로 처리하세요. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
 
 | 이전 작업 | 새 요청 | 화면에서 확인할 동작 |
 | --- | --- | --- |
@@ -39,7 +39,9 @@
 | --- | --- | --- |
 | 소셜 로그인 | `start` → 모바일 SDK → `exchange` | `AUTHENTICATED`는 session 저장, `COMPLETE_SIGNUP`은 가입 화면으로 이동합니다. |
 | 회원가입 | `latestPolicies` → `policyVersion` → `nickname` → `complete` | 로그인 결과의 두 버전과 현행 목록의 버전이 일치하는지 확인하고 지정 버전의 URL로 약관을 표시합니다. 기존 닉네임은 그대로 제출합니다. 기존 값이 없을 때만 이름을 검사합니다. |
-| 프로필과 취향 | `me` → `myPreferences` → `savePreferences` | 취향은 건너뛸 수 있습니다. 내 계정 정보와 공개 프로필을 구분합니다. |
+| 프로필 편집 | `me` → `publicProfile` → `checkMyNickname` → `editMyProfile` | 내 사진은 `me.id`로 공개 프로필을 조회합니다. 닉네임을 바꿀 때만 확인합니다. |
+| 공개 프로필 | `publicProfile` | ID, 닉네임과 사진 URL만 표시합니다. 404이면 탈퇴 여부를 추측하지 않고 조회할 수 없다고 안내합니다. |
+| 취향 | `myPreferences` → `savePreferences` | 취향은 건너뛸 수 있습니다. |
 | 홈과 테마 | `home` 또는 `catalogFilters` → `themes` → `themeDetail` | 게스트의 찜 상태는 null입니다. 로그인 후 중단했던 행동을 이어갑니다. |
 | 파티와 초대 | `createParty` → 필요 시 `inviteMember` 또는 `issueInviteLink` | 생성과 링크 참여 성공 시 반환된 PartyDetail로 진입합니다. 지명 초대는 `invitation`에서 파티명과 일정을 확인합니다. 링크는 미리보기 후 사용자가 직접 수락합니다. 로그인이 필요하면 먼저 링크를 보존합니다. |
 | 추천과 투표 | `recommendThemes` → `selectTheme` 또는 `startPoll` → `castVote` | 제출 성공 시 반환된 Round를 표시합니다. 응답 유실 시 roundDetail에서 myVote를 먼저 확인합니다. 후보 0개면 조건 변경, 1개면 방장 확정, 2~3개면 투표합니다. 동률은 방장이 결정하고 0표면 일정을 조정한 뒤 새 추천을 요청합니다. |
@@ -49,6 +51,12 @@
 | 알림 | `notifications` → `readNotification` → `invitation` 또는 `roundDetail` | 읽음과 수락은 별개입니다. 만료 사유와 최신 파티 상태를 확인합니다. |
 | 신고와 차단 | `report`, `blockMember`, `blockedMembers` | 신고 사유와 차단 목록을 외부에 노출하지 않습니다. |
 | 설정과 탈퇴 | `consents`, `updateMarketing`, `withdrawalPlan` → `withdraw` | 방장 권한 위임이나 해산이 필요하면 먼저 안내합니다. 탈퇴는 최종 확인 후 요청합니다. |
+
+## 프로필 편집
+
+- `POST /members/me/nickname-check`에는 `{"nickname":"방탈첫날"}`처럼 닉네임만 보냅니다. 새 이름은 가입과 같은 규칙을 적용합니다. 본인 이름과 정확히 같으면 16자를 초과해도 허용하므로 기존 이름을 자르지 마세요. 다른 회원과 영문 대소문자만 다르면 200과 `available: false`가 옵니다. 가입용 확인과 합쳐 IP당 분당 60회까지이므로 입력이 끝난 뒤 요청하세요.
+- `PATCH /members/me`에는 변경할 필드만 보냅니다. 빈 객체와 `nickname: null`은 400입니다. 사진을 유지하려면 `avatarUrl`을 생략하고 기본 이미지로 되돌리려면 `{"avatarUrl":null}`을 보냅니다. 호스트가 있고 사용자 정보가 없는 2,048자 이하의 절대 HTTPS URL만 저장하며 서버는 사진을 업로드하거나 내려받지 않습니다.
+- 확인 결과가 true여도 저장 시 409 NICKNAME_TAKEN이 올 수 있습니다. 사진 변경도 적용되지 않으므로 입력을 보존하고 다른 이름을 받으세요. 성공하면 응답의 닉네임과 사진으로 화면을 갱신합니다. `avatarUrl`이 null이면 기본 이미지를 표시합니다.
 
 ## 앱 공통 처리
 
