@@ -51,6 +51,9 @@ class DevDatabase {
                     """), "app privileges");
                 query(db, "select not exists(select auth_status from member_account where false)");
                 query(db, "select not exists(select booking.revision from booking join booking_request using(party_id) where false)");
+                query(db, "select not exists(select name from region where false)");
+                query(db, "select not exists(select address, source_url from venue where false)");
+                query(db, "select not exists(select genres, verified_at from theme where false)");
             } else {
                 require(query(db, """
                     select has_schema_privilege('roomaround','CREATE')
@@ -72,7 +75,7 @@ class DevDatabase {
             + "postgres[?]sslmode=verify-full&sslrootcert=/opt/roomaround/db-ca[.]crt&currentSchema=roomaround&connectTimeout=10"),
             "target");
         require(!USER.isBlank() && !PASSWORD.isBlank(), "credentials");
-        // 로컬 fixture에서만 공유 대상과 동일한 V5 제한 경로를 시험한다.
+        // 로컬 fixture에서만 공유 대상의 승인·버전 검사 경로를 시험한다.
         if (fixture && mode.equals("shared-policy")) {
             verify("migrate", false);
             return;
@@ -81,7 +84,7 @@ class DevDatabase {
     }
 
     static void verify(String mode, boolean fixture) throws Exception {
-        int target = fixture ? 6 : 5;
+        int target = 6;
         var flyway = Flyway.configure().dataSource(URL, USER, PASSWORD)
             .initSql("set lock_timeout='15s'; set statement_timeout='180s'")
             .defaultSchema(SCHEMA).schemas(SCHEMA).createSchemas(false).cleanDisabled(true)
@@ -104,7 +107,7 @@ class DevDatabase {
             if (migration.getState() == MigrationState.SUCCESS && applied == i) applied++;
             else require(migration.getState() == MigrationState.PENDING, "history gap");
         }
-        require(applied >= 2, "baseline");
+        require(applied >= (fixture ? 2 : 5), "baseline");
         require(Flyway.configure().dataSource(URL, USER, PASSWORD).defaultSchema(SCHEMA).schemas(SCHEMA)
             .locations("filesystem:src/main/resources/db/migration").ignoreMigrationPatterns("*:pending")
             .load().validateWithResult().validationSuccessful, "checksum");
@@ -113,7 +116,7 @@ class DevDatabase {
             return;
         }
         if (mode.equals("migrate") && applied < target) {
-            require((fixture ? "V6" : "V5").equals(System.getenv("APPROVED_TARGET"))
+            require("V6".equals(System.getenv("APPROVED_TARGET"))
                 && "confirmed".equals(System.getenv("RESTORE_POINT"))
                 && "stopped".equals(System.getenv("LEGACY_WRITERS")), "approval");
             flyway.migrate();

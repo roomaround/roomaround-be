@@ -34,6 +34,9 @@ db check | grep -x 'applied=2 pending=4'
 reject ready
 unset APPROVED_TARGET RESTORE_POINT LEGACY_WRITERS
 reject migrate
+export APPROVED_TARGET=V6 RESTORE_POINT=confirmed LEGACY_WRITERS=stopped
+reject shared-policy
+test "$(sql -c 'select count(*) from roomaround.flyway_schema_history')" = 2
 sql -c "insert into roomaround.member_account(id,nickname) values(gen_random_uuid(),'Same'),(gen_random_uuid(),'same')"
 export APPROVED_TARGET=V6 RESTORE_POINT=confirmed LEGACY_WRITERS=stopped
 reject migrate
@@ -52,19 +55,20 @@ export APPROVED_TARGET=V5
 reject shared-policy
 reject migrate
 export APPROVED_TARGET=V6
-reject shared-policy
 unset RESTORE_POINT
+reject shared-policy
 reject migrate
 export RESTORE_POINT=confirmed
 unset LEGACY_WRITERS
+reject shared-policy
 reject migrate
 export LEGACY_WRITERS=stopped
 test "$(sql -c 'select count(*) from roomaround.flyway_schema_history')" = 5
-db migrate
+db shared-policy
 db migrate
 db ready
 db check | grep -x 'applied=6 pending=0'
-reject shared-policy
+db shared-policy
 test "$(sql -c "select count(*) from roomaround.theme where id='00000000-0000-4000-8000-000000000002' and name='Fixture theme' and duration_seconds=3600 and min_players is null and max_players is null and source_url is null and verified_at is null and genres='{}'")" = 1
 test "$(sql -c "select count(*) from roomaround.venue where id='00000000-0000-4000-8000-000000000001' and name='Fixture venue' and address is null and source_url is null")" = 1
 test "$(sql -c "select count(*) from roomaround.region where code='fixture-region' and name is null")" = 1

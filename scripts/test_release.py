@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import release
 
-CONFIG = dict(account="0" * 12, user="fixture", host="dev.example.org", schema="5", version="2")
+CONFIG = dict(account="0" * 12, user="fixture", host="dev.example.org", schema="6", version="2")
 NEW = "sha256:" + "a" * 64
 OLD = "sha256:" + "b" * 64
 REV = "a" * 40
@@ -18,7 +18,7 @@ class Deployment(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.state = Path(tmp.name, "last-good.json")
-        self.good = dict(digest=OLD, revision="b" * 40, schema="5")
+        self.good = dict(digest=OLD, revision="b" * 40, schema="6")
         self.state.write_text(json.dumps(self.good))
         for fake in (patch.object(release, "STATE", Path(tmp.name)),
                      patch("release.prepare", return_value=REV), patch("release.activate")):
@@ -28,7 +28,7 @@ class Deployment(unittest.TestCase):
 
     def test_success(self):
         release.deploy(CONFIG, NEW)
-        self.assertEqual(json.loads(self.state.read_text()), dict(digest=NEW, revision=REV, schema="5"))
+        self.assertEqual(json.loads(self.state.read_text()), dict(digest=NEW, revision=REV, schema="6"))
         self.activate.assert_called_once()
 
     def test_failed_release(self):
@@ -40,7 +40,7 @@ class Deployment(unittest.TestCase):
 
     def test_incompatible_and_first(self):
         self.activate.side_effect = RuntimeError()
-        self.state.write_text(json.dumps({**self.good, "schema": "4"}))
+        self.state.write_text(json.dumps({**self.good, "schema": "5"}))
         for _ in range(2):
             with self.assertRaises(RuntimeError):
                 release.deploy(CONFIG, NEW)
@@ -49,6 +49,8 @@ class Deployment(unittest.TestCase):
             self.state.unlink(missing_ok=True)
 
     def test_reject_before_pull(self):
+        with self.assertRaises(RuntimeError):
+            release.deploy({**CONFIG, "schema": "5"}, NEW)
         for value in ["latest", NEW + ";", NEW + "\n"]:
             with self.assertRaises(RuntimeError):
                 release.deploy(CONFIG, value)
