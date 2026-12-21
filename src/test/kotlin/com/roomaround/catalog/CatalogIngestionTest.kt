@@ -12,6 +12,7 @@ import com.roomaround.party.Invitations
 import com.roomaround.party.Parties
 import com.roomaround.party.PollResult
 import com.roomaround.party.Reply
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -20,6 +21,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -42,6 +45,8 @@ class CatalogIngestionTest {
     @Autowired private lateinit var bookings: Bookings
 
     @Autowired private lateinit var invitations: Invitations
+
+    @Autowired private lateinit var manager: PlatformTransactionManager
 
     private val source = VerifiedSource("https://example.org/synthetic", Instant.parse("2026-01-01T00:00:00Z"))
 
@@ -284,6 +289,35 @@ class CatalogIngestionTest {
     }
 
     @Test
+    fun `예약 트랜잭션이 테마와 지점을 읽을 때 동시 갱신은 중간에 커밋하지 못한다`() {
+        val batch = fixture("booking-lock")
+        ingestion.upsert(batch)
+        val theme = batch.themes.first().theme
+        val venue = batch.venues.first().venue
+        val updated = updated(batch)
+        Executors.newSingleThreadExecutor().use { pool ->
+            val pending =
+                TransactionTemplate(manager).execute {
+                    assertEquals(theme, catalog.theme(theme.id))
+                    val refresh = pool.submit { ingestion.upsert(updated) }
+                    await().pollInSameThread().atMost(10, TimeUnit.SECONDS).until {
+                        db.queryForObject(
+                            """select exists(select 1 from pg_locks
+                               where not granted and pg_backend_pid()=any(pg_blocking_pids(pid)))""",
+                            Boolean::class.java,
+                        ) == true
+                    }
+                    assertEquals(venue, catalog.venueFor(theme.id))
+                    refresh
+                }
+            checkNotNull(pending).get(10, TimeUnit.SECONDS)
+        }
+        val readOnly = TransactionTemplate(manager).apply { isReadOnly = true }
+        assertEquals(updated.themes.first().theme, readOnly.execute { catalog.theme(theme.id) })
+        assertEquals(updated.venues.first().venue, catalog.venueFor(theme.id))
+    }
+
+    @Test
     fun `유효하지 않은 명부는 적재 전에 거절한다`() {
         val batch = fixture("invalid")
         val theme = batch.themes.first()
@@ -292,6 +326,11 @@ class CatalogIngestionTest {
         val invalid =
             listOf(
                 batch.copy(regions = listOf(region)),
+                batch.copy(
+                    regions = listOf(RegionInput("R".repeat(65), "합성 지역")),
+                    venues = emptyList(),
+                    themes = emptyList(),
+                ),
                 batch.copy(regions = listOf(region, batch.regions.last().copy(parentCode = region.code))),
                 batch.copy(venues = listOf(venue, venue)),
                 batch.copy(themes = listOf(theme, theme)),
@@ -302,6 +341,9 @@ class CatalogIngestionTest {
                 batch.copy(themes = listOf(theme.copy(difficulty = "상관없음"))),
                 batch.copy(
                     themes = listOf(theme.copy(source = source.copy(verifiedAt = Instant.now().plusSeconds(60)))),
+                ),
+                batch.copy(
+                    themes = listOf(theme.copy(source = source.copy(verifiedAt = source.verifiedAt.plusNanos(400)))),
                 ),
                 batch.copy(venues = listOf(venue.copy(bookingUrl = "file:///tmp/invalid"), batch.venues.last())),
                 batch.copy(themes = listOf(theme.copy(source = source.copy(url = "https://user@example.org/theme")))),

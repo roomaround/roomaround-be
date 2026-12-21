@@ -8,6 +8,7 @@ import com.roomaround.catalog.VenueInput
 import com.roomaround.catalog.VerifiedSource
 import java.net.URI
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 internal object CatalogInputValidation {
@@ -29,7 +30,7 @@ internal object CatalogInputValidation {
 
         val now = Instant.now()
         batch.regions.forEach {
-            require(known(it.code) && known(it.name)) { "Invalid region" }
+            require(known(it.code) && it.code.length <= MAX_LABEL_LENGTH && known(it.name)) { "Invalid region" }
         }
         batch.venues.forEach {
             require(it.venue.region in regions) { "Missing venue region" }
@@ -91,6 +92,9 @@ internal object CatalogInputValidation {
     ) {
         validateUrl(source.url)
         require(!source.verifiedAt.isAfter(now)) { "Verification time is in the future" }
+        require(source.verifiedAt == source.verifiedAt.truncatedTo(ChronoUnit.MICROS)) {
+            "Unsupported verification precision"
+        }
     }
 
     private fun validateUrl(value: String) {

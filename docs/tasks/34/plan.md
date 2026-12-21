@@ -19,7 +19,7 @@
 
 ## 검증 결과와 한계
 
-- `~/.local/bin/ra-dev build` 통과. Testcontainers PostgreSQL 17에서 66개 테스트를 실행했다. 신규 CatalogIngestionTest는 재실행·동시 적재·검증 실패·롤백·기존 등록 조회·추천 후보와 투표 및 예약 참조 보존을 확인했다.
+- `~/.local/bin/ra-dev build` 통과. Testcontainers PostgreSQL 17에서 67개 테스트를 실행했다. 신규 CatalogIngestionTest는 재실행·동시 적재·검증 실패·롤백·기존 등록 조회·추천 후보와 투표 및 예약 참조 보존을 확인했다. 독립 리뷰에서 확인한 지역 코드 길이, 예약 중 동시 갱신, 확인 시각 정밀도 경계의 회귀 조건도 검사했다.
 - 로컬 PostgreSQL 15에서 `scripts/test_dev_db.sh` 통과. 임시 디렉터리의 독립 DB에서 V2 충돌과 V5 기존 행, V6 이력·권한·재실행, 공유 대상과 동일한 V5 정책의 실패 차단을 확인했다.
 - `ra-dev check`, `python3 -B scripts/parallel/test_migrations.py` 3건 통과. V1~V5 변경 없음.
 - `scripts/test_check_docs.py` 5건, `scripts/check_docs.py` 통과.
