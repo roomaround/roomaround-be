@@ -2,8 +2,6 @@
 package com.roomaround.catalog
 
 import com.roomaround.api.ApiFailure
-import com.roomaround.api.CursorPages
-import com.roomaround.api.CursorRequest
 import com.roomaround.community.Community
 import com.roomaround.community.PostDraft
 import com.roomaround.member.Identity
@@ -11,7 +9,6 @@ import com.roomaround.member.Member
 import com.roomaround.member.MemberId
 import com.roomaround.member.Members
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -20,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.time.Instant
@@ -38,7 +36,9 @@ class ThemeDiscoveryTest {
             }
     }
 
-    @Autowired private lateinit var pages: CursorPages
+    @Autowired private lateinit var reviews: PublicThemeReviews
+
+    @Autowired private lateinit var db: JdbcTemplate
 
     @Autowired private lateinit var discovery: ThemeDiscovery
 
@@ -152,12 +152,11 @@ class ThemeDiscoveryTest {
         assertEquals(first, empty.card.data)
         assertNull(empty.card.bookmarked)
         assertEquals(ReviewStats(), empty.card.stats)
-        assertNotNull(empty.recentReviews)
-        assertEquals(0, empty.recentReviews?.items?.size)
-        assertNull(empty.recentReviews?.nextCursor)
+        assertEquals(0, empty.recentReviews.items.size)
+        assertNull(empty.recentReviews.nextCursor)
 
         val actor = MemberId(UUID.randomUUID())
-        members.register(Identity("test", "reader"), Member(actor, "탐색회원"))
+        activate(actor, "탐색회원")
         members.bookmark(actor, id, true)
         val viewer = ThemeViewer(actor.value, members.bookmarks(actor))
         for (score in listOf(8, 9)) {
@@ -168,44 +167,65 @@ class ThemeDiscoveryTest {
         assertEquals(listOf(ReviewStats(2, 4.5), ReviewStats()), cards.map { it.stats })
         val detail = requireNotNull(discovery.detail(id, viewer))
         assertEquals(cards.first(), detail.card)
-        assertNull(detail.recentReviews)
+        assertEquals(2, detail.recentReviews.items.size)
+        assertNull(detail.recentReviews.nextCursor)
+    }
+
+    private fun activate(
+        actor: MemberId,
+        nickname: String,
+    ) {
+        members.register(Identity("test", actor.value.toString()), Member(actor, nickname))
+        db.update(
+            "update member_account set auth_status='ACTIVE',email=? where id=?",
+            "${actor.value}@example.org",
+            actor.value,
+        )
     }
 
     @Test
-    fun `작성일이 있는 공개 후기 네 건은 세 건 뒤 같은 테마와 주체로 이어진다`() {
+    fun `작성일이 있는 공개 후기만 같은 시각과 주체의 커서로 이어진다`() {
+        seed()
         val id = first.theme.id
-        val rows =
-            (4L downTo 1L).map {
-                PublicReview(UUID(0, it), UUID.randomUUID(), id, "제목", 9, Instant.EPOCH, false)
-            }
-        val reviews =
-            object : PublicThemeReviews {
-                override fun stats(ids: Set<ThemeId>) = emptyMap<ThemeId, ReviewStats>()
+        val actor = MemberId(UUID.randomUUID())
+        activate(actor, "후기회원")
+        val sameTime = Instant.parse("2020-01-01T00:00:00Z")
+        val dated =
+            (1..4)
+                .map {
+                    community.publish(actor, PostDraft(UUID.randomUUID(), "후기 $it", "본문", 8, id)).id.also { post ->
+                        db.update("update post set created_at=? where id=?", java.sql.Timestamp.from(sameTime), post)
+                    }
+                }.sortedByDescending { it.toString() }
+        val newer = community.publish(actor, PostDraft(UUID.randomUUID(), "최신", "본문", 10, id)).id
+        val legacy = community.publish(actor, PostDraft(UUID.randomUUID(), "미확인", "본문", 6, id)).id
+        db.update("update post set created_at=null where id=?", legacy)
+        val hidden = MemberId(UUID.randomUUID())
+        activate(hidden, "비활성회원")
+        community.publish(hidden, PostDraft(UUID.randomUUID(), "비활성 후기", "본문", 2, id))
+        db.update("update member_account set auth_status='BLOCKED' where id=?", hidden.value)
+        community.publish(actor, PostDraft(UUID.randomUUID(), "다른 테마", "본문", 1, second.theme.id))
 
-                override fun latest(
-                    id: ThemeId,
-                    limit: Int,
-                ) = rows.take(limit)
-            }
-        val preview = requireNotNull(reviews.preview(id, null, pages))
-        assertEquals(rows.take(3), preview.items)
-        val cursor = requireNotNull(preview.nextCursor)
-
-        fun resume(
-            theme: ThemeId,
-            viewer: UUID?,
-        ) = pages.page(
-            CursorRequest(reviewScope(theme, viewer), cursor),
-            authorize = {},
-            fetch = { after, _ ->
-                assertEquals(listOf(Instant.EPOCH.toString()), after?.values)
-                rows.filter { it.postId.toString() < requireNotNull(after).id }
-            },
-            position = { error("마지막 페이지") },
+        val detail = requireNotNull(discovery.detail(id))
+        val expected = listOf(newer) + dated
+        assertEquals(ReviewStats(6, 4.0), detail.card.stats)
+        assertEquals(expected.take(3), detail.recentReviews.items.map { it.postId })
+        assertEquals(
+            "후기회원",
+            detail.recentReviews.items
+                .first()
+                .authorNickname,
         )
-        assertEquals(rows.takeLast(1), resume(id, null).items)
-        assertThrows<ApiFailure> { resume(second.theme.id, null) }
-        assertThrows<ApiFailure> { resume(id, UUID.randomUUID()) }
+        val cursor = requireNotNull(detail.recentReviews.nextCursor)
+        val next = reviews.page(id, null, cursor)
+        assertEquals(expected.drop(3), next.items.map { it.postId })
+        assertNull(next.nextCursor)
+        assertThrows<ApiFailure> { reviews.page(second.theme.id, null, cursor) }
+        assertThrows<ApiFailure> { reviews.page(id, actor.value, cursor) }
+        assertThrows<ApiFailure> { reviews.page(id, null, limit = 0) }
+        val member = reviews.page(id, actor.value, limit = 3)
+        assertThrows<ApiFailure> { reviews.page(id, null, member.nextCursor) }
+        assertEquals(expected.drop(3), reviews.page(id, actor.value, member.nextCursor).items.map { it.postId })
     }
 
     @Test

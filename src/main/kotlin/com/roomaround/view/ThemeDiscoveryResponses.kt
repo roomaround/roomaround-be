@@ -2,6 +2,7 @@
 package com.roomaround.view
 
 import com.roomaround.catalog.CatalogFilterOptions
+import com.roomaround.catalog.PublicReview
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -107,12 +108,46 @@ internal data class DiscoveryVenue(
     val verifiedAt: Instant,
 )
 
+@Schema(name = "PublicReviewAuthor", requiredProperties = ["id", "nickname", "avatarUrl"])
+internal data class DiscoveryReviewAuthor(
+    val id: UUID,
+    val nickname: String,
+    @field:Schema(types = ["string", "null"], format = "uri")
+    val avatarUrl: String?,
+)
+
+@Schema(
+    name = "ReviewCard",
+    requiredProperties = ["postId", "author", "themeId", "title", "halfStars", "createdAt", "partyLinked"],
+)
+internal data class DiscoveryReviewCard(
+    val postId: UUID,
+    val author: DiscoveryReviewAuthor,
+    val themeId: UUID,
+    val title: String,
+    @field:Schema(types = ["integer", "null"], minimum = "1", maximum = "10")
+    val halfStars: Int?,
+    val createdAt: Instant,
+    val partyLinked: Boolean,
+)
+
+internal fun PublicReview.response() =
+    DiscoveryReviewCard(
+        postId,
+        DiscoveryReviewAuthor(authorId, authorNickname, authorAvatarUrl),
+        themeId.value,
+        title,
+        halfStars,
+        createdAt,
+        partyLinked,
+    )
+
 @Schema(name = "ReviewPreview", requiredProperties = ["items", "nextCursor"])
-internal data class EmptyReviewPreview(
-    @field:ArraySchema(arraySchema = Schema(description = "현재 빈 후기 목록만 반환합니다."))
-    val items: List<Any> = emptyList(),
+internal data class DiscoveryReviewPreview(
+    @field:ArraySchema(maxItems = 3)
+    val items: List<DiscoveryReviewCard>,
     @field:Schema(types = ["string", "null"])
-    val nextCursor: String? = null,
+    val nextCursor: String?,
 )
 
 @Schema(name = "ThemeDetail")
@@ -122,14 +157,11 @@ internal data class DiscoveryDetail(
     val description: String,
     val sourceUrl: String,
     val verifiedAt: Instant,
-    val recentReviews: EmptyReviewPreview,
+    val recentReviews: DiscoveryReviewPreview,
 )
 
-internal fun DomainDetail.response(): DiscoveryDetail {
-    val preview = checkNotNull(recentReviews)
-    // 작성자 공개 프로필 조회와 작성일이 준비된 뒤에만 후기 카드를 노출한다.
-    check(preview.items.isEmpty() && preview.nextCursor == null)
-    return DiscoveryDetail(
+internal fun DomainDetail.response(): DiscoveryDetail =
+    DiscoveryDetail(
         card.response(),
         DiscoveryVenue(
             venue.venue.id.value,
@@ -143,6 +175,5 @@ internal fun DomainDetail.response(): DiscoveryDetail {
         card.data.description,
         card.data.source.url,
         card.data.source.verifiedAt,
-        EmptyReviewPreview(),
+        DiscoveryReviewPreview(recentReviews.items.map { it.response() }, recentReviews.nextCursor),
     )
-}

@@ -4,6 +4,7 @@ package com.roomaround.view
 import com.roomaround.catalog.CatalogBatch
 import com.roomaround.catalog.CatalogIngestion
 import com.roomaround.catalog.FearLevel
+import com.roomaround.catalog.PublicThemeReviews
 import com.roomaround.catalog.RegionInput
 import com.roomaround.catalog.Theme
 import com.roomaround.catalog.ThemeId
@@ -65,6 +66,8 @@ internal class ThemeDiscoveryApiTest {
     @Autowired private lateinit var sessions: Sessions
 
     @Autowired private lateinit var community: Community
+
+    @Autowired private lateinit var reviews: PublicThemeReviews
 
     private val first = ThemeId(UUID(0, 1))
     private val second = ThemeId(UUID(0, 2))
@@ -235,7 +238,7 @@ internal class ThemeDiscoveryApiTest {
     }
 
     @Test
-    fun `빈 카탈로그는 인원 상한 null이고 작성일 없는 후기의 별점은 검색에서 확인한다`() {
+    fun `빈 카탈로그와 기존 후기의 실제 별점 및 신규 후기 공개 프로필을 반환한다`() {
         val filters = get("/api/v1/catalog/filters")
         assertEquals(true, filters["maxCapacity"].isNull)
         assertEquals(0, filters["regions"].size())
@@ -244,12 +247,60 @@ internal class ThemeDiscoveryApiTest {
         seed()
         val actor = MemberId(UUID.randomUUID())
         token(actor)
-        community.publish(actor, PostDraft(UUID.randomUUID(), "후기 제목", "비공개 본문", 9, first))
+        val legacy = community.publish(actor, PostDraft(UUID.randomUUID(), "이전 후기", "본문", 9, first))
+        db.update("update post set created_at=null where id=?", legacy.id)
+        val old = get("/api/v1/themes/${first.value}")
+        assertEquals(1, old["theme"]["reviewCount"].asInt())
+        assertEquals(0, old["recentReviews"]["items"].size())
+        db.update("update member_account set avatar=? where id=?", "https://example.org/avatar", actor.value)
+        val draft = PostDraft(UUID.randomUUID(), "후기 제목", "비공개 본문", 9, first)
+        val fresh = community.publish(actor, draft)
+        val detail = get("/api/v1/themes/${first.value}")
+        val review = detail["recentReviews"]["items"][0]
+        assertEquals(fresh.id.toString(), review["postId"].asString())
+        assertEquals(actor.value.toString(), review["author"]["id"].asString())
+        assertEquals("https://example.org/avatar", review["author"]["avatarUrl"].asString())
+        assertEquals("후기 제목", review["title"].asString())
+        assertEquals(9, review["halfStars"].asInt())
+        assertEquals(false, review["partyLinked"].asBoolean())
+        assertEquals(false, review.has("body"))
+        assertEquals(false, review.has("partyId"))
+        assertEquals(false, review["author"].has("email"))
+        val created = Instant.parse(review["createdAt"].asString())
+        assertEquals(true, created.isBefore(Instant.now().plusSeconds(1)))
+        assertEquals(fresh.id, community.publish(actor, draft).id)
+        assertEquals(review, get("/api/v1/themes/${first.value}")["recentReviews"]["items"][0])
         val card = get("/api/v1/themes")["items"][0]
         assertEquals(4.5, card["averageStars"].asDouble())
-        assertEquals(1, card["reviewCount"].asInt())
-        assertEquals("INTERNAL_ERROR", get("/api/v1/themes/${first.value}", 500)["code"].asString())
+        assertEquals(2, card["reviewCount"].asInt())
         assertEquals(0, get("/api/v1/themes/${second.value}")["recentReviews"]["items"].size())
+    }
+
+    @Test
+    fun `HTTP 미리보기의 마지막 커서로 확인된 다음 후기를 읽는다`() {
+        seed()
+        val actor = MemberId(UUID.randomUUID())
+        val access = token(actor)
+        val ids =
+            (1..4)
+                .map {
+                    community.publish(actor, PostDraft(UUID.randomUUID(), "후기 $it", "본문", 8, first)).id.also { post ->
+                        db.update(
+                            "update post set created_at=? where id=?",
+                            java.sql.Timestamp.from(Instant.EPOCH),
+                            post,
+                        )
+                    }
+                }.sortedByDescending { it.toString() }
+        val detail = get("/api/v1/themes/${first.value}", token = access)
+        val preview = detail["recentReviews"]
+        val items = preview["items"]
+        assertEquals(3, items.size())
+        assertEquals(ids.take(3).map { it.toString() }, (0 until items.size()).map { items[it]["postId"].asString() })
+        val cursor = preview["nextCursor"].asString()
+        val next = reviews.page(first, actor.value, cursor)
+        assertEquals(ids.takeLast(1), next.items.map { it.postId })
+        assertEquals(null, next.nextCursor)
     }
 
     @Test
@@ -269,7 +320,10 @@ internal class ThemeDiscoveryApiTest {
         assertEquals(50, genres["maxItems"].asInt())
         assertEquals(true, genres["uniqueItems"].asBoolean())
         assertEquals(64, genres["items"]["maxLength"].asInt())
-        assertEquals(0, doc["components"]["schemas"]["ReviewPreview"]["properties"]["items"]["maxItems"].asInt())
+        assertEquals(3, doc["components"]["schemas"]["ReviewPreview"]["properties"]["items"]["maxItems"].asInt())
+        val review = doc["components"]["schemas"]["ReviewCard"]["properties"]
+        assertEquals(false, review.has("body"))
+        assertEquals(true, review.has("createdAt"))
         val filters = doc["components"]["schemas"]["Filters"]
         assertEquals(true, filters["required"].any { it.asString() == "maxCapacity" })
         assertEquals(true, filters["properties"]["maxCapacity"]["type"].any { it.asString() == "null" })

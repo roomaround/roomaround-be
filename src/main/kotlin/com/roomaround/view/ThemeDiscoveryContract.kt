@@ -7,7 +7,6 @@ import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.media.StringSchema
 import io.swagger.v3.oas.models.responses.ApiResponse
 import io.swagger.v3.oas.models.security.SecurityRequirement
-import org.springdoc.core.customizers.OpenApiCustomizer
 import org.springdoc.core.customizers.OperationCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -36,15 +35,6 @@ internal class ThemeDiscoveryContract {
                 }
             }
             operation
-        }
-
-    @Bean
-    fun emptyReviewSchema(): OpenApiCustomizer =
-        OpenApiCustomizer { api ->
-            api.components.schemas["ReviewPreview"]
-                ?.properties
-                ?.get("items")
-                ?.maxItems = 0
         }
 
     private fun problem(description: String): ApiResponse =

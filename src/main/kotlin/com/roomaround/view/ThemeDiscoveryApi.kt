@@ -132,7 +132,7 @@ internal class ThemeDiscoveryApi(
     @Operation(
         operationId = "themeDetail",
         summary = "테마와 지점 상세",
-        description = "현재 후기 없는 상세를 조회합니다. 후기 작성일 또는 공개 작성자 확인이 불가능하면 INTERNAL_ERROR입니다.",
+        description = "활성 회원의 확인된 작성 시각을 가진 공개 후기를 최신 최대 3건 반환합니다.",
     )
     @GetMapping("/themes/{themeId}")
     fun themeDetail(

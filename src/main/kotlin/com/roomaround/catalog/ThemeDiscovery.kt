@@ -2,9 +2,6 @@
 package com.roomaround.catalog
 
 import com.roomaround.api.CursorPage
-import com.roomaround.api.CursorPages
-import com.roomaround.api.CursorPosition
-import com.roomaround.api.CursorRequest
 import com.roomaround.api.CursorScope
 import java.time.Instant
 import java.util.UUID
@@ -63,6 +60,8 @@ data class ReviewStats(
 data class PublicReview(
     val postId: UUID,
     val authorId: UUID,
+    val authorNickname: String,
+    val authorAvatarUrl: String?,
     val themeId: ThemeId,
     val title: String,
     val halfStars: Int?,
@@ -73,11 +72,13 @@ data class PublicReview(
 interface PublicThemeReviews {
     fun stats(ids: Set<ThemeId>): Map<ThemeId, ReviewStats>
 
-    // 작성일을 확인할 수 없는 기존 후기가 있으면 최신순을 보장할 수 없다.
-    fun latest(
+    // 확인된 작성일의 공개 후기를 조회하며 상세 미리보기와 이어보기의 범위를 공유한다.
+    fun page(
         id: ThemeId,
-        limit: Int,
-    ): List<PublicReview>?
+        viewer: UUID?,
+        cursor: String? = null,
+        limit: Int? = null,
+    ): CursorPage<PublicReview>
 }
 
 fun reviewScope(
@@ -90,17 +91,7 @@ private const val PREVIEW_SIZE = 3
 internal fun PublicThemeReviews.preview(
     id: ThemeId,
     viewer: UUID?,
-    pages: CursorPages,
-): CursorPage<PublicReview>? {
-    val rows = latest(id, PREVIEW_SIZE + 1) ?: return null
-    check(rows.all { it.themeId == id })
-    return pages.page(
-        CursorRequest(reviewScope(id, viewer), limit = PREVIEW_SIZE),
-        authorize = {},
-        fetch = { _, _ -> rows },
-        position = { CursorPosition(listOf(it.createdAt.toString()), it.postId.toString()) },
-    )
-}
+): CursorPage<PublicReview> = page(id, viewer, limit = PREVIEW_SIZE)
 
 data class ThemeCard(
     val data: ThemeInput,
@@ -112,7 +103,7 @@ data class ThemeCard(
 data class ThemeDetail(
     val card: ThemeCard,
     val venue: VenueInput,
-    val recentReviews: CursorPage<PublicReview>?,
+    val recentReviews: CursorPage<PublicReview>,
 )
 
 interface ThemeDiscovery {

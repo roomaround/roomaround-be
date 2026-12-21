@@ -73,7 +73,7 @@ internal class PostgresThemeDiscovery(
                 .query("$SELECT_THEME and t.id=:id", mapOf("id" to id.value)) { row, _ -> row.item() }
                 .singleOrNull() ?: return null
         val card = item.card(viewer, reviews.stats(setOf(id)))
-        return ThemeDetail(card, item.venue, reviews.preview(id, viewer?.id, pages))
+        return ThemeDetail(card, item.venue, reviews.preview(id, viewer?.id))
     }
 
     private fun fetch(
