@@ -13,6 +13,7 @@ import com.roomaround.member.Identity
 import com.roomaround.member.Member
 import com.roomaround.member.MemberId
 import com.roomaround.member.Members
+import com.roomaround.member.PublicMemberProfile
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecord
 import com.roomaround.play.PlayRecords
@@ -58,7 +59,7 @@ class PartyScreensTest {
 
     @Autowired private lateinit var snapshots: PartySnapshots
 
-    private val profiles = PartyProfiles { ids -> ids.associateWith { Member(it, "참여자") } }
+    private val profiles = PartyProfiles { ids -> ids.associateWith { PublicMemberProfile(it.value, "참여자", null) } }
     private val filters = PartyFilters(8, setOf("SEOUL-MAPO"))
     private val input =
         PartyConditions(
@@ -157,7 +158,7 @@ class PartyScreensTest {
                 .memberPreview.size,
         )
         assertEquals(
-            guest,
+            guest.value,
             page.items
                 .last()
                 .memberPreview

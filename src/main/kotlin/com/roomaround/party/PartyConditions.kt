@@ -46,7 +46,7 @@ data class PartyConditions(
         val failure =
             when {
                 expectedAt <= now -> InvalidSchedule()
-                capacity !in minimum..filters.maxCapacity -> InvalidCapacity()
+                capacity < minimum || filters.maxCapacity == null || capacity > filters.maxCapacity -> InvalidCapacity()
                 !filters.regions.containsAll(criteria.regions) -> InvalidRegion()
                 else -> null
             }
@@ -60,7 +60,7 @@ data class PartyConditions(
 }
 
 data class PartyFilters(
-    val maxCapacity: Int,
+    val maxCapacity: Int?,
     val regions: Set<String>,
 )
 

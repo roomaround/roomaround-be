@@ -2,9 +2,8 @@
 package com.roomaround.view
 
 import com.roomaround.community.Community
-import com.roomaround.member.Member
 import com.roomaround.member.MemberId
-import com.roomaround.party.PartyFilters
+import com.roomaround.member.PublicMemberProfile
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyMissing
 import com.roomaround.party.PartySnapshot
@@ -18,11 +17,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 fun interface PartyProfiles {
-    fun find(ids: Set<MemberId>): Map<MemberId, Member>
-}
-
-fun interface PartyFilterSource {
-    fun current(): PartyFilters
+    fun find(ids: Set<MemberId>): Map<MemberId, PublicMemberProfile>
 }
 
 class PartyCursorInvalid : IllegalArgumentException()
@@ -54,7 +49,7 @@ data class PartyCard(
 
 data class PartyPreview(
     val card: PartyCard,
-    val memberPreview: List<Member>,
+    val memberPreview: List<PublicMemberProfile>,
     val position: PartyPosition,
 )
 
@@ -80,7 +75,7 @@ data class PartyPage(
 data class PartyDetail(
     val snapshot: PartySnapshot,
     val card: PartyCard,
-    val members: List<Member>,
+    val members: List<PublicMemberProfile>,
     val isOwner: Boolean,
     val needsReview: Boolean,
     val hasRecord: Boolean,
@@ -105,7 +100,7 @@ class PartyScreens(
         return PartyDetail(
             party,
             card,
-            party.members.map(people::getValue),
+            party.members.mapNotNull(people::get),
             party.owner == actor,
             card.nextAction == NextAction.REVIEW,
             party.status.canReview && records.hasPartyRecord(actor, id),
@@ -139,14 +134,16 @@ class PartyScreens(
                 index + 1
             } ?: 0
         val page = sorted.subList(offset, minOf(offset + limit, sorted.size))
-        val people = profiles.find(page.flatMap { it.party.members.take(PREVIEW) }.toSet())
+        val previewIds = page.associate { it.party.id to (it.party.members.take(PREVIEW) + actor).distinct() }
+        val people = if (previewIds.isEmpty()) emptyMap() else profiles.find(previewIds.values.flatten().toSet())
         val items =
             page.map { row ->
                 PartyPreview(
                     row.card,
-                    row.party.members
-                        .take(PREVIEW)
-                        .map(people::getValue),
+                    previewIds
+                        .getValue(row.party.id)
+                        .mapNotNull(people::get)
+                        .take(PREVIEW),
                     row.position,
                 )
             }

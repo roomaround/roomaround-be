@@ -3,30 +3,46 @@ package com.roomaround.view
 
 import com.roomaround.TestcontainersConfiguration
 import com.roomaround.catalog.Catalog
+import com.roomaround.catalog.CatalogBatch
+import com.roomaround.catalog.CatalogIngestion
+import com.roomaround.catalog.RegionInput
 import com.roomaround.catalog.Theme
 import com.roomaround.catalog.ThemeId
+import com.roomaround.catalog.ThemeInput
 import com.roomaround.catalog.Venue
 import com.roomaround.catalog.VenueId
-import com.roomaround.member.Member
+import com.roomaround.catalog.VenueInput
+import com.roomaround.catalog.VerifiedSource
+import com.roomaround.community.Community
+import com.roomaround.community.PostDraft
 import com.roomaround.member.MemberId
 import com.roomaround.member.MemberTestSessions
+import com.roomaround.member.PublicMemberProfile
+import com.roomaround.member.PublicMemberProfiles
 import com.roomaround.party.BookingRequest
 import com.roomaround.party.Bookings
 import com.roomaround.party.Invitations
 import com.roomaround.party.Parties
-import com.roomaround.party.PartyFilters
 import com.roomaround.party.PartyId
 import com.roomaround.party.Reply
+import com.roomaround.play.Performance
+import com.roomaround.play.PlayRecords
+import com.roomaround.view.internal.PartyHttpApi
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
 import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpMethod
 import org.springframework.jdbc.core.JdbcTemplate
@@ -45,7 +61,6 @@ import java.util.UUID
 @Import(TestcontainersConfiguration::class, MemberTestSessions::class, PartyHttpProviders::class)
 @SpringBootTest(
     properties = [
-        "roomaround.party.http-enabled=true",
         "springdoc.api-docs.enabled=true",
         "springdoc.swagger-ui.enabled=true",
     ],
@@ -64,13 +79,37 @@ internal class PartyHttpTest {
 
     @Autowired private lateinit var bookings: Bookings
 
+    @Autowired private lateinit var community: Community
+
+    @Autowired private lateinit var records: PlayRecords
+
     @Autowired private lateinit var parties: Parties
 
     @Autowired private lateinit var catalog: Catalog
 
+    @Autowired private lateinit var ingestion: CatalogIngestion
+
     @Autowired private lateinit var profiles: TestPartyProfiles
 
     @Autowired private lateinit var transactions: PlatformTransactionManager
+
+    @BeforeEach
+    fun prepareCatalog() {
+        verifiedCatalog(8)
+    }
+
+    private fun verifiedCatalog(capacity: Int) {
+        val source = VerifiedSource("https://example.org/verified", Instant.EPOCH)
+        val venue = Venue(VenueId(UUID.nameUUIDFromBytes("party-http-venue".toByteArray())), "검증 지점", "SEOUL-MAPO")
+        val theme = Theme(ThemeId(UUID.nameUUIDFromBytes("party-http-theme".toByteArray())), venue.id, "검증 테마")
+        ingestion.upsert(
+            CatalogBatch(
+                listOf(RegionInput("SEOUL-MAPO", "마포")),
+                listOf(VenueInput(venue, "마포", source)),
+                listOf(ThemeInput(theme, 1..capacity, source, setOf("추리"), "보통")),
+            ),
+        )
+    }
 
     private fun member(): MemberId =
         MemberId(
@@ -137,13 +176,20 @@ internal class PartyHttpTest {
         val actor = member()
         val token = sessions.accessToken(actor.value)
         val body = input(1)
+        db.update(
+            "update member_account set nickname=?,avatar=? where id=?",
+            " 이전 이름 ",
+            "https://example.org/avatar",
+            actor.value,
+        )
         val created = create(token, body)
         val id = created["party"]["id"].asString()
         assertEquals(actor.value.toString(), created["party"]["ownerId"].asString())
         assertEquals("READY", created["party"]["stage"].asString())
         assertEquals("OWNER", created["myRole"].asString())
         assertTrue(created["booking"].isNull)
-        assertTrue(created["members"][0]["avatarUrl"].isNull)
+        assertEquals(" 이전 이름 ", created["members"][0]["nickname"].asString())
+        assertEquals("https://example.org/avatar", created["members"][0]["avatarUrl"].asString())
         val path = "$PARTIES/$id"
         val invalidEdits =
             listOf(
@@ -307,8 +353,20 @@ internal class PartyHttpTest {
         val completed = call(HttpMethod.GET, path, token, 200)
         assertTrue(completed["canReview"].asBoolean())
         assertTrue(completed["needsReview"].asBoolean())
-        val guestView = call(HttpMethod.GET, path, sessions.accessToken(guest.value), 200)
+        val guestToken = sessions.accessToken(guest.value)
+        val guestView = call(HttpMethod.GET, path, guestToken, 200)
         assertTrue(!guestView["canReview"].asBoolean())
+        community.publish(owner, PostDraft(UUID.randomUUID(), "후기", "본문", 9), booking.ref)
+        records.record(owner, booking.ref, Performance(100, 50, 0))
+        val reviewed = call(HttpMethod.GET, path, token, 200)
+        assertTrue(reviewed["hasRecord"].asBoolean())
+        assertTrue(!reviewed["needsReview"].asBoolean())
+        val myCard = call(HttpMethod.GET, MINE, token, 200)["items"][0]
+        assertEquals("NONE", myCard["nextAction"].asString())
+        bookings.confirmCompletion(booking.ref, guest)
+        val otherCard = call(HttpMethod.GET, MINE, guestToken, 200)["items"][0]
+        assertEquals("REVIEW", otherCard["nextAction"].asString())
+        assertTrue(!call(HttpMethod.GET, path, guestToken, 200)["hasRecord"].asBoolean())
     }
 
     @Test
@@ -353,6 +411,42 @@ internal class PartyHttpTest {
     }
 
     @Test
+    fun `실제 검증 테마의 정원 상한 변경과 원본 재시도를 구분한다`() {
+        val token = sessions.accessToken(member().value)
+        val body = input(8)
+        val created = create(token, body)
+        verifiedCatalog(4)
+        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(5))["code"].asString())
+        assertEquals(created, create(token, body))
+        val themeId = UUID.nameUUIDFromBytes("party-http-theme".toByteArray())
+        db.update("update theme set source_url=null,verified_at=null where id=?", themeId)
+        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(1))["code"].asString())
+        assertEquals(created, create(token, body))
+    }
+
+    @Test
+    fun `비활성 참여자의 공개 프로필을 제외하고 실제 인원을 유지한다`() {
+        val owner = member()
+        val other = member()
+        val ownerToken = sessions.accessToken(owner.value)
+        val otherToken = sessions.accessToken(other.value)
+        val created = create(ownerToken)
+        val id = PartyId(UUID.fromString(created["party"]["id"].asString()))
+        val path = "$PARTIES/${id.value}"
+        invitations.answer(other, invitations.invite(id, owner, other).id, Reply.ACCEPTED)
+        db.update("update member_account set auth_status='BLOCKED' where id=?", owner.value)
+        val detail = call(HttpMethod.GET, path, otherToken, 200)
+        assertEquals(2, detail["party"]["memberCount"].asInt())
+        assertEquals(owner.value.toString(), detail["party"]["ownerId"].asString())
+        assertEquals(1, detail["members"].size())
+        assertEquals(other.value.toString(), detail["members"][0]["id"].asString())
+        val card = call(HttpMethod.GET, MINE, otherToken, 200)["items"][0]
+        assertEquals(2, card["memberCount"].asInt())
+        assertEquals(1, card["memberPreview"].size())
+        assertEquals(other.value.toString(), card["memberPreview"][0]["id"].asString())
+    }
+
+    @Test
     fun `HTTP 활성화 환경의 실제 OpenAPI를 추출한다`() {
         val response = mvc.perform(request(HttpMethod.GET, "/v3/api-docs")).andReturn().response
         assertEquals(200, response.status)
@@ -375,17 +469,33 @@ internal class PartyHttpTest {
 @TestConfiguration(proxyBeanMethods = false)
 internal class PartyHttpProviders {
     @Bean
-    fun partyHttpTestFilters() = PartyFilterSource { PartyFilters(8, setOf("SEOUL-MAPO")) }
-
-    @Bean
-    fun partyHttpTestProfiles() = TestPartyProfiles()
+    @Primary
+    fun partyHttpTestProfiles(
+        @Qualifier("postgresPublicMemberProfiles") provider: PublicMemberProfiles,
+    ) = TestPartyProfiles(provider)
 }
 
-internal class TestPartyProfiles : PartyProfiles {
+// 기본 요청은 실제 DB 제공자에게 위임하고 롤백·잠금 시험에서만 조회 직전 동작을 제어한다.
+internal class TestPartyProfiles(
+    private val provider: PublicMemberProfiles,
+) : PublicMemberProfiles {
     var onRead: () -> Unit = {}
 
-    override fun find(ids: Set<MemberId>): Map<MemberId, Member> {
+    override fun findAll(ids: Set<MemberId>): Map<MemberId, PublicMemberProfile> {
         onRead()
-        return ids.associateWith { Member(it, "참여자") }
+        return provider.findAll(ids)
+    }
+}
+
+internal class PartyHttpActivationTest {
+    @Test
+    fun `자동 이행을 끈 환경에서는 명시 활성화 없이 HTTP 빈을 등록하지 않는다`() {
+        ApplicationContextRunner()
+            .withUserConfiguration(PartyHttpApi::class.java)
+            .withPropertyValues("spring.flyway.enabled=false")
+            .run { context ->
+                assertNull(context.startupFailure)
+                assertTrue(context.getBeansOfType(PartyHttpApi::class.java).isEmpty())
+            }
     }
 }

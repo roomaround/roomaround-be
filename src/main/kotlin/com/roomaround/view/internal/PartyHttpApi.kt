@@ -7,19 +7,21 @@ import com.roomaround.api.CursorPages
 import com.roomaround.api.CursorPosition
 import com.roomaround.api.CursorRequest
 import com.roomaround.api.CursorScope
+import com.roomaround.catalog.CatalogFilterProvider
 import com.roomaround.member.MemberId
+import com.roomaround.member.PublicMemberProfiles
 import com.roomaround.party.CandidateConfirmationRequired
 import com.roomaround.party.InvalidCapacity
 import com.roomaround.party.InvalidRegion
 import com.roomaround.party.InvalidSchedule
 import com.roomaround.party.OwnerRequired
 import com.roomaround.party.PartyConflict
+import com.roomaround.party.PartyFilters
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyManagement
 import com.roomaround.party.PartyMissing
 import com.roomaround.party.PartyStage
 import com.roomaround.view.PartyCursorInvalid
-import com.roomaround.view.PartyFilterSource
 import com.roomaround.view.PartyPosition
 import com.roomaround.view.PartyProfiles
 import com.roomaround.view.PartyScreens
@@ -29,7 +31,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.validation.Valid
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -48,17 +50,22 @@ import java.net.URI
 import java.time.Instant
 import java.util.UUID
 
-@ConditionalOnProperty(name = ["roomaround.party.http-enabled"], havingValue = "true")
+@ConditionalOnExpression("\${roomaround.party.http-enabled:\${spring.flyway.enabled:true}}")
 @RestController
 @RequestMapping("/api/v1", produces = ["application/json"])
 @SecurityRequirement(name = "serviceToken")
 internal class PartyHttpApi(
     private val management: PartyManagement,
     private val screens: PartyScreens,
-    private val profiles: PartyProfiles,
-    private val filters: PartyFilterSource,
+    profiles: PublicMemberProfiles,
+    private val filters: CatalogFilterProvider,
     private val cursors: CursorPages,
 ) {
+    private val partyProfiles = PartyProfiles(profiles::findAll)
+
+    private fun currentFilters(): PartyFilters =
+        filters.filters().let { PartyFilters(it.maxCapacity, it.regions.map { region -> region.code }.toSet()) }
+
     @Operation(operationId = "createParty", summary = "파티 만들기")
     @ApiResponse(responseCode = "201", description = "생성 완료", useReturnTypeSchema = true)
     @PostMapping("/parties", consumes = ["application/json"])
@@ -68,8 +75,8 @@ internal class PartyHttpApi(
         @RequestBody body: PartyInput,
     ): ResponseEntity<PartyDetailResponse> {
         val actor = actor(principal)
-        val id = management.create(actor, body.requestId, body.conditions(), filters.current())
-        val response = screens.detail(actor, id, profiles).response()
+        val id = management.create(actor, body.requestId, body.conditions(), currentFilters())
+        val response = screens.detail(actor, id, partyProfiles).response()
         return ResponseEntity.created(URI.create("/api/v1/parties/${id.value}")).body(response)
     }
 
@@ -90,7 +97,9 @@ internal class PartyHttpApi(
             cursors.page(
                 CursorRequest(scope, cursor, limit),
                 authorize = {},
-                fetch = { after, size -> screens.mine(actor, profiles, size, after?.partyPosition(), stage).items },
+                fetch = { after, size ->
+                    screens.mine(actor, partyProfiles, size, after?.partyPosition(), stage).items
+                },
                 position = { it.position.cursorPosition() },
             )
         return PartyCardPage(page.items.map { it.response() }, page.nextCursor)
@@ -102,7 +111,7 @@ internal class PartyHttpApi(
     fun detail(
         @Parameter(hidden = true) @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal?,
         @PathVariable partyId: UUID,
-    ): PartyDetailResponse = screens.detail(actor(principal), PartyId(partyId), profiles).response()
+    ): PartyDetailResponse = screens.detail(actor(principal), PartyId(partyId), partyProfiles).response()
 
     @Operation(operationId = "editParty", summary = "파티 조건과 일정 변경")
     @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
@@ -115,8 +124,8 @@ internal class PartyHttpApi(
     ): PartyDetailResponse {
         val actor = actor(principal)
         val id = PartyId(partyId)
-        management.edit(id, actor, body.conditions(), filters.current(), body.confirmedRound())
-        return screens.detail(actor, id, profiles).response()
+        management.edit(id, actor, body.conditions(), currentFilters(), body.confirmedRound())
+        return screens.detail(actor, id, partyProfiles).response()
     }
 
     @ExceptionHandler(

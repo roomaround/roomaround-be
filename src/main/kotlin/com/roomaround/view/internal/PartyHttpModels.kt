@@ -2,7 +2,7 @@
 package com.roomaround.view.internal
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.roomaround.member.Member
+import com.roomaround.member.PublicMemberProfile
 import com.roomaround.party.Booking
 import com.roomaround.party.PartyConditions
 import com.roomaround.party.PartyCriteria
@@ -96,7 +96,7 @@ internal data class PersonResponse(
     @field:Schema(types = ["string", "null"], format = "uri") val avatarUrl: String?,
 )
 
-private fun Member.response() = PersonResponse(id.value, nickname, avatar)
+private fun PublicMemberProfile.response() = PersonResponse(id, nickname, avatarUrl)
 
 @Schema(name = "PartyCard", requiredProperties = ["expectedAt", "voteProgress"])
 internal data class PartyCardResponse(
