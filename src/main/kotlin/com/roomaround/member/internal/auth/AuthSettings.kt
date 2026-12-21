@@ -4,6 +4,7 @@ package com.roomaround.member.internal.auth
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpStatus
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -19,16 +20,30 @@ internal class AuthSettings(
     val apple: AppleSettings = AppleSettings(),
     val termsVersion: String = "",
     val privacyVersion: String = "",
+    val policyPublications: List<Policy> = emptyList(),
 ) {
+    private val publications = policyPublications.associateBy { it.policy to it.version }
+
+    init {
+        require(publications.size == policyPublications.size) { "중복 약관 게시본을 확인하세요." }
+    }
+
     fun audience(client: StartLogin): String {
         require(client.provider != Provider.APPLE || client.platform == Platform.IOS)
         val key = client.provider.name.lowercase() + "-" + client.platform.name.lowercase()
         return clients[key]?.takeIf { it.isNotBlank() } ?: unavailable()
     }
 
-    fun requirePolicy() {
-        if (termsVersion.isBlank() || privacyVersion.isBlank()) unavailable()
+    fun latestPolicies(): Policies {
+        val terms = publications[PolicyKind.TERMS to termsVersion] ?: unavailable()
+        val privacy = publications[PolicyKind.PRIVACY to privacyVersion] ?: unavailable()
+        return Policies(listOf(terms, privacy))
     }
+
+    fun policyVersion(
+        policy: PolicyKind,
+        version: String,
+    ): Policy = publications[policy to version] ?: throw AuthFailure(HttpStatus.NOT_FOUND.value(), "NOT_FOUND")
 }
 
 internal class AppleSettings(
