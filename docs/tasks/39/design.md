@@ -15,3 +15,19 @@ PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회�
 프로필은 PartyProfiles로 필요한 ID만 일괄 요청한다. PartyFilters에는 서버가 확인한 지역 코드와 최대 정원을 넣어야 한다. 생성 및 수정 입력에서 이 값을 신뢰하지 않는다. 두 조회 모두 실제 제공자 연결이 남아 있다.
 
 현재 목록은 참여 파티를 메모리에서 정렬하고 해당 단계에서 후기 작성이 가능한 파티마다 Community.reviewed를 호출한다. 상세는 작성 가능 시 PlayRecords.list로 본인 기록을 읽는다. 대량 조회를 줄이려면 두 모듈의 공개 API에 후기 일괄 조회와 파티별 기록 존재 확인이 필요하다.
+
+## HTTP 통합 결정
+
+`PartyHttpApi`는 생성(201, Location), 내 목록, 상세, 수정(200)을 제공한다. 기존 opaque-token 인증 주체의 ID만 파티 명령과 조회에 전달한다. 공통 ApiProblem 형식과 CursorPages를 재사용한다. 커서 scope에 회원 ID, 단계와 정렬을 결합하고 마지막 카드의 할 일 유무, 일정, 생성 시각과 ID를 서명한다. 기존 경계가 바뀌었거나 다른 회원·단계에서 사용하면 INVALID_CURSOR를 반환한다.
+
+생성과 수정은 응답 구성까지 한 쓰기 트랜잭션으로 묶는다. 기존 생성 키 재요청도 대상 파티 행을 잠그므로 예약, 후기, 기록을 포함한 관련 쓰기가 응답 중 교차하지 않는다. 일반 목록·상세는 기존 REPEATABLE READ를 사용한다. 프로필 제공자는 동일 DB 트랜잭션에 참여하는 읽기 전용 조회여야 한다. 정수와 불리언 역직렬화는 해당 HTTP 요청 필드에만 엄격하게 적용하고 PostgreSQL에서 저장할 수 없는 NUL 문자를 사전에 거절한다. 다른 공통 HTTP 설정은 변경하지 않았다.
+
+수정의 invalidateCandidates가 true이면 confirmedRoundId에 화면에서 확인한 roundId를 반드시 제출한다. false이면 confirmedRoundId는 생략하거나 null로 보낸다. 확인하지 않은 새 회차를 삭제하는 경쟁 조건을 막기 위한 추가 필드다. 회차가 불일치하면 CONFIRM_INVALIDATION을 반환하고 최신 상세를 새로 읽어 사용자에게 다시 확인받는다. 기존 false 요청과 응답 형식은 유지한다.
+
+`roomaround.party.http-enabled=true`는 V7과 실제 `PartyProfiles`, `PartyFilterSource` 빈을 준비한 환경에서 설정한다. 기본값에서는 네 경로를 등록하지 않는다. 이 설정은 기존 공유 V6 환경과 실제 제공자 부재를 고려한 활성화 조건이다. 활성화 환경에서 두 실제 제공자를 반드시 주입해야 하며 테스트 대역은 테스트 소스에만 존재한다. 2026-12-22 최신 develop 17fb804b6eb7adcaad24097d6266edfbd9b8d6f3에 병합된 #35의 Profiles는 member.internal.auth 내부 빈이다. Members에는 회원 ID별 조회가 여전히 없으며 Catalog에도 지역 목록 및 정원 상한을 가져오는 공개 연산이 없다.
+
+## 공통 모바일 명세 반영 근거
+
+2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README 임시 사본으로 검증했다. 적용 시 myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 당시 기준 구현 16개, 설계 75개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V7 및 제공자 조건을 기록하고 로컬 Swagger 링크를 사용한다.
+
+공통 YAML을 반영하는 별도 승인 작업에서 최신 상태의 구현 개수를 다시 계산하고, 실제 변경된 YAML을 포함한 커밋 SHA가 확정되면 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 갱신한다. 이번 임시 사본에서는 기존 게시 SHA를 유지하고 실제 Swagger UI 및 OpenAPI 경로를 시험했다.
