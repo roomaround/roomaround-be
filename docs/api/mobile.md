@@ -1,19 +1,19 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F00cd019d889f67dce86ec93dc2e974044aea8b60%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/00cd019d889f67dce86ec93dc2e974044aea8b60/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F92c1663a5e6b3707b7a25622560317699bb7f53d%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/92c1663a5e6b3707b7a25622560317699bb7f53d/docs/api/mobile.yaml)
 
 **2026-12-22 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
 | 표시 | 범위 | FE 작업 |
 | --- | --- | --- |
-| 구현 18개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회, 프로필 변경, 프로필용 닉네임 확인, 공개 프로필 조회, 내 취향 조회와 전체 저장, 파티 생성·내 목록·상세·조건 수정 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
-| 설계 73개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
+| 구현 21개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회, 프로필 변경, 프로필용 닉네임 확인, 공개 프로필 조회, 내 취향 조회와 전체 저장, 카탈로그 필터, 테마 검색, 테마 상세, 파티 생성·내 목록·상세·조건 수정 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
+| 설계 70개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
 
 모든 경로에 `/api/v1`이 포함되어 있습니다. 도구에 원본을 가져올 때 접두사를 중복해서 붙이지 마세요. `operationId`는 작업 식별자이고 `x-status`는 `develop` 또는 `design`입니다. 구현 표시는 배포 여부를 보장하지 않습니다.
 
 ## 이전 초안에서 바뀐 호출
 
-이번 문서는 `1.0.0-draft.6`입니다. 파티 생성, 내 목록, 상세와 조건 수정을 구현했습니다. 내 취향 조회와 전체 저장을 구현했습니다. 두 호출은 서비스 접근 토큰이 필요하고, 비활성 회원 및 무효 토큰은 401로 처리하고 두 호출의 기존 403 모의 응답을 제거합니다. 프로필 변경, 프로필용 닉네임 확인과 공개 조회를 구현했습니다. 세 호출 모두 서비스 접근 토큰이 필요합니다. 모의 응답에서 세 호출의 403을 제거하고 공개 대상에 접근할 수 없을 때는 404로 처리하세요. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
+이번 문서는 `1.0.0-draft.7`입니다. 파티 생성, 내 목록, 상세와 조건 수정을 구현했습니다. 카탈로그 필터, 테마 검색과 상세 조회를 구현했습니다. 토큰은 선택이며 잘못된 토큰은 401입니다. 테마 탐색은 개발 DB V7 이행 승인과 서버 배포가 완료된 환경에서 호출할 수 있습니다. 필터의 maxCapacity는 필수 nullable, 상세의 venue.sourceUrl과 venue.verifiedAt은 지점 출처입니다. 내 취향 조회와 전체 저장을 구현했습니다. 두 호출은 서비스 접근 토큰이 필요하고, 비활성 회원 및 무효 토큰은 401로 처리하고 두 호출의 기존 403 모의 응답을 제거합니다. 프로필 변경, 프로필용 닉네임 확인과 공개 조회를 구현했습니다. 세 호출 모두 서비스 접근 토큰이 필요합니다. 모의 응답에서 세 호출의 403을 제거하고 공개 대상에 접근할 수 없을 때는 404로 처리하세요. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
 
 | 이전 작업 | 새 요청 | 화면에서 확인할 동작 |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | 홈과 내 파티 | `home.parties[]`, `myParties.items[]`의 `memberPreview`는 활성 공개 프로필 최대 3명이며 활성 방장을 포함합니다. 실제 참여 인원은 `memberCount`, 상세에서 공개 가능한 참여자 명단은 `members`입니다. 비활성 회원이 있으면 명단 길이와 인원이 다를 수 있습니다. | 카드마다 파티 상세를 조회하지 않습니다. 배지도 홈에서는 `unreadCount`를 사용합니다. |
 | 투표 | 카드와 `getParty.party`, 회차 응답의 `voteProgress`에서 `votedCount`와 `eligibleCount`를 읽습니다. 투표를 시작하지 않은 회차는 null이며 마감 후에는 수치를 유지합니다. | 정원으로 참여율을 계산하지 않습니다. 진행 중에는 내 표만 보이고 `totals`는 null, `leaders`는 빈 배열입니다. |
-| 테마 상세 | `recentReviews.items`에 본문 없는 최신 공개 후기 최대 3건이 있습니다. 후기가 없으면 빈 배열입니다. | `recentReviews.nextCursor`가 있으면 같은 테마의 `themeReviews`에 cursor로 넘겨 이어 붙입니다. null이면 종료하고 로그인 상태가 바뀌면 처음부터 읽습니다. |
+| 테마 상세 | `recentReviews.items`에 활성 작성자의 작성일이 확인된 본문 없는 최신 공개 후기 최대 3건이 있습니다. 작성일 미확인 공개 후기는 별점과 후기 수에 포함되며 미리보기는 빈 배열일 수 있습니다. | `recentReviews.nextCursor`가 있으면 같은 테마의 `themeReviews`에 cursor로 넘겨 이어 붙이는 계약입니다. 더보기 API는 설계 상태이며 #54에서 연결합니다. null이면 종료하고 로그인 상태가 바뀌면 처음부터 읽습니다. |
 | 예약 | `party.expectedAt`은 파티 예정 시각, `booking.scheduledAt`은 확정 예약 시각입니다. | `booking`이 없으면 예약 버전이 필요한 작업을 진행하지 않습니다. 소요 시간 미상 시 시작 이후 본인이 종료를 확인합니다. |
 
 ## 먼저 연결할 화면
@@ -42,7 +42,7 @@
 | 프로필 편집 | `me` → `publicProfile` → `checkMyNickname` → `editMyProfile` | 내 사진은 `me.id`로 공개 프로필을 조회합니다. 닉네임을 바꿀 때만 확인합니다. |
 | 공개 프로필 | `publicProfile` | ID, 닉네임과 사진 URL만 표시합니다. 404이면 탈퇴 여부를 추측하지 않고 조회할 수 없다고 안내합니다. |
 | 취향 | `myPreferences` → `savePreferences` | 취향이 없으면 preferences는 null입니다. PUT은 네 필드를 전부 보내고 응답으로 화면을 갱신합니다. 지역 상관없음은 빈 배열로 돌아옵니다. 기존 비표준 공포도는 조회된 그대로 보낼 수 있습니다. 400 INVALID_REGION이면 지역을 다시 선택합니다. 열린 추천 후보와 투표는 유지됩니다. |
-| 홈과 테마 | `home` 또는 `catalogFilters` → `themes` → `themeDetail` | 게스트의 찜 상태는 null입니다. 로그인 후 중단했던 행동을 이어갑니다. |
+| 홈과 테마 | `home` 또는 `catalogFilters` → `themes` → `themeDetail` | 게스트의 찜 상태는 null입니다. 검증된 최대 인원이 없으면 maxCapacity는 null이며, 지역·장르 배열은 반복 키로 전달합니다. 로그인 후 중단했던 행동을 이어갑니다. |
 | 파티와 초대 | `createParty` → 필요 시 `inviteMember` 또는 `issueInviteLink` | 생성과 링크 참여 성공 시 반환된 PartyDetail로 진입합니다. 지명 초대는 `invitation`에서 파티명과 일정을 확인합니다. 링크는 미리보기 후 사용자가 직접 수락합니다. 로그인이 필요하면 먼저 링크를 보존합니다. |
 | 추천과 투표 | `recommendThemes` → `selectTheme` 또는 `startPoll` → `castVote` | 제출 성공 시 반환된 Round를 표시합니다. 응답 유실 시 roundDetail에서 myVote를 먼저 확인합니다. 후보 0개면 조건 변경, 1개면 방장 확정, 2~3개면 투표합니다. 동률은 방장이 결정하고 0표면 일정을 조정한 뒤 새 추천을 요청합니다. |
 | 예약 | `getParty` → `themeDetail` → 필요 시 `parseBooking` → `confirmBooking` | `selectedThemeId`로 테마를 조회해 `venue.id`를 `venueId`로 제출합니다. 실제 예약과 취소는 예약처에서 합니다. |
@@ -74,7 +74,7 @@
 - 생성마다 새로운 requestId를 발급하고 응답 유실 시 같은 원본 조건과 키로 재요청합니다. 같은 키의 정상 재시도는 기존 파티의 현재 상세와 Location을 반환합니다. 정원 1명은 READY입니다.
 - 지역과 정원은 검증된 카탈로그 필터를 기준으로 확인합니다. maxCapacity가 null이면 신규 생성과 추천 조건 변경이 불가합니다. 목록과 상세는 현재 참여자만 조회할 수 있고 비참여자에게 404가 반환됩니다.
 - 방장만 조건을 수정합니다. 후보 무효화가 필요할 때 상세의 roundId를 사용자에게 확인받아 제출합니다. 투표 진행 중, 동률 결정 전이나 예약 이후에는 추천 조건을 변경할 수 없습니다.
-- 네 파티 API의 공유 환경 활성화는 #37의 제공자 및 V7, #39의 V8 이행과 별도 승인 후에 가능합니다. 로컬 자동 Flyway 환경에서 검증할 수 있습니다.
+- 네 파티 API의 공유 환경 활성화는 V7과 V8 이행 및 별도 승인 후에 가능합니다. 로컬 자동 Flyway 환경에서 검증할 수 있습니다.
 
 ## 실패와 복구
 
