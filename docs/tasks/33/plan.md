@@ -19,11 +19,13 @@
 
 ## 검증 결과와 한계
 
-- `ra-dev build`: PostgreSQL Testcontainers를 사용한 전체 테스트 61건, ktlint, detekt와 패키징 성공. 기존 인증 테스트 18건 및 모듈 경계 검사도 통과했다.
+- `ra-dev build`: PostgreSQL Testcontainers를 사용한 전체 테스트 61건, ktlint, detekt와 패키징 성공. 인증 테스트 17건과 공통 오류 헤더 테스트 1건 및 모듈 경계 검사도 통과했다.
 - CursorPagesTest 5건: 기본 및 최대 limit, 마지막과 빈 페이지, 대상·조회 주체·필터·정렬 변경, 서명 변조, 빈 커서, 잘못된 키 및 재시작 후 동일 키 재사용을 확인했다.
 - CursorHttpTest 3건: 동일 시각의 51건과 새로 삽입한 2건의 배타적 정렬 키 조회, 제한 초과와 형식 오류, 400 INVALID_CURSOR, 인증 누락·만료·무효 401, 403 및 비공개 자원의 404, 요청 ID와 헤더를 확인했다.
 - `python3 -B scripts/test_check_docs.py`, `python3 -B scripts/check_docs.py`: 통과.
 - 모바일 YAML의 91개 operation 및 기존 실제 인증 HTTP 계약을 확인했다. 목록별 호출부 구현, CI, 공유 환경과 배포는 후속 작업에서 검증한다.
+
+- 독립 리뷰에서 지적된 테스트 모듈 간 내부 참조를 제거했다. 회원 모듈의 테스트 도우미가 접근 토큰을 제공하고 공통 오류 헤더는 API 모듈에서 검증한다.
 
 ## 회고
 

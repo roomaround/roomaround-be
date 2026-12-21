@@ -2,7 +2,7 @@
 package com.roomaround.api
 
 import com.roomaround.TestcontainersConfiguration
-import com.roomaround.member.internal.auth.Sessions
+import com.roomaround.member.MemberTestSessions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -30,7 +30,7 @@ import java.sql.Timestamp
 import java.time.Instant
 import java.util.UUID
 
-@Import(TestcontainersConfiguration::class, CursorTestApi::class)
+@Import(TestcontainersConfiguration::class, CursorTestApi::class, MemberTestSessions::class)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -41,12 +41,12 @@ internal class CursorHttpTest {
 
     @Autowired private lateinit var db: JdbcTemplate
 
-    @Autowired private lateinit var sessions: Sessions
+    @Autowired private lateinit var sessions: MemberTestSessions
 
     @Test
     fun `동일 시각과 새 항목의 삽입에도 다음 페이지에서 기존 항목을 반복하지 않는다`() {
         val member = member()
-        val token = sessions.issue(member).accessToken
+        val token = sessions.accessToken(member)
         val time = Instant.parse("2026-12-21T00:00:00Z")
         (1..51).forEach { record(member, it, time) }
         val first = list(member, token)
@@ -70,8 +70,8 @@ internal class CursorHttpTest {
     fun `잘못된 커서와 바뀐 필터를 400으로 반환하고 비공개 대상은 404로 숨긴다`() {
         val owner = member()
         val other = member()
-        val ownerToken = sessions.issue(owner).accessToken
-        val otherToken = sessions.issue(other).accessToken
+        val ownerToken = sessions.accessToken(owner)
+        val otherToken = sessions.accessToken(other)
         record(owner, 1, Instant.EPOCH)
         record(owner, 2, Instant.EPOCH)
         val cursor = list(owner, ownerToken, limit = 1)["nextCursor"].asString()
@@ -102,8 +102,8 @@ internal class CursorHttpTest {
         db.update("insert into party(id,owner_id,capacity) values (?,?,2)", party, owner)
         db.update("insert into participant(party_id,member_id) values (?,?),(?,?)", party, owner, party, participant)
         val path = "/api/v1/test/parties/$party/owner"
-        val token = sessions.issue(participant).accessToken
-        val outsiderToken = sessions.issue(outsider).accessToken
+        val token = sessions.accessToken(participant)
+        val outsiderToken = sessions.accessToken(outsider)
         val forbidden = problem(path, token, 403, "FORBIDDEN")
         val hidden = problem(path, outsiderToken, 404, "NOT_FOUND")
         val missing = problem(path, null, 401, "AUTH_REQUIRED")

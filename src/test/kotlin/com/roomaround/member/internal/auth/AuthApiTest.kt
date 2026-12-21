@@ -2,7 +2,6 @@
 package com.roomaround.member.internal.auth
 
 import com.roomaround.TestcontainersConfiguration
-import com.roomaround.api.internal.ApiErrors
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -10,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
-import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
@@ -259,15 +257,6 @@ internal class AuthApiTest {
         assertEquals("INVALID_SIGNUP", post("signup", input, BAD)["code"].asString())
         val sql = "select count(*) from member_account where nickname=?"
         assertEquals(0, db.queryForObject(sql, Int::class.java, subject))
-    }
-
-    @Test
-    fun `컨트롤러에서도 인증 실패와 요청 제한의 복구 헤더를 제공한다`() {
-        val handler = ApiErrors()
-        val denied = handler.failure(AuthFailure(HttpStatus.UNAUTHORIZED.value(), "INVALID_TOKEN"))
-        assertEquals("Bearer error=\"invalid_token\"", denied.headers.getFirst("WWW-Authenticate"))
-        val limited = handler.failure(AuthFailure(LIMITED, "RATE_LIMITED"))
-        assertEquals("60", limited.headers.getFirst("Retry-After"))
     }
 
     @Test
