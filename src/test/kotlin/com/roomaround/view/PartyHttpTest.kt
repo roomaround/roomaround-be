@@ -247,7 +247,10 @@ internal class PartyHttpTest {
             )
         }
         val tooLate = body + ("expectedAt" to "+584556019-04-03T14:25:52Z")
-        assertEquals("INVALID_SCHEDULE", call(HttpMethod.POST, PARTIES, token, 400, tooLate)["code"].asString())
+        assertEquals(
+            "INVALID_SCHEDULE",
+            call(HttpMethod.POST, PARTIES, token, 400, tooLate + ("requestId" to UUID.randomUUID()))["code"].asString(),
+        )
         assertEquals("INVALID_SCHEDULE", call(HttpMethod.PUT, path, token, 400, editBody(tooLate))["code"].asString())
         val offset = editBody(body) + ("expectedAt" to "2100-01-02T09:00:00+09:00")
         val edited = call(HttpMethod.PUT, path, token, 200, offset)
