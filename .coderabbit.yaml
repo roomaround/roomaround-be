@@ -7,7 +7,7 @@ reviews:
     drafts: false
     base_branches:
       - '^main$'
-      - '^release/[1-9][0-9]*$'
+      - '^release/(be-)?[1-9][0-9]*$'
   path_instructions:
     - path: "src/main/kotlin/**/*.kt"
       instructions: "모듈 경계 위반, 권한 우회, 동시 요청으로 인한 중복 처리와 트랜잭션 범위를 확인하세요. 재현 조건과 영향을 함께 설명하세요."

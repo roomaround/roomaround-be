@@ -4,7 +4,7 @@
 
 Refs #{릴리즈 이슈 번호}
 
-`release/{이슈 번호}` → `main` · 예정 태그 `be-v{MAJOR}.{MINOR}.{PATCH}`
+`release/be-{이슈 번호}` → `main` · 예정 태그 `be-v{MAJOR}.{MINOR}.{PATCH}`
 
 <!-- 사용자에게 달라지는 동작과 기능 공개 조건을 적습니다. -->
 
