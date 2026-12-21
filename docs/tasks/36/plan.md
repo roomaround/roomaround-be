@@ -23,3 +23,23 @@ PostgreSQL 17에서 PreferencesServiceTest 4건과 ArchitectureTest 1건이 통�
 ## 회고와 호환성
 
 독립 리뷰에서 현재 범위의 결함은 발견되지 않았다. 기존 가입 경로는 정해진 공포도 외의 문자열도 저장할 수 있다. 예를 들어 매우 높음은 조회되지만 그대로 다시 저장하면 거절된다. HTTP 연동 때 기존 값 표시와 재선택 안내를 확인한다.
+
+## HTTP 연동 (2026-12-22)
+
+- [x] GET/PUT 및 서비스 토큰 인증, 공통 오류 응답을 연결했다.
+- [x] 실제 가입의 비표준 공포도는 본인에게 저장된 값으로 다시 요청할 때 허용한다. 이후 정규 값으로 바꾸면 이전 비표준 값은 거절한다.
+- [x] HTTP 테스트 5건, 서비스 테스트 5건, ArchitectureTest 1건, ktlintCheck와 detektCheck가 통과했다.
+- [x] 독립 리뷰에서 발견된 경합과 문자열 강제 변환을 수정했다. 회원 행을 잠근 뒤 이전 공포도를 읽어 같은 회원의 쓰기를 직렬화하며, PostgreSQL 잠금 대기 테스트로 확인했다. 입력 DTO에서 숫자와 불리언을 거절하는 HTTP 테스트도 통과했다. 리뷰어가 수정 사항을 재검토했다.
+- [x] 공유 명세의 임시 사본을 실제 springdoc으로 검사했다.
+- [ ] 공유 문서 예약 확보 후 최신 기준으로 반영하고 전체 검사 및 게시 승인을 확인한다.
+
+### 모바일 계약 적용 지침
+
+임시 사본은 워크스페이스 밖의 `/tmp/ra36-mobile.Dm4Ub3`에 있다. `mobile.patch`는 이 작업 시작 시점의 모바일 YAML, FE 가이드와 README 변경 초안이다. #35의 변경 이후에는 집계 및 버전, 링크를 최신 파일 기준으로 계산한다.
+
+- myPreferences와 savePreferences의 x-status를 develop으로, 요약을 구현으로 바꾼다. 가입에 사용되는 Taste와 동일한 필드 및 배열 제한을 가진 PreferenceInput 스키마를 추가하고 PUT의 입력 참조만 교체한다. 응답 PreferencesView는 기존 Taste/null 계약을 유지한다.
+- 지역 제한 없음이 빈 배열로 반환되는 점, 현재 저장된 비표준 공포도 재저장 조건과 전체 교체를 설명한다. E400InvalidRequestInvalidRegion의 INVALID_REQUEST 예시 errors는 실제 응답대로 빈 배열로 바꾼다.
+- 기존 91개 작업 중 구현 9개에서 11개, 설계 82개에서 80개로 바뀌는 것을 확인했다. #35 반영 이후 집계와 초안 버전, 기준일 및 FE 흐름을 함께 갱신한다.
+- 임시 Swagger 및 다운로드 링크의 MOBILE_YAML_COMMIT_SHA 표시는 최종 명세 커밋의 40자리 SHA를 넣는 자리다. 공유 링크 검증은 명세 반영 및 게시 이후 수행한다.
+
+`scripts/check_mobile_api.py <임시 mobile.yaml> --actual <preferences-api.json>` 결과는 91 operations, 11 compared, develop 11, design 80, examples 262, live_examples 78이다. 실제 springdoc은 PreferencesApiTest에서 추출했다. 서비스 범위의 기존 추천 후보 및 투표 보존 테스트도 다시 통과했다. 새 추천 생성의 취향 반영은 후속 추천 연동 검증이 필요하다.
