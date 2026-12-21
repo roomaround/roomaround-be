@@ -45,7 +45,7 @@ data class PartyConditions(
     ) {
         val failure =
             when {
-                expectedAt <= now -> InvalidSchedule()
+                expectedAt <= now || expectedAt > MAX_EXPECTED_AT -> InvalidSchedule()
                 capacity < minimum || filters.maxCapacity == null || capacity > filters.maxCapacity -> InvalidCapacity()
                 !filters.regions.containsAll(criteria.regions) -> InvalidRegion()
                 else -> null
@@ -56,6 +56,7 @@ data class PartyConditions(
     private companion object {
         const val MAX_NAME = 20
         const val MAX_INTRO = 60
+        val MAX_EXPECTED_AT: Instant = Instant.parse("9999-12-31T23:59:59.999999Z")
     }
 }
 
