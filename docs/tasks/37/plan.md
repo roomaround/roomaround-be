@@ -66,3 +66,14 @@ HTTP 단계는 ThemeDiscoveryApiTest 6건과 ThemeDiscoveryTest 6건, ThemeRanki
 - 실제 build/test-results/test/mobile-api.json과 모바일 명세를 대조해 전체 91개 연산, 구현 15개, 예시 269개 및 실제 계약 예시 108개를 검증했다. 모바일 검사 자체 테스트 24건, 문서 검사 자체 5건과 문서 검사, 릴리즈 검사 6건과 마이그레이션 검사 자체 3건을 통과했다. Compose 설정을 검증했다.
 - #36 PR #97은 별도 draft.5 변경을 가지고 있다. 이번 PR은 #35 병합 develop 기준 #37만 담는다. #36 병합 후 공통 YAML, FE 안내, Swagger 및 다운로드 링크의 최신 base 대조와 전체 계약 재검증이 필요하다.
 - 실제 공유 V7 승인과 개발·운영 배포 순서, 복구, 실 데이터 조회 성능, #54 더보기 HTTP 연결은 후속 범위다.
+
+
+## #36 병합 반영 검증
+
+- [x] 최신 develop 195e3a8386d856430ec54cf79ca664c6fa407059과 기존 PR #98을 통합했다.
+- [x] README, mobile.md, mobile.yaml의 충돌을 해결해 draft.6과 구현 17개, 설계 74개를 반영했다. #36과 #37의 예시 및 FE 안내를 보존하고 YAML 구조를 대조했다.
+- [x] 이전 #37의 V7 및 fixture, 공용 프로필·필터 제공자와 테스트 파일이 변경되지 않았음을 확인했다. #99의 공통 V7 blob과 일치하며 V8은 포함하지 않았다.
+- [x] 전체 격리 Gradle build에서 테스트 108건, ktlintCheck, detektCheck를 통과했다. 실제 springdoc에 전체 91개 연산, 구현 17개, 명세 예시 271개, 실제 계약 예시 124개를 대조했다.
+- [x] 로컬 PostgreSQL fixture V7 및 공유 V6 차단, 모바일 검사 자체 테스트 24건, 문서 검사 자체 5건 및 문서 검사, 릴리즈 검사 6건, 이행 검사 자체 3건, Compose 설정을 재검증했다.
+
+공유 V7 승인 및 실제 배포 순서는 후속 결정 범위다. 원격 CI와 병합 여부는 총괄이 확인한다.
