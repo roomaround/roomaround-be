@@ -6,6 +6,7 @@ import com.roomaround.member.Members
 import com.roomaround.member.Preferences
 import org.postgresql.util.PSQLException
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.core.OAuth2AuthenticatedPrincipal
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -14,6 +15,7 @@ import java.util.UUID
 @Service
 internal class PreferencesService(
     private val members: Members,
+    private val db: JdbcTemplate,
 ) {
     fun myPreferences(principal: OAuth2AuthenticatedPrincipal): Preferences? = members.preferences(principal.memberId())
 
@@ -23,13 +25,15 @@ internal class PreferencesService(
         input: PreferenceInput,
     ): Preferences {
         val member = principal.memberId()
-        val preferences = input.validated()
+        // 이전 공포도 확인과 전체 교체를 같은 회원의 다른 저장 요청과 직렬화한다.
+        db.queryForObject("select id from member_account where id=? for update", UUID::class.java, member.value)
+        val preferences = input.validated(members.preferences(member)?.fear)
         try {
             members.setPreferences(member, preferences)
         } catch (e: DataIntegrityViolationException) {
             val constraint = (e.mostSpecificCause as? PSQLException)?.serverErrorMessage?.constraint
             if (constraint != "preferred_region_region_code_fkey") throw e
-            throw IllegalArgumentException("INVALID_REGION", e)
+            throw InvalidPreferenceRegion(e)
         }
         return checkNotNull(members.preferences(member))
     }
@@ -39,3 +43,7 @@ internal class PreferencesService(
         return MemberId(UUID.fromString(subject))
     }
 }
+
+internal class InvalidPreferenceRegion(
+    cause: Throwable,
+) : IllegalArgumentException("INVALID_REGION", cause)

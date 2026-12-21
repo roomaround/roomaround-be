@@ -15,6 +15,7 @@ import com.roomaround.party.Invitations
 import com.roomaround.party.Parties
 import com.roomaround.party.PollResult
 import com.roomaround.party.Reply
+import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -25,10 +26,15 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection
 import org.springframework.context.annotation.Bean
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.security.oauth2.core.DefaultOAuth2AuthenticatedPrincipal
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 @SpringBootTest
 internal class PreferencesServiceTest {
@@ -51,6 +57,10 @@ internal class PreferencesServiceTest {
     @Autowired private lateinit var parties: Parties
 
     @Autowired private lateinit var invitations: Invitations
+
+    @Autowired private lateinit var db: JdbcTemplate
+
+    @Autowired private lateinit var manager: PlatformTransactionManager
 
     private val venue = Venue(VenueId(UUID.randomUUID()), "지점", "SEOUL-MAPO")
     private val input = PreferenceInput(listOf("추리"), listOf("보통"), "낮음", listOf(venue.region))
@@ -114,6 +124,35 @@ internal class PreferencesServiceTest {
             assertThrows<IllegalArgumentException> { service.savePreferences(me, invalid) }
         }
         assertNull(service.myPreferences(me))
+    }
+
+    @Test
+    fun `동시에 제출된 비표준 공포도는 정규 값으로 교체된 뒤 거절된다`() {
+        val me = member()
+        val principal = me.principal()
+        catalog.register(venue)
+        val legacy = input.copy(fear = "매우 높음")
+        members.setPreferences(me, Preferences(setOf("추리"), setOf("보통"), legacy.fear, setOf(venue.region)))
+        Executors.newSingleThreadExecutor().use { pool ->
+            val pending =
+                TransactionTemplate(manager).execute {
+                    service.savePreferences(principal, input)
+                    val submission =
+                        pool.submit<IllegalArgumentException> {
+                            assertThrows<IllegalArgumentException> { service.savePreferences(principal, legacy) }
+                        }
+                    await().pollInSameThread().atMost(5, TimeUnit.SECONDS).until {
+                        db.queryForObject(
+                            """select exists(select 1 from pg_locks
+                               where not granted and pg_backend_pid()=any(pg_blocking_pids(pid)))""",
+                            Boolean::class.java,
+                        ) == true
+                    }
+                    submission
+                }
+            checkNotNull(pending).get(5, TimeUnit.SECONDS)
+        }
+        assertEquals(input.fear, service.myPreferences(principal)?.fear)
     }
 
     @Test
