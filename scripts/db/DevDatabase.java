@@ -84,14 +84,15 @@ class DevDatabase {
     }
 
     static void verify(String mode, boolean fixture) throws Exception {
-        int target = 6;
+        int target = fixture ? 7 : 6;
         var flyway = Flyway.configure().dataSource(URL, USER, PASSWORD)
             .initSql("set lock_timeout='15s'; set statement_timeout='180s'")
             .defaultSchema(SCHEMA).schemas(SCHEMA).createSchemas(false).cleanDisabled(true)
             .validateMigrationNaming(true).locations("filesystem:src/main/resources/db/migration")
             .target(fixture && mode.equals("seed") ? "2" :
-                fixture && mode.equals("seed-v5") ? "5" : Integer.toString(target)).group(true).load();
-        if (fixture && Set.of("seed", "seed-v5").contains(mode)) {
+                fixture && mode.equals("seed-v5") ? "5" :
+                fixture && mode.equals("seed-v6") ? "6" : Integer.toString(target)).group(true).load();
+        if (fixture && Set.of("seed", "seed-v5", "seed-v6").contains(mode)) {
             flyway.migrate();
             return;
         }
@@ -116,7 +117,7 @@ class DevDatabase {
             return;
         }
         if (mode.equals("migrate") && applied < target) {
-            require("V6".equals(System.getenv("APPROVED_TARGET"))
+            require((fixture ? "V7" : "V6").equals(System.getenv("APPROVED_TARGET"))
                 && "confirmed".equals(System.getenv("RESTORE_POINT"))
                 && "stopped".equals(System.getenv("LEGACY_WRITERS")), "approval");
             flyway.migrate();
