@@ -19,6 +19,9 @@ import com.roomaround.member.Preferences
 import com.roomaround.notification.Inbox
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecords
+import com.roomaround.view.NextAction
+import com.roomaround.view.PartyProfiles
+import com.roomaround.view.PartyScreens
 import com.roomaround.view.PartyViews
 import org.awaitility.Awaitility.await
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -66,6 +69,21 @@ class DomainPersistenceTest {
 
     @Autowired private lateinit var manager: PlatformTransactionManager
 
+    @Autowired private lateinit var management: PartyManagement
+
+    @Autowired private lateinit var screens: PartyScreens
+
+    private val profiles = PartyProfiles { ids -> ids.associateWith { Member(it, "참여자") } }
+    private val filters = PartyFilters(8, setOf("SEOUL-MAPO"))
+    private val input =
+        PartyConditions(
+            "모임",
+            "소개",
+            2,
+            Instant.parse("2100-01-01T00:00:00Z"),
+            PartyCriteria(listOf("SEOUL-MAPO"), listOf("추리"), emptyList()),
+        )
+
     private val owner by lazy { member() }
     private val guest by lazy { member() }
     private val id by lazy { parties.create(owner, 2, Instant.parse("2100-01-01T00:00:00Z")) }
@@ -98,6 +116,31 @@ class DomainPersistenceTest {
             owner.value,
         )
         assertEquals(expected, members.preferences(owner))
+    }
+
+    @Test
+    fun `동시 생성과 수정 후 재전송은 원본에만 같은 파티를 반환한다`() {
+        val key = UUID.randomUUID()
+        val solo = input.copy(capacity = 1)
+        val creator = owner
+        val results = concurrently(listOf(key, key)) { management.create(creator, it, solo, filters) }
+        val created = results.map { it.getOrThrow() }.distinct().single()
+        val detail = screens.detail(owner, created, profiles)
+        assertEquals(PartyStage.READY, detail.card.stage)
+        assertEquals(NextAction.RECOMMEND, detail.card.nextAction)
+        assertNull(detail.snapshot.status.booking)
+        assertEquals(solo.criteria, detail.snapshot.criteria)
+        management.edit(created, owner, input, filters, null)
+        assertEquals(created, management.create(owner, key, solo, filters))
+        assertThrows<IllegalStateException> { management.create(owner, key, input, filters) }
+        assertEquals(
+            NextAction.INVITE,
+            screens
+                .mine(owner, profiles)
+                .items
+                .single()
+                .card.nextAction,
+        )
     }
 
     private fun join() {
@@ -287,6 +330,14 @@ class DomainPersistenceTest {
         val details = BookingDetails(venue.name, Instant.EPOCH, 2)
         val request = BookingRequest(round, venue.id, details.scheduledAt, 2, UUID.randomUUID())
         val ref = bookings.confirm(id, owner, request).ref
+        val before = screens.detail(owner, id, profiles)
+        assertEquals(
+            ref,
+            before.snapshot.status.booking
+                ?.ref,
+        )
+        assertEquals(VoteProgress(2, 2), before.card.voteProgress)
+        assertEquals(NextAction.CONFIRM_COMPLETION, before.card.nextAction)
         bookings.confirmCompletion(ref, owner)
         bookings.confirmCompletion(ref, guest)
         val draft = PostDraft(UUID.randomUUID(), "제목", "본문", 9)
@@ -304,6 +355,13 @@ class DomainPersistenceTest {
         records.record(owner, ref, performance)
         assertTrue(records.list(guest).isEmpty())
         assertEquals(details, records.list(owner).single().details)
+        val mine = screens.detail(owner, id, profiles)
+        assertTrue(mine.hasRecord)
+        assertFalse(mine.needsReview)
+        val other = screens.detail(guest, id, profiles)
+        assertFalse(other.hasRecord)
+        assertTrue(other.needsReview)
+        assertEquals(NextAction.REVIEW, other.card.nextAction)
         records.recordManual(guest, details, performance)
         assertNull(records.list(guest).single().party)
         community.comment(guest, post.id, "댓글")
