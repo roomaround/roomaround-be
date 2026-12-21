@@ -2,6 +2,8 @@
 package com.roomaround.member.internal.auth
 
 import com.roomaround.TestcontainersConfiguration
+import com.roomaround.member.Identity
+import com.roomaround.member.Members
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
@@ -14,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.time.Instant
@@ -33,6 +36,18 @@ import java.util.concurrent.TimeUnit
         "roomaround.auth.apple.key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
         "roomaround.auth.terms-version=v1",
         "roomaround.auth.privacy-version=v2",
+        "roomaround.auth.policy-publications[0].policy=TERMS",
+        "roomaround.auth.policy-publications[0].version=v1",
+        "roomaround.auth.policy-publications[0].effective-at=2026-12-01T00:00:00Z",
+        "roomaround.auth.policy-publications[0].url=https://example.org/terms/v1",
+        "roomaround.auth.policy-publications[1].policy=PRIVACY",
+        "roomaround.auth.policy-publications[1].version=v2",
+        "roomaround.auth.policy-publications[1].effective-at=2026-12-02T00:00:00Z",
+        "roomaround.auth.policy-publications[1].url=https://example.org/privacy/v2",
+        "roomaround.auth.policy-publications[2].policy=TERMS",
+        "roomaround.auth.policy-publications[2].version=v0",
+        "roomaround.auth.policy-publications[2].effective-at=2026-11-01T00:00:00Z",
+        "roomaround.auth.policy-publications[2].url=https://example.org/terms/v0",
     ],
 )
 @AutoConfigureMockMvc
@@ -44,6 +59,14 @@ internal class AuthApiTest {
     @Autowired private lateinit var db: JdbcTemplate
 
     @Autowired private lateinit var quota: AuthQuota
+
+    @Autowired private lateinit var settings: AuthSettings
+
+    @Autowired private lateinit var members: Members
+
+    @Autowired private lateinit var sessions: Sessions
+
+    @Autowired private lateinit var transactions: TransactionTemplate
 
     private var source = "127.0.0.1"
     private val subject = "M" + UUID.randomUUID().toString().take(13)
@@ -181,6 +204,100 @@ internal class AuthApiTest {
         post("signup", input, BAD)
         val other = signup(login(UUID.randomUUID().toString()))
         assertEquals("NICKNAME_TAKEN", post("signup", other, CONFLICT)["code"].asString())
+    }
+
+    @Test
+    fun `비회원은 현행 약관과 등록된 과거 버전을 읽고 없는 게시본과 잘못된 입력은 거절한다`() {
+        mvc.get("/api/v1/policies").andExpect {
+            status { isOk() }
+            jsonPath("$.items.length()") { value(2) }
+            jsonPath("$.items[0].policy") { value("TERMS") }
+            jsonPath("$.items[0].version") { value("v1") }
+            jsonPath("$.items[0].effectiveAt") { value("2026-12-01T00:00:00Z") }
+            jsonPath("$.items[0].url") { value("https://example.org/terms/v1") }
+            jsonPath("$.items[0].required") { value(true) }
+            jsonPath("$.items[1].policy") { value("PRIVACY") }
+            jsonPath("$.items[1].version") { value("v2") }
+            jsonPath("$.items[1].url") { value("https://example.org/privacy/v2") }
+            jsonPath("$.items[1].required") { value(true) }
+        }
+        mvc.get("/api/v1/policies/TERMS/versions/v0").andExpect {
+            status { isOk() }
+            jsonPath("$.version") { value("v0") }
+            jsonPath("$.url") { value("https://example.org/terms/v0") }
+            jsonPath("$.effectiveAt") { value("2026-11-01T00:00:00Z") }
+        }
+        listOf("TERMS/versions/v2", "PRIVACY/versions/v0", "MARKETING/versions/v1").forEach { path ->
+            mvc.get("/api/v1/policies/$path").andExpect {
+                status { isNotFound() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON) }
+                jsonPath("$.code") { value("NOT_FOUND") }
+            }
+        }
+        listOf("OTHER/versions/v1", "TERMS/versions/" + "v".repeat(65), "TERMS/versions/v 1").forEach { path ->
+            mvc.get("/api/v1/policies/$path").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_REQUEST") }
+            }
+        }
+        mvc.post("/api/v1/policies").andExpect { status { isUnauthorized() } }
+        mvc.get("/api/v1/policies/TERMS/versions/v1/private").andExpect { status { isUnauthorized() } }
+        mvc.get("/api/v1/members/me").andExpect { status { isUnauthorized() } }
+    }
+
+    @Test
+    fun `이전 로그인에서 받은 약관이 변경되면 다시 로그인하고 현행 게시본에 동의한다`() {
+        val oldSettings =
+            AuthSettings(
+                termsVersion = "v0",
+                privacyVersion = "v2",
+                policyPublications = settings.policyPublications,
+            )
+        val oldLogin =
+            checkNotNull(
+                transactions.execute {
+                    Signup(db, members, sessions, oldSettings).begin(Verified(Identity("google", subject), email))
+                },
+            )
+        val oldProgress = checkNotNull(oldLogin.signup)
+        val oldInput = signup(mapper.valueToTree(oldLogin))
+        val oldConsents = consents + ("termsVersion" to oldProgress.termsVersion)
+        mvc.get("/api/v1/policies/TERMS/versions/{version}", oldProgress.termsVersion).andExpect {
+            status { isOk() }
+            jsonPath("$.url") { value("https://example.org/terms/v0") }
+        }
+        val error = post("signup", oldInput + ("consents" to oldConsents), CONFLICT)
+        assertEquals("POLICY_CHANGED", error["code"].asString())
+        val count = "select count(*) from member_account where nickname=?"
+        assertEquals(0, db.queryForObject(count, Int::class.java, subject))
+
+        val current = login()
+        val progress = current["signup"]
+        assertEquals("v1", progress["termsVersion"].asString())
+        assertEquals("v2", progress["privacyVersion"].asString())
+        mvc.get("/api/v1/policies/TERMS/versions/{version}", progress["termsVersion"].asString()).andExpect {
+            status { isOk() }
+            jsonPath("$.url") { value("https://example.org/terms/v1") }
+        }
+        assertEquals("INVALID_SIGNUP", post("signup", oldInput, BAD)["code"].asString())
+        val tokens = post("signup", signup(current))
+        mvc.get("/api/v1/policies") { header("Authorization", "Bearer " + access(tokens)) }.andExpect {
+            status { isOk() }
+            jsonPath("$.items[0].version") { value("v1") }
+        }
+        val saved =
+            db.queryForList(
+                """select policy || ':' || version from consent
+                   join member_account on member_id=member_account.id where nickname=?""",
+                String::class.java,
+                subject,
+            )
+        assertEquals(setOf("terms:v1", "privacy:v2"), saved.toSet())
+        val active =
+            transactions.execute {
+                Signup(db, members, sessions, AuthSettings()).begin(Verified(Identity("google", subject), email))
+            }
+        assertEquals(NextStep.AUTHENTICATED, active.nextStep)
     }
 
     @Test
