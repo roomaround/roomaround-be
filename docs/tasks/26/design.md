@@ -4,7 +4,7 @@
 
 ## 기본 상태와 활성화 조건
 
-2026-12-21 현재 배포된 커밋은 없다. 기능은 기본적으로 꺼져 있다. 개발 DNS, [Caddy](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/10/design.md), [배포 역할](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/8/design.md), [설정 주입](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/9/design.md)과 [DB 이행](https://github.com/roomaround/roomaround-be/issues/24)을 먼저 완료한다. 실제 역할과 GitHub 설정, 활성화는 별도 승인 대상이다.
+2026-12-21 첫 개발 배포를 완료했다. 새 환경에서는 배포 기능이 기본적으로 꺼져 있다. 실제 배포 실행과 확인 시각은 [진행 기록](plan.md)을 참고한다. 개발 DNS, [Caddy](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/10/design.md), [배포 역할](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/8/design.md), [설정 주입](https://github.com/roomaround/roomaround-iac/blob/develop/docs/tasks/9/design.md)과 [DB 이행](https://github.com/roomaround/roomaround-be/issues/24)을 먼저 완료한다. 실제 역할과 GitHub 설정, 활성화는 별도 승인 대상이다.
 
 1. #24와 이 변경을 develop에 반영하고 이행 후 앱 권한을 검증한다. GitHub OIDC의 저장소 고유 ID 형식과 역할별 job_workflow_ref를 확인한다. PR과 다른 브랜치에서 역할 전환이 거부되는지 검사한다.
 2. 서버에서 /opt/roomaround에 관리자 소유 release.json을 두고 account, user, host, version, schema를 문자열로 지정한다. 값은 순서대로 승인 계정, 앱 DB 사용자, 개발 API 호스트명, SSM 설정 버전, DB 버전 5다. 배포 중 설정 버전을 함께 교체하지 않는다. 파일은 0600, 디렉터리는 관리자만 쓰게 한다. [워크플로와 같은 IaC 버전의 runtime.py](https://github.com/roomaround/roomaround-iac/blob/33e3f57960a6486bd09f05302b0bcb601281b25e/scripts/runtime.py)와 세 Compose 파일, 인증서와 Caddy 설정을 준비한다. [호스트 도구](../../../scripts/release.py)를 /usr/local/sbin/roomaround-deploy에 관리자 소유 0755로 설치한다. SSM Agent와 Docker, AWS CLI 및 ECR 읽기 권한을 확인한다.
