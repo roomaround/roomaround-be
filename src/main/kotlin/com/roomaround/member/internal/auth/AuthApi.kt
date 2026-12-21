@@ -1,6 +1,7 @@
 // 앱의 소셜 로그인, 가입 완료와 기기 세션 API를 제공한다.
 package com.roomaround.member.internal.auth
 
+import com.roomaround.api.ApiProblem
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema

@@ -8,6 +8,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import java.nio.file.Files
+import java.nio.file.Path
 
 @Import(TestcontainersConfiguration::class)
 @SpringBootTest(properties = ["springdoc.api-docs.enabled=true"])
@@ -25,11 +27,18 @@ class RoomaroundApplicationTests(
     }
 
     @Test
-    fun `OpenAPI 문서에 운영 엔드포인트를 포함하지 않는다`() {
-        mvc.get("/v3/api-docs").andExpect {
-            status { isOk() }
-            jsonPath("$.openapi") { isString() }
-            jsonPath("$.paths['/actuator/health']") { doesNotExist() }
-        }
+    fun `OpenAPI 문서를 추출하고 운영 엔드포인트를 제외한다`() {
+        val response =
+            mvc
+                .get("/v3/api-docs")
+                .andExpect {
+                    status { isOk() }
+                    jsonPath("$.openapi") { isString() }
+                    jsonPath("$.paths['/actuator/health']") { doesNotExist() }
+                }.andReturn()
+                .response
+        val output = Path.of("build", "test-results", "test", "mobile-api.json")
+        Files.createDirectories(output.parent)
+        Files.write(output, response.contentAsByteArray)
     }
 }
