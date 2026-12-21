@@ -30,23 +30,53 @@ db() { scripts/dev_db.sh "$1"; }
 reject() { if db "$1" 2>/dev/null; then echo "expected failure: $1"; exit 1; fi; }
 db seed
 sql -c 'revoke all on roomaround.flyway_schema_history from application'
-db check | grep -x 'applied=2 pending=3'
+db check | grep -x 'applied=2 pending=4'
 reject ready
 unset APPROVED_TARGET RESTORE_POINT LEGACY_WRITERS
 reject migrate
+export APPROVED_TARGET=V6 RESTORE_POINT=confirmed LEGACY_WRITERS=stopped
+reject shared-policy
+test "$(sql -c 'select count(*) from roomaround.flyway_schema_history')" = 2
 sql -c "insert into roomaround.member_account(id,nickname) values(gen_random_uuid(),'Same'),(gen_random_uuid(),'same')"
-export APPROVED_TARGET=V5 RESTORE_POINT=confirmed LEGACY_WRITERS=stopped
+export APPROVED_TARGET=V6 RESTORE_POINT=confirmed LEGACY_WRITERS=stopped
 reject migrate
 test "$(sql -c 'select count(*) from roomaround.flyway_schema_history')" = 2
 sql -c "delete from roomaround.member_account where nickname='same'"
-db migrate
+# V5 환경에서 기존 행을 만들고 권한과 이력 경계를 실제로 확인한다.
+db seed-v5
+db check | grep -x 'applied=5 pending=1'
+sql <<'SQL'
+insert into roomaround.region(code) values ('fixture-region');
+insert into roomaround.venue(id,name,region_code) values ('00000000-0000-4000-8000-000000000001','Fixture venue','fixture-region');
+insert into roomaround.theme(id,venue_id,name,duration_seconds) values
+ ('00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000001','Fixture theme',3600);
+SQL
+export APPROVED_TARGET=V5
+reject shared-policy
+reject migrate
+export APPROVED_TARGET=V6
+unset RESTORE_POINT
+reject shared-policy
+reject migrate
+export RESTORE_POINT=confirmed
+unset LEGACY_WRITERS
+reject shared-policy
+reject migrate
+export LEGACY_WRITERS=stopped
+test "$(sql -c 'select count(*) from roomaround.flyway_schema_history')" = 5
+db shared-policy
 db migrate
 db ready
+db check | grep -x 'applied=6 pending=0'
+db shared-policy
+test "$(sql -c "select count(*) from roomaround.theme where id='00000000-0000-4000-8000-000000000002' and name='Fixture theme' and duration_seconds=3600 and min_players is null and max_players is null and source_url is null and verified_at is null and genres='{}'")" = 1
+test "$(sql -c "select count(*) from roomaround.venue where id='00000000-0000-4000-8000-000000000001' and name='Fixture venue' and address is null and source_url is null")" = 1
+test "$(sql -c "select count(*) from roomaround.region where code='fixture-region' and name is null")" = 1
 FLYWAY_USER=application db app
 FLYWAY_USER=application reject migrate
 reject app
 test "$(sql -c "select count(*) from roomaround.member_account where auth_status='PENDING'")" = 1
-test "$(sql -c 'select count(*) from roomaround.flyway_schema_history where success')" = 5
+test "$(sql -c 'select count(*) from roomaround.flyway_schema_history where success')" = 6
 sql -c 'grant update(checksum) on roomaround.flyway_schema_history to application'
 FLYWAY_USER=application reject app
 sql -c 'revoke update(checksum) on roomaround.flyway_schema_history from application'

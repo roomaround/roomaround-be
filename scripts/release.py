@@ -70,7 +70,7 @@ def activate(config, release):
 
 def deploy(config, digest):
     require(re.fullmatch(DIGEST, digest) and re.fullmatch(HOST, config["host"]))
-    require(re.fullmatch("[0-9]{12}", config["account"]) and config["schema"] == "5")
+    require(re.fullmatch("[0-9]{12}", config["account"]) and config["schema"] == "6")
     registry = config["account"] + ".dkr.ecr.ap-northeast-2.amazonaws.com"
     previous_file = STATE / "last-good.json"
     previous = json.loads(previous_file.read_text()) if previous_file.exists() else None

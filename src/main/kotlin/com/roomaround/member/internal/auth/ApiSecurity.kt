@@ -45,6 +45,9 @@ internal class ApiSecurity(
                 it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 it.requestMatchers(HttpMethod.GET, "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                 it
+                    .requestMatchers(HttpMethod.GET, "/api/v1/policies", "/api/v1/policies/{policy}/versions/{version}")
+                    .permitAll()
+                it
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/attempts",
