@@ -1,9 +1,9 @@
 openapi: 3.1.1
 info:
   title: 방방곳곳 모바일 API
-  version: 1.0.0-draft.4
+  version: 1.0.0-draft.5
   description: |-
-    **총 91개   ·   develop 구현 12개   ·   설계 79개**
+    **총 91개   ·   develop 구현 14개   ·   설계 77개**
 
     2026-12-22 기준 모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -477,12 +477,12 @@ paths:
       tags:
       - 02 회원과 취향
       operationId: myPreferences
-      summary: '[설계] 내 취향 조회'
+      summary: '[구현] 내 취향 조회'
       description: |-
-        가입 후 건너뛴 경우 preferences는 null입니다.
+        가입 후 건너뛴 경우 preferences는 null입니다. 지역 제한 없음은 빈 배열로 반환합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -508,20 +508,18 @@ paths:
                       - SEOUL-MAPO
         '401':
           $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
-        '403':
-          $ref: '#/components/responses/E403Forbidden'
         '500':
           $ref: '#/components/responses/E500InternalError'
     put:
       tags:
       - 02 회원과 취향
       operationId: savePreferences
-      summary: '[설계] 취향 전체 저장'
+      summary: '[구현] 취향 전체 저장'
       description: |-
-        선택 항목 전체를 보냅니다. 새 추천에만 반영하며 이미 열린 투표는 유지합니다.
+        선택 항목 전체를 보내 새 추천 계산에서 사용할 취향을 저장합니다. 이미 열린 추천 후보와 투표는 유지합니다. 지역 제한 없음은 빈 배열로 반환합니다. 기존 비표준 공포도는 조회된 값 그대로 재저장할 수 있습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -529,21 +527,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PreferencesView'
-              example:
-                preferences:
-                  genres:
-                  - 추리
-                  difficulties:
-                  - 보통
-                  fear: 낮음
-                  regions:
-                  - SEOUL-MAPO
+              examples:
+                selected:
+                  summary: 개별 선택 저장
+                  value:
+                    preferences:
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                      fear: 낮음
+                      regions:
+                      - SEOUL-MAPO
+                unrestricted:
+                  summary: 지역 제한 없음 저장
+                  value:
+                    preferences:
+                      genres:
+                      - 상관없음
+                      difficulties: []
+                      fear: 상관없음
+                      regions: []
         '400':
           $ref: '#/components/responses/E400InvalidRequestInvalidRegion'
         '401':
           $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
-        '403':
-          $ref: '#/components/responses/E403Forbidden'
         '500':
           $ref: '#/components/responses/E500InternalError'
       requestBody:
@@ -551,15 +559,27 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Taste'
-            example:
-              genres:
-              - 추리
-              difficulties:
-              - 보통
-              fear: 낮음
-              regions:
-              - SEOUL-MAPO
+              $ref: '#/components/schemas/PreferenceInput'
+            examples:
+              selected:
+                summary: 개별 선택
+                value:
+                  genres:
+                  - 추리
+                  difficulties:
+                  - 보통
+                  fear: 낮음
+                  regions:
+                  - SEOUL-MAPO
+              unrestricted:
+                summary: 상관없음 및 선택 생략
+                value:
+                  genres:
+                  - 상관없음
+                  difficulties: []
+                  fear: 상관없음
+                  regions:
+                  - 상관없음
   /api/v1/members/{memberId}:
     get:
       tags:
@@ -6627,6 +6647,47 @@ components:
       - fear
       - regions
       description: 선택하지 않은 배열은 빈 배열입니다. 상관없음은 단독 선택이고 지역은 코드 목록입니다.
+    PreferenceInput:
+      type: object
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        difficulties:
+          type: array
+          items:
+            type: string
+            example: 보통
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        fear:
+          type: string
+          example: 낮음
+          minLength: 1
+          maxLength: 40
+        regions:
+          type: array
+          items:
+            type: string
+            example: SEOUL-MAPO
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+      required:
+      - genres
+      - difficulties
+      - fear
+      - regions
+      description: 선택하지 않은 배열은 빈 배열입니다. 상관없음은 단독 선택이고 지역은 코드 목록입니다. 공포도는 낮음, 보통, 높음, 상관없음 또는 본인에게 기존 저장된 값입니다.
     RequiredConsents:
       type: object
       properties:
@@ -9449,9 +9510,7 @@ components:
                 code: INVALID_REQUEST
                 title: Bad Request
                 requestId: 00000000-0000-4000-8000-000000000099
-                errors:
-                - field: regions
-                  code: INVALID_VALUE
+                errors: []
             INVALID_REGION:
               value:
                 status: 400
