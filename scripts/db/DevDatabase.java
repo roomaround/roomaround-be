@@ -23,7 +23,7 @@ class DevDatabase {
         }
     }
 
-    static void checkRole(boolean app) throws SQLException {
+    static void checkRole(boolean app, boolean fixture) throws SQLException {
         try (var db = DriverManager.getConnection(URL, USER, PASSWORD)) {
             db.setReadOnly(true);
             db.setAutoCommit(false);
@@ -41,14 +41,14 @@ class DevDatabase {
                       and not has_table_privilege('flyway_schema_history','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                       and not has_any_column_privilege('flyway_schema_history','INSERT,UPDATE,REFERENCES')
                       and not pg_has_role((select relowner from pg_class where oid='flyway_schema_history'::regclass),'MEMBER')
-                      and count(*) = 34 and bool_and(
+                      and count(*) = %d and bool_and(
                           has_table_privilege(oid,'SELECT') and has_table_privilege(oid,'INSERT')
                           and has_table_privilege(oid,'UPDATE') and has_table_privilege(oid,'DELETE')
                           and not has_table_privilege(oid,'TRUNCATE,TRIGGER,REFERENCES')
                           and not pg_has_role(relowner,'MEMBER'))
                     from pg_class where relnamespace='roomaround'::regnamespace
                       and relkind='r' and relname <> 'flyway_schema_history'
-                    """), "app privileges");
+                    """.formatted(fixture ? 35 : 34)), "app privileges");
                 query(db, "select not exists(select auth_status from member_account where false)");
                 query(db, "select not exists(select booking.revision from booking join booking_request using(party_id) where false)");
                 query(db, "select not exists(select name from region where false)");
@@ -84,7 +84,7 @@ class DevDatabase {
     }
 
     static void verify(String mode, boolean fixture) throws Exception {
-        int target = 6;
+        int target = fixture ? 7 : 6;
         var flyway = Flyway.configure().dataSource(URL, USER, PASSWORD)
             .initSql("set lock_timeout='15s'; set statement_timeout='180s'")
             .defaultSchema(SCHEMA).schemas(SCHEMA).createSchemas(false).cleanDisabled(true)
@@ -95,15 +95,19 @@ class DevDatabase {
             flyway.migrate();
             return;
         }
-        checkRole(mode.equals("app"));
+        checkRole(mode.equals("app"), fixture);
         if (mode.equals("app")) return;
         require(Set.of("check", "ready", "migrate").contains(mode), "mode");
         var all = flyway.info().all();
-        require(all.length == target, "unexpected migration count");
+        require(all.length == 7, "unexpected migration count");
         int applied = 0;
         for (int i = 0; i < all.length; i++) {
             var migration = all[i];
             require(migration.getVersion().toString().equals(Integer.toString(i + 1)), "order");
+            if (i >= target) {
+                require(migration.getState() == MigrationState.ABOVE_TARGET, "above shared target");
+                continue;
+            }
             if (migration.getState() == MigrationState.SUCCESS && applied == i) applied++;
             else require(migration.getState() == MigrationState.PENDING, "history gap");
         }
@@ -116,7 +120,7 @@ class DevDatabase {
             return;
         }
         if (mode.equals("migrate") && applied < target) {
-            require("V6".equals(System.getenv("APPROVED_TARGET"))
+            require((fixture ? "V7" : "V6").equals(System.getenv("APPROVED_TARGET"))
                 && "confirmed".equals(System.getenv("RESTORE_POINT"))
                 && "stopped".equals(System.getenv("LEGACY_WRITERS")), "approval");
             flyway.migrate();
