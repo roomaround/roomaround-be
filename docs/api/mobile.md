@@ -94,7 +94,7 @@
 저장소 루트에서 JDK 21, [로컬 개발 도구](../../scripts/parallel/README.md), Docker와 Python 3.11 이상을 사용해 실행합니다.
 
 ```sh
-~/.local/bin/ra-dev build
+scripts/parallel/ra-dev build
 mobile_env=$(mktemp -d)
 python3 -m venv "$mobile_env"
 "$mobile_env/bin/python" -m pip install --only-binary=:all: openapi-spec-validator==0.8.5 PyYAML==6.0.3 jsonschema==4.25.1

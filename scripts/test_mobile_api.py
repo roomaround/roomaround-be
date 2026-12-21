@@ -83,6 +83,25 @@ class ServerContract(unittest.TestCase):
         self.actual["paths"][self.route]["parameters"] = []
         self.assertIn("2 operations, 1 compared", self.compare())
 
+    def test_unrelated_internal_model_cannot_block_a_design_operation(self):
+        media = self.spec["paths"][self.planned]["get"]["responses"]["200"]["content"]["application/json"]
+        media["schema"] = {"$ref": "#/components/schemas/Preview"}
+        self.spec["components"]["schemas"]["Preview"] = {"type": "string"}
+        self.actual["components"]["schemas"]["Preview"] = {"type": "object", "properties": {"other": {"type": "string"}}}
+        self.actual["paths"]["/internal/example"] = {"get": deepcopy(self.spec["paths"][self.planned]["get"])}
+        self.assertIn("1 compared", self.compare())
+
+    def test_nested_references_still_compare_optional_fields(self):
+        for doc in (self.spec, self.actual):
+            schemas = doc["components"]["schemas"]
+            schemas["Example"] = {"type": "object", "properties": {"item": {"$ref": "#/components/schemas/Item"}}}
+            schemas["Item"] = {"type": "object", "properties": {"parent": {"$ref": "#/components/schemas/Example"}}}
+        self.op["responses"]["200"]["content"]["application/json"]["example"] = {}
+        self.assertIn("1 compared", self.compare())
+        self.actual["components"]["schemas"]["Item"]["properties"]["extra"] = {"type": "string"}
+        with self.assertRaisesRegex(ValueError, "Item 필드 불일치"):
+            self.compare()
+
     def test_missing_develop_path(self):
         del self.actual["paths"][self.route]
         with self.assertRaisesRegex(ValueError, "POST /api/v1/example 구현 경로 누락"):

@@ -13,6 +13,27 @@ from openapi_spec_validator import validate
 HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 
+def referenced_schemas(api, compared):
+    # 구현 연산에서 시작해 중첩 참조를 한 번씩만 따라간다. 예시의 값은 참조가 아니다.
+    pending = [api["paths"][route][method] for route, method in compared]
+    seen = set()
+    while pending:
+        value = pending.pop()
+        if isinstance(value, list):
+            pending.extend(value)
+        elif isinstance(value, dict):
+            ref = value.get("$ref")
+            if isinstance(ref, str) and ref.startswith("#/components/") and ref not in seen:
+                seen.add(ref)
+                target = api
+                for key in ref.split("/")[1:]:
+                    target = target[key.replace("~1", "/").replace("~0", "~")]
+                pending.append(target)
+                if ref.startswith("#/components/schemas/"):
+                    yield ref.removeprefix("#/components/schemas/"), target
+            pending.extend(v for k, v in value.items() if k not in {"example", "examples"})
+
+
 def check(path, actual):
     spec = yaml.safe_load(path.read_text())
     validate(spec)
@@ -129,7 +150,7 @@ def check(path, actual):
             routes = ", ".join(f"{m.upper()} {p}" for p, m in sorted(implemented - compared))
             raise ValueError(f"서버 구현 경로의 develop 상태 누락: {routes}")
         schemas = spec.get("components", {}).get("schemas", {})
-        for key, schema in api.get("components", {}).get("schemas", {}).items():
+        for key, schema in referenced_schemas(api, compared):
             if key not in schemas:
                 continue
             expected = schemas[key]
