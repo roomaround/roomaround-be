@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# 작업별 루프백 DB와 임의 서버 포트를 사용해 로컬 백엔드를 실행한다.
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+sys.dont_write_bytecode = True
+from migrations import check, git, SQL
+
+
+def docker(*args):
+    return subprocess.check_output(["docker", *args], text=True).strip()
+
+
+def db(root, stop=False):
+    # 공유 호스트의 컨테이너를 이름만으로 중지하지 않는다.
+    key = hashlib.sha256(os.fsencode(root)).hexdigest()
+    name = "roomaround-" + key[:20]
+    marker = Path(git(root, "rev-parse", "--absolute-git-dir")) / "ra-db"
+    if stop and not marker.exists():
+        return
+    cid = docker("ps", "-aq", "--no-trunc", "--filter", "name=^/" + name + "$",
+                 "--filter", "label=roomaround.local=" + key)
+    if stop:
+        if cid and marker.read_text().strip() != cid:
+            raise ValueError("컨테이너 소유자가 달라 제거하지 않았습니다.")
+        if cid:
+            docker("stop", cid)
+        marker.unlink()
+        return
+    if not cid:
+        cid = docker("run", "--rm", "-d", "--name", name, "--label", "roomaround.local=" + key,
+                     "-p", "127.0.0.1::5432", "-e", "POSTGRES_DB=roomaround",
+                     "-e", "POSTGRES_USER=roomaround", "-e", "POSTGRES_PASSWORD=local-only",
+                     "postgres:17-alpine")
+    marker.write_text(cid + "\n")
+    address = docker("port", cid, "5432/tcp")
+    if address.split(":")[0] != "127.0.0.1" or not address.split(":")[-1].isdigit():
+        raise ValueError("로컬 DB 포트 확인 실패")
+    for _ in range(60):
+        result = subprocess.run(["docker", "exec", cid, "pg_isready", "-q", "-h", "127.0.0.1",
+                                 "-U", "roomaround", "-d", "roomaround"])
+        if result.returncode == 0:
+            print(address, flush=True)
+            return "jdbc:postgresql://" + address + "/roomaround"
+        time.sleep(1)
+    raise ValueError("DB 시작 시간 초과")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("command", choices=["init", "check", "staged", "new", "db", "run", "down", "build"])
+    parser.add_argument("description", nargs="?")
+    args = parser.parse_args()
+    root = Path(git(".", "rev-parse", "--show-toplevel")).resolve()
+    os.chdir(root)
+    if not (root / SQL).is_dir() and args.command not in ("down", "staged"):
+        raise ValueError("백엔드 Worktree에서 실행하세요.")
+    if args.command == "new" and not args.description:
+        parser.error("new 명령에는 설명이 필요합니다.")
+    if args.command in ("check", "staged", "new"):
+        check(root, args.command == "staged", args.description if args.command == "new" else None)
+        return
+    sock = Path.home() / ".colima/default/docker.sock"
+    if sock.is_socket():
+        os.environ.pop("DOCKER_CONTEXT", None)
+        os.environ.update(DOCKER_HOST="unix://" + str(sock),
+                          TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE="/var/run/docker.sock",
+                          TESTCONTAINERS_HOST_OVERRIDE="127.0.0.1")
+    if args.command == "init":
+        check(root)
+        print("ra-dev build | run | down | check | new <description>")
+        if not sock.is_socket():
+            print("Colima 사용 시 먼저 colima start를 실행하세요.")
+        return
+    if args.command == "down" and not (Path(git(root, "rev-parse", "--absolute-git-dir")) / "ra-db").exists():
+        return
+    if not sock.is_socket():
+        # 원격 Docker 컨텍스트에서 로컬 전용 작업이 실행되지 않도록 한다.
+        if os.environ.get("DOCKER_HOST", "").startswith(("tcp:", "ssh:")) or (
+                os.environ.get("DOCKER_CONTEXT") or docker("context", "show")) not in ("desktop-linux", "default"):
+            raise ValueError("로컬 Docker 또는 Colima를 시작하세요.")
+    if args.command == "down":
+        db(root, stop=True)
+        return
+    check(root)
+    if args.command == "build":
+        os.execv("./gradlew", ["./gradlew", "--max-workers=2", "build"])
+    if args.command == "db":
+        db(root)
+    if args.command == "run":
+        if any(k.startswith(("SPRING_FLYWAY_", "SPRING_DATASOURCE_", "SPRING_CONFIG_"))
+               or k == "SPRING_APPLICATION_JSON" for k in os.environ):
+            raise ValueError("외부 Spring DB 설정을 지운 뒤 실행하세요.")
+        url = db(root)
+        subprocess.run(["./gradlew", "--max-workers=2", "bootJar"], check=True)
+        os.execvp("java", ["java", "-jar", "build/libs/roomaround.jar",
+                           "--server.address=127.0.0.1", "--server.port=0",
+                           "--spring.datasource.url=" + url, "--spring.datasource.username=roomaround",
+                           "--spring.datasource.password=local-only", "--spring.flyway.url=" + url,
+                           "--spring.flyway.user=roomaround", "--spring.flyway.password=local-only",
+                           "--springdoc.api-docs.enabled=true", "--springdoc.swagger-ui.enabled=true"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        sys.exit(str(exc))

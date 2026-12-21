@@ -1,0 +1,4 @@
+#!/bin/sh
+# 현재 로컬 저장소에서 스테이징한 이행이 충돌하면 커밋을 중지한다.
+git diff --cached --quiet -- src/main/resources/db/migration && exit 0
+exec "$HOME/.local/bin/ra-dev" staged
