@@ -16,7 +16,8 @@ internal class AuthContract {
     @Bean
     fun authErrors(): OperationCustomizer =
         OperationCustomizer { operation, handler ->
-            if (handler.beanType == AuthApi::class.java) {
+            val profile = handler.beanType == ProfileApi::class.java
+            if (profile || handler.beanType == AuthApi::class.java) {
                 val name = handler.method.name
                 if (operation.security.isNullOrEmpty()) {
                     operation.security = emptyList()
@@ -27,7 +28,10 @@ internal class AuthContract {
                         problem("AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN")
                             .addHeaderObject("WWW-Authenticate", Header().schema(StringSchema()))
                 }
-                if (name in listOf("start", "exchange", "refresh", "nickname")) {
+                if (profile) operation.responses["400"] = problem("INVALID_REQUEST")
+                if (name == "publicProfile") operation.responses["404"] = problem("NOT_FOUND")
+                if (name == "editMyProfile") operation.responses["409"] = problem("NICKNAME_TAKEN")
+                if (name in listOf("start", "exchange", "refresh", "nickname", "checkMyNickname")) {
                     operation.responses["429"] =
                         problem("RATE_LIMITED")
                             .addHeaderObject("Retry-After", Header().schema(StringSchema()).description("초 단위"))

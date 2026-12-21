@@ -117,10 +117,7 @@ internal class Signup(
         try {
             members.register(identity, member)
         } catch (e: DuplicateKeyException) {
-            if (e.constraint() in setOf("member_account_nickname_key", "nickname_case_key")) {
-                throw AuthFailure(HttpStatus.CONFLICT.value(), "NICKNAME_TAKEN")
-            }
-            throw AuthFailure(HttpStatus.CONFLICT.value(), "STATE_CONFLICT")
+            throw e.asSignupConflict()
         }
     }
 
@@ -155,9 +152,6 @@ internal class Signup(
         }
     }
 
-    private fun DataIntegrityViolationException.constraint(): String? =
-        (mostSpecificCause as? PSQLException)?.serverErrorMessage?.constraint
-
     private fun status(id: MemberId): String {
         val status =
             db.queryForObject(
@@ -174,4 +168,14 @@ internal class Signup(
     private fun consume(token: String) {
         db.update("delete from signup where token_hash=?", Secrets.hash(token))
     }
+}
+
+private fun DataIntegrityViolationException.constraint(): String? {
+    val error = mostSpecificCause as? PSQLException
+    return error?.serverErrorMessage?.constraint
+}
+
+internal fun DuplicateKeyException.asSignupConflict(): AuthFailure {
+    val nickname = constraint() in setOf("member_account_nickname_key", "nickname_case_key")
+    return AuthFailure(HttpStatus.CONFLICT.value(), if (nickname) "NICKNAME_TAKEN" else "STATE_CONFLICT")
 }
