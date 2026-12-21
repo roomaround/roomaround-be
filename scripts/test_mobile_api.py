@@ -1,9 +1,194 @@
-# 모바일 화면 사이에서 공유하는 권한, 예약 버전과 응답 예시의 일관성을 검증한다.
+# 서버 계약 불일치와 모바일 화면 사이의 권한, 예약 버전 및 응답 예시를 검증한다.
+import io
+import json
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from copy import deepcopy
 from pathlib import Path
 
 import yaml
 from jsonschema import Draft202012Validator
+
+from check_mobile_api import HTTP_METHODS, check
+
+
+class ServerContract(unittest.TestCase):
+    def setUp(self):
+        # 구현 하나와 설계 하나로 상태 전환 및 서버 계약 변경을 독립적으로 재현한다.
+        self.route = "/api/v1/example"
+        self.planned = "/api/v1/planned"
+        body = {"content": {"application/json": {"schema": {"type": "string"}, "example": "demo"}}}
+        response = deepcopy(body)
+        response["content"]["application/json"]["schema"] = {"$ref": "#/components/schemas/Example"}
+        self.op = {
+            "operationId": "example",
+            "x-status": "develop",
+            "requestBody": {**deepcopy(body), "required": True},
+            "responses": {
+                "200": {**response, "description": "성공"},
+                "401": {
+                    "description": "AUTH_REQUIRED",
+                    "headers": {"WWW-Authenticate": {"schema": {"type": "string"}}},
+                    "content": {
+                        "application/problem+json": {
+                            "schema": {
+                                "type": "object",
+                                "required": ["status", "code"],
+                                "properties": {"status": {"type": "integer"}, "code": {"type": "string"}},
+                            },
+                            "example": {"status": 401, "code": "AUTH_REQUIRED"},
+                        },
+                    },
+                },
+            },
+        }
+        self.spec = {
+            "openapi": "3.1.1",
+            "info": {"title": "Synthetic mobile API", "version": "1.0.0"},
+            "security": [{"serviceToken": []}],
+            "components": {
+                "securitySchemes": {"serviceToken": {"type": "http", "scheme": "bearer"}},
+                "schemas": {"Example": {"type": "string"}},
+            },
+            "paths": {
+                self.route: {"post": self.op},
+                self.planned: {
+                    "get": {
+                        "operationId": "planned",
+                        "x-status": "design",
+                        "responses": {"200": {**deepcopy(body), "description": "성공"}},
+                    },
+                },
+            },
+        }
+        self.actual = deepcopy(self.spec)
+        del self.actual["paths"][self.planned]
+        self.live = self.actual["paths"][self.route]["post"]
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+
+    def compare(self):
+        spec = self.directory / "mobile.yaml"
+        actual = self.directory / "actual.json"
+        spec.write_text(yaml.safe_dump(self.spec), encoding="utf-8")
+        actual.write_text(json.dumps(self.actual), encoding="utf-8")
+        with redirect_stdout(io.StringIO()) as output:
+            check(spec, actual)
+        return output.getvalue()
+
+    def test_only_develop_operations_are_compared(self):
+        self.actual["paths"]["/actuator/health"] = {"get": {}}
+        self.actual["paths"][self.route]["parameters"] = []
+        self.assertIn("2 operations, 1 compared", self.compare())
+
+    def test_unrelated_internal_model_cannot_block_a_design_operation(self):
+        media = self.spec["paths"][self.planned]["get"]["responses"]["200"]["content"]["application/json"]
+        media["schema"] = {"$ref": "#/components/schemas/Preview"}
+        self.spec["components"]["schemas"]["Preview"] = {"type": "string"}
+        self.actual["components"]["schemas"]["Preview"] = {"type": "object", "properties": {"other": {"type": "string"}}}
+        self.actual["paths"]["/internal/example"] = {"get": deepcopy(self.spec["paths"][self.planned]["get"])}
+        self.assertIn("1 compared", self.compare())
+
+    def test_nested_references_still_compare_optional_fields(self):
+        for doc in (self.spec, self.actual):
+            schemas = doc["components"]["schemas"]
+            schemas["Example"] = {"type": "object", "properties": {"item": {"$ref": "#/components/schemas/Item"}}}
+            schemas["Item"] = {"type": "object", "properties": {"parent": {"$ref": "#/components/schemas/Example"}}}
+        self.op["responses"]["200"]["content"]["application/json"]["example"] = {}
+        self.assertIn("1 compared", self.compare())
+        self.actual["components"]["schemas"]["Item"]["properties"]["extra"] = {"type": "string"}
+        with self.assertRaisesRegex(ValueError, "Item 필드 불일치"):
+            self.compare()
+
+    def test_missing_develop_path(self):
+        del self.actual["paths"][self.route]
+        with self.assertRaisesRegex(ValueError, "POST /api/v1/example 구현 경로 누락"):
+            self.compare()
+
+    def test_wrong_http_method(self):
+        self.actual["paths"][self.route] = {"get": self.live}
+        with self.assertRaisesRegex(ValueError, "POST /api/v1/example 구현 경로 누락"):
+            self.compare()
+
+    def test_promoted_design_needs_server_implementation(self):
+        self.spec["paths"][self.planned]["get"]["x-status"] = "develop"
+        with self.assertRaisesRegex(ValueError, "GET /api/v1/planned 구현 경로 누락"):
+            self.compare()
+
+    def test_server_route_requires_develop_status(self):
+        self.actual["paths"][self.planned] = deepcopy(self.spec["paths"][self.planned])
+        with self.assertRaisesRegex(ValueError, "develop 상태 누락: GET /api/v1/planned"):
+            self.compare()
+
+    def test_undocumented_server_route(self):
+        self.actual["paths"]["/api/v1/unknown"] = {"get": deepcopy(self.live)}
+        with self.assertRaisesRegex(ValueError, "develop 상태 누락: GET /api/v1/unknown"):
+            self.compare()
+
+    def test_empty_server_document_fails(self):
+        self.actual = {}
+        with self.assertRaisesRegex(ValueError, "springdoc JSON에 paths 누락"):
+            self.compare()
+
+    def test_security_override(self):
+        self.live["security"] = []
+        with self.assertRaisesRegex(ValueError, "인증 불일치"):
+            self.compare()
+        self.op["security"] = []
+        self.assertIn("1 compared", self.compare())
+        del self.live["security"]
+        with self.assertRaisesRegex(ValueError, "인증 불일치"):
+            self.compare()
+
+    def test_missing_http_status(self):
+        del self.live["responses"]["401"]
+        with self.assertRaisesRegex(ValueError, "상태 코드 불일치"):
+            self.compare()
+
+    def test_security_scheme_changed(self):
+        self.actual["components"]["securitySchemes"]["serviceToken"]["scheme"] = "basic"
+        with self.assertRaisesRegex(ValueError, "serviceToken 인증 방식 불일치"):
+            self.compare()
+
+    def test_error_code_changed_on_server(self):
+        self.live["responses"]["401"]["description"] = "INVALID_TOKEN"
+        with self.assertRaisesRegex(ValueError, "401 오류 코드 불일치"):
+            self.compare()
+
+    def test_error_code_example_changed(self):
+        example = self.op["responses"]["401"]["content"]["application/problem+json"]["example"]
+        example["code"] = "INVALID_TOKEN"
+        with self.assertRaisesRegex(ValueError, "401 오류 코드 예시 불일치"):
+            self.compare()
+
+    def test_error_status_example_changed(self):
+        example = self.op["responses"]["401"]["content"]["application/problem+json"]["example"]
+        example["status"] = 400
+        with self.assertRaisesRegex(ValueError, "401 오류 상태 예시 불일치"):
+            self.compare()
+
+    def test_error_header_removed_on_server(self):
+        del self.live["responses"]["401"]["headers"]
+        with self.assertRaisesRegex(ValueError, "401 헤더 누락 또는 추가"):
+            self.compare()
+
+    def test_request_example_against_server_schema(self):
+        self.live["requestBody"]["content"]["application/json"]["schema"]["format"] = "uuid"
+        with self.assertRaisesRegex(ValueError, "example .* is not a 'uuid'"):
+            self.compare()
+
+    def test_response_example_against_server_schema(self):
+        self.actual["components"]["schemas"]["Example"]["type"] = "integer"
+        with self.assertRaisesRegex(ValueError, "example 200 .* is not of type 'integer'"):
+            self.compare()
+
+    def test_design_example_still_checked_locally(self):
+        media = self.spec["paths"][self.planned]["get"]["responses"]["200"]["content"]["application/json"]
+        media["example"] = 123
+        with self.assertRaisesRegex(ValueError, "planned 200 .* is not of type 'string'"):
+            self.compare()
 
 
 class MobileFlows(unittest.TestCase):
@@ -11,7 +196,12 @@ class MobileFlows(unittest.TestCase):
     def setUpClass(cls):
         cls.doc = yaml.safe_load(Path("docs/api/mobile.yaml").read_text())
         cls.paths = cls.doc["paths"]
-        cls.ops = {op["operationId"]: op for path in cls.paths.values() for op in path.values()}
+        cls.ops = {
+            op["operationId"]: op
+            for path in cls.paths.values()
+            for method, op in path.items()
+            if method in HTTP_METHODS
+        }
 
     def examples(self, name):
         responses = self.ops[name]["responses"]

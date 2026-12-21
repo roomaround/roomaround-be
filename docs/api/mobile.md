@@ -79,4 +79,31 @@
 
 마케팅 채널 코드, 지역과 필터 예시값, 신규 URL과 오류명은 제안입니다. 계정 탈퇴 보존 정책과 외부 연동은 구현 전 확인합니다. 온보딩 표시, 설치 후 화면 복귀, 공유 이미지 생성은 앱에서 처리합니다. 실시간 채팅, 별도 모집 지원, 게시글 스크랩과 SMS는 포함하지 않습니다.
 
-설계 원본은 이 브랜치의 mobile.yaml입니다. 위 Swagger와 다운로드 링크는 검증한 버전에 고정했습니다. 명세를 변경하면 검증 후 README와 이 문서의 링크를 새 커밋으로 갱신합니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다. 서버 경로를 구현할 때 두 문서의 입력, 응답과 오류를 대조한 뒤 상태를 변경합니다. [최초 검증 환경](../tasks/17/plan.md)과 [이번 개편의 검증 결과](../tasks/19/plan.md)를 참고하세요.
+설계 원본은 이 브랜치의 [mobile.yaml](mobile.yaml)입니다. 위 Swagger와 다운로드 링크는 검증한 버전에 고정했습니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다.
+
+### 명세 변경과 공유 순서
+
+1. 서버 경로를 구현할 때 HTTP 메서드, 경로, 인증, 입력과 응답, 오류를 모바일 명세와 대조합니다. 구현된 연산의 `x-status`를 `develop`으로 바꾸고 요약 표시, 구현 및 설계 개수를 함께 갱신합니다.
+2. 아래 검증을 실행합니다. 실패한 계약 또는 서버 구현은 해당 기능의 담당자가 수정합니다.
+3. 명세 버전과 이 가이드의 기준일, 구현 및 설계 개수, 화면별 호출 순서를 갱신합니다. 기존 클라이언트가 바꿔야 할 경로, 요청 필드, 인증과 오류 처리, 모의 응답은 이전 초안에서 바뀐 호출과 복구 안내에 기록합니다.
+4. 검증한 `mobile.yaml`을 먼저 커밋합니다. `git log -1 --format=%H -- docs/api/mobile.yaml`로 해당 파일을 포함한 전체 커밋 SHA를 확인하고, 그 커밋의 YAML blob과 현재 HEAD의 YAML blob이 같은지 확인합니다.
+5. 같은 SHA를 [README](../../README.md)의 Swagger 링크와 이 문서의 Swagger, 다운로드 링크에 넣고 후속 커밋합니다. 공유 시점에 고정된 원본 URL이 열리고 검증한 YAML과 일치하는지, Swagger에서 변경된 작업과 예시를 볼 수 있는지 확인합니다.
+
+### 로컬 계약 검증
+
+저장소 루트에서 JDK 21, [로컬 개발 도구](../../scripts/parallel/README.md), Docker와 Python 3.11 이상을 사용해 실행합니다.
+
+```sh
+scripts/parallel/ra-dev build
+mobile_env=$(mktemp -d)
+python3 -m venv "$mobile_env"
+"$mobile_env/bin/python" -m pip install --only-binary=:all: openapi-spec-validator==0.8.5 PyYAML==6.0.3 jsonschema==4.25.1
+"$mobile_env/bin/python" -B scripts/check_mobile_api.py --actual build/test-results/test/mobile-api.json
+"$mobile_env/bin/python" -B scripts/test_mobile_api.py
+```
+
+빌드의 [서버 통합 테스트](../../src/test/kotlin/com/roomaround/RoomaroundApplicationTests.kt)가 전용 Testcontainers PostgreSQL과 MockMvc로 springdoc JSON을 출력합니다. Verify에서 같은 파일을 읽어 모바일 명세의 모든 예시와 화면 흐름을 검사하고, `develop` 경로는 실제 서버의 문서와 추가로 대조합니다. 실제 모바일 경로가 명세에서 누락됐거나 `design`으로 남아 있어도 실패합니다. 미구현 연산의 예시는 모바일 명세 자체에서 검증합니다.
+
+springdoc 대조는 경로와 메서드, 작업 이름, 인증 선언, 응답 상태 및 오류 코드, 본문 형식과 예시, 헤더, 공통 모델 필드와 필수값을 검사합니다. 예시는 전체 가능한 입력을 대표하지 않으므로 권한 처리, 데이터 저장 및 실패 응답의 실제 동작은 해당 기능의 HTTP와 DB 통합 테스트로 추가 검증합니다.
+
+[최초 검증 환경](../tasks/17/plan.md), [개편 검증 결과](../tasks/19/plan.md), [CI 검사 작업](../tasks/27/plan.md)을 참고하세요.
