@@ -13,10 +13,11 @@ import zipfile
 with zipfile.ZipFile("build/libs/roomaround.jar") as jar:
     entries = [name.removeprefix("BOOT-INF/classes/") for name in jar.namelist()
                if name.startswith("BOOT-INF/classes/") and not name.endswith("/")]
-    if "application.properties" not in entries or not any(name.startswith("db/migration/") for name in entries):
-        raise SystemExit("기본 설정 또는 DB 이행 파일이 없습니다.")
+    profiles = {"application.properties", "application-dev.properties"}
+    if not profiles.issubset(entries) or not any(name.startswith("db/migration/") for name in entries):
+        raise SystemExit("기본·개발 설정 또는 DB 이행 파일이 없습니다.")
     for name in entries:
-        if name == "application.properties" or name.endswith((".class", ".kotlin_module")):
+        if name in profiles or name.endswith((".class", ".kotlin_module")):
             continue
         if name.startswith("db/migration/V") and name.endswith(".sql"):
             continue
