@@ -14,7 +14,7 @@ PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회�
 
 프로필은 PartyProfiles로 필요한 ID만 일괄 요청한다. PartyFilters에는 서버가 확인한 지역 코드와 최대 정원을 넣어야 한다. 생성 및 수정 입력에서 이 값을 신뢰하지 않는다. 두 조회 모두 실제 제공자 연결이 남아 있다.
 
-현재 목록은 참여 파티를 메모리에서 정렬하고 해당 단계에서 후기 작성이 가능한 파티마다 Community.reviewed를 호출한다. 상세는 작성 가능 시 PlayRecords.list로 본인 기록을 읽는다. 대량 조회를 줄이려면 두 모듈의 공개 API에 후기 일괄 조회와 파티별 기록 존재 확인이 필요하다.
+목록은 참여 파티를 메모리에서 정렬한다. 단계 필터를 먼저 적용한 후기 작성 가능 파티 ID만 모아 Community.reviewedParties를 최대 한 번 호출한다. 빈 ID 집합은 조회하지 않는다. 상세는 작성 가능 시 Community.reviewed와 PlayRecords.hasPartyRecord로 해당 회원의 해당 파티 작성 여부만 확인한다. SQL은 기존 review(author_id, party_id) 및 play_record(member_id, party_id) 인덱스의 열을 사용한다. 목록마다 후기 대상 수만큼 개별 조회하거나 상세에서 전체 기록을 읽던 비용을 제거했다. 참여 파티 전체를 읽고 메모리에서 정렬하는 기존 비용은 남아 있다.
 
 ## HTTP 통합 결정
 
@@ -31,3 +31,7 @@ PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회�
 2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README 임시 사본으로 검증했다. 적용 시 myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 당시 기준 구현 16개, 설계 75개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V7 및 제공자 조건을 기록하고 로컬 Swagger 링크를 사용한다.
 
 공통 YAML을 반영하는 별도 승인 작업에서 최신 상태의 구현 개수를 다시 계산하고, 실제 변경된 YAML을 포함한 커밋 SHA가 확정되면 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 갱신한다. 이번 임시 사본에서는 기존 게시 SHA를 유지하고 실제 Swagger UI 및 OpenAPI 경로를 시험했다.
+
+## 후속 이행 순서
+
+현재 파티 브랜치의 V7 SQL과 로컬 fixture는 격리 검증을 위해 보존한다. #37에서 후기 작성 시각 V7과 파티가 재사용할 공개 조회 제공자를 준비한다. 해당 작업의 순번과 실제 제공자 계약을 확인한 뒤 파티 이행을 V8로 옮기고 fixture 및 활성화 조건을 다시 대조한다. 공유 DB 정책은 V6 고정이며 V7, V8 적용에는 별도 승인이 필요하다.
