@@ -1,6 +1,7 @@
 // 공개 경로를 한정하고 서비스 접근 토큰만으로 요청 주체를 결정한다.
 package com.roomaround.member.internal.auth
 
+import com.roomaround.api.ApiProblem
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityScheme
 import jakarta.servlet.DispatcherType
@@ -9,7 +10,6 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
-import org.springframework.http.MediaType
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.web.SecurityFilterChain
@@ -63,8 +63,6 @@ internal class ApiSecurity(
                             failure.message == "ACCESS_EXPIRED" -> "ACCESS_EXPIRED"
                             else -> "INVALID_TOKEN"
                         }
-                    val challenge = if (code == "AUTH_REQUIRED") "Bearer" else "Bearer error=\"invalid_token\""
-                    response.setHeader("WWW-Authenticate", challenge)
                     reject(response, HttpStatus.UNAUTHORIZED.value(), code)
                 }
                 server.accessDeniedHandler { _, response, _ ->
@@ -77,8 +75,9 @@ internal class ApiSecurity(
         status: Int,
         code: String,
     ) {
-        response.status = status
-        response.contentType = MediaType.APPLICATION_PROBLEM_JSON_VALUE
-        mapper.writeValue(response.outputStream, ApiProblem(status, code))
+        val problem = ApiProblem(status, code)
+        response.status = problem.status
+        problem.headers().forEach { name, values -> values.forEach { response.addHeader(name, it) } }
+        mapper.writeValue(response.outputStream, problem)
     }
 }

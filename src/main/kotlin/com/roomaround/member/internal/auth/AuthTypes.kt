@@ -1,6 +1,7 @@
 // 앱에 전달하는 인증 결과와 서버 내부에서만 사용하는 로그인 증빙을 정의한다.
 package com.roomaround.member.internal.auth
 
+import com.roomaround.api.ApiFailure
 import com.roomaround.member.Identity
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -125,10 +126,7 @@ internal class MyProfile(
     val email: String,
 )
 
-internal class AuthFailure(
-    val status: Int,
-    val code: String,
-) : RuntimeException(code)
+internal typealias AuthFailure = ApiFailure
 
 internal fun invalidProof(): Nothing = throw AuthFailure(HttpStatus.BAD_REQUEST.value(), "INVALID_LOGIN_PROOF")
 
