@@ -15,7 +15,7 @@ data class PartyCriteria(
 
     private fun values(items: List<String>): List<String> {
         require(items.size <= MAX_ITEMS && items.distinct().size == items.size)
-        require(items.all { it.isNotBlank() && it.codePointCount(0, it.length) <= MAX_LENGTH })
+        require(items.all { it.isNotBlank() && '\u0000' !in it && it.codePointCount(0, it.length) <= MAX_LENGTH })
         return items.sorted()
     }
 
@@ -33,8 +33,8 @@ data class PartyConditions(
     val criteria: PartyCriteria,
 ) {
     internal fun normalized(): PartyConditions {
-        require(name.isNotBlank() && name.codePointCount(0, name.length) <= MAX_NAME)
-        require(intro.codePointCount(0, intro.length) <= MAX_INTRO)
+        require(name.isNotBlank() && '\u0000' !in name && name.codePointCount(0, name.length) <= MAX_NAME)
+        require('\u0000' !in intro && intro.codePointCount(0, intro.length) <= MAX_INTRO)
         return copy(criteria = criteria.normalized(), expectedAt = expectedAt.truncatedTo(ChronoUnit.MICROS))
     }
 
@@ -43,8 +43,14 @@ data class PartyConditions(
         now: Instant,
         minimum: Int,
     ) {
-        require(expectedAt > now && capacity in minimum..filters.maxCapacity)
-        require(filters.regions.containsAll(criteria.regions))
+        val failure =
+            when {
+                expectedAt <= now -> InvalidSchedule()
+                capacity !in minimum..filters.maxCapacity -> InvalidCapacity()
+                !filters.regions.containsAll(criteria.regions) -> InvalidRegion()
+                else -> null
+            }
+        if (failure != null) throw failure
     }
 
     private companion object {
@@ -57,6 +63,14 @@ data class PartyFilters(
     val maxCapacity: Int,
     val regions: Set<String>,
 )
+
+class InvalidSchedule : IllegalArgumentException()
+
+class InvalidCapacity : IllegalArgumentException()
+
+class InvalidRegion : IllegalArgumentException()
+
+class PartyConflict : IllegalStateException()
 
 class PartyMissing : NoSuchElementException()
 

@@ -4,6 +4,7 @@ package com.roomaround.view
 import com.roomaround.community.Community
 import com.roomaround.member.Member
 import com.roomaround.member.MemberId
+import com.roomaround.party.PartyFilters
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyMissing
 import com.roomaround.party.PartySnapshot
@@ -19,6 +20,12 @@ import java.time.Instant
 fun interface PartyProfiles {
     fun find(ids: Set<MemberId>): Map<MemberId, Member>
 }
+
+fun interface PartyFilterSource {
+    fun current(): PartyFilters
+}
+
+class PartyCursorInvalid : IllegalArgumentException()
 
 enum class NextAction {
     INVITE,
@@ -48,6 +55,7 @@ data class PartyCard(
 data class PartyPreview(
     val card: PartyCard,
     val memberPreview: List<Member>,
+    val position: PartyPosition,
 )
 
 data class PartyPosition(
@@ -110,7 +118,7 @@ class PartyScreens(
         after: PartyPosition? = null,
         stage: PartyStage? = null,
     ): PartyPage {
-        require(limit in 1..MAX_PAGE)
+        require(limit in 1..MAX_WINDOW)
         val sorted =
             parties
                 .participating(actor)
@@ -123,10 +131,24 @@ class PartyScreens(
                         .thenByDescending { it.position.createdAt }
                         .thenBy { it.position.id.value },
                 ).toList()
-        val offset = after?.let { key -> sorted.indexOfFirst { it.position == key }.also { require(it >= 0) } + 1 } ?: 0
+        val offset =
+            after?.let { key ->
+                val index = sorted.indexOfFirst { it.position == key }
+                if (index < 0) throw PartyCursorInvalid()
+                index + 1
+            } ?: 0
         val page = sorted.subList(offset, minOf(offset + limit, sorted.size))
         val people = profiles.find(page.flatMap { it.party.members.take(PREVIEW) }.toSet())
-        val items = page.map { (party, card) -> PartyPreview(card, party.members.take(PREVIEW).map(people::getValue)) }
+        val items =
+            page.map { row ->
+                PartyPreview(
+                    row.card,
+                    row.party.members
+                        .take(PREVIEW)
+                        .map(people::getValue),
+                    row.position,
+                )
+            }
         return PartyPage(items, if (offset + limit < sorted.size) page.last().position else null)
     }
 
@@ -173,6 +195,8 @@ class PartyScreens(
     private companion object {
         const val PREVIEW = 3
         const val DEFAULT_PAGE = 20
-        const val MAX_PAGE = 50
+
+        // 공통 커서가 다음 페이지 존재 여부를 확인하는 한 건을 포함한다.
+        const val MAX_WINDOW = 51
     }
 }

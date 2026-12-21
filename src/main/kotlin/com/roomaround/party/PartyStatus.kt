@@ -53,6 +53,7 @@ enum class PartyStage {
     SELECTED,
     BOOKED,
     PLAYED,
+    DISBANDED,
 }
 
 data class PartyStatus(

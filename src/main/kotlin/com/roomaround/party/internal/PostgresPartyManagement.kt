@@ -5,6 +5,7 @@ import com.roomaround.member.MemberId
 import com.roomaround.party.CandidateConfirmationRequired
 import com.roomaround.party.OwnerRequired
 import com.roomaround.party.PartyConditions
+import com.roomaround.party.PartyConflict
 import com.roomaround.party.PartyCriteria
 import com.roomaround.party.PartyFilters
 import com.roomaround.party.PartyId
@@ -61,7 +62,10 @@ internal class PostgresPartyManagement(
                     requestId,
                     original,
                 )
-            return PartyId(checkNotNull(existing.singleOrNull()))
+            val replay = PartyId(existing.singleOrNull() ?: throw PartyConflict())
+            // HTTP 응답을 구성할 때까지 다른 파티 쓰기를 막는다.
+            parties.lock(replay)
+            return replay
         }
         conditions.validate(filters, parties.now(), 1)
         db.update("insert into party(id,owner_id,capacity) values (?,?,?)", id, owner.value, conditions.capacity)
@@ -105,7 +109,9 @@ internal class PostgresPartyManagement(
     ) {
         val round = polls.latest(id) ?: return
         val result = polls.load(round, expectedAt)?.resultAt(parties.now())
-        check(result != PollResult.Voting && result !is PollResult.Tie && parties.booking(id) == null)
+        if (result == PollResult.Voting || result is PollResult.Tie || parties.booking(id) != null) {
+            throw PartyConflict()
+        }
         if (confirmed != round.roundId) throw CandidateConfirmationRequired(round.roundId)
         if (result != null) polls.finish(round, result)
         db.update("delete from selection where party_id=?", id.value)
