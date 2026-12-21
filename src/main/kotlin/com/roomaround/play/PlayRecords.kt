@@ -48,5 +48,10 @@ interface PlayRecords {
         performance: Performance,
     ): UUID
 
+    fun hasPartyRecord(
+        actor: MemberId,
+        party: PartyId,
+    ): Boolean
+
     fun list(actor: MemberId): List<PlayRecord>
 }

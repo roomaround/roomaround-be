@@ -13,6 +13,9 @@ import com.roomaround.member.Identity
 import com.roomaround.member.Member
 import com.roomaround.member.MemberId
 import com.roomaround.member.Members
+import com.roomaround.play.Performance
+import com.roomaround.play.PlayRecord
+import com.roomaround.play.PlayRecords
 import com.roomaround.view.NextAction
 import com.roomaround.view.PartyProfiles
 import com.roomaround.view.PartyScreens
@@ -50,6 +53,10 @@ class PartyScreensTest {
     @Autowired private lateinit var community: Community
 
     @Autowired private lateinit var bookings: Bookings
+
+    @Autowired private lateinit var records: PlayRecords
+
+    @Autowired private lateinit var snapshots: PartySnapshots
 
     private val profiles = PartyProfiles { ids -> ids.associateWith { Member(it, "참여자") } }
     private val filters = PartyFilters(8, setOf("SEOUL-MAPO"))
@@ -200,6 +207,117 @@ class PartyScreensTest {
         val after = screens.detail(owner, id, profiles)
         assertFalse(after.needsReview)
         assertNull(after.card.voteProgress)
+    }
+
+    @Test
+    fun `파티 후기 일괄 조회와 기록 존재 확인은 작성자와 파티 범위를 보존한다`() {
+        join()
+        val solo = parties.create(owner, 1, input.expectedAt.plusSeconds(1))
+        val ready = parties.create(owner, 1, input.expectedAt)
+        val shared = completeBooking(id, 2)
+        val personal = completeBooking(solo, 1)
+        bookings.confirmCompletion(shared.ref, guest)
+        val performance = Performance(100, 50, 0)
+        community.publish(guest, PostDraft(UUID.randomUUID(), "후기", "본문", 9), shared.ref)
+        community.publish(owner, PostDraft(UUID.randomUUID(), "후기", "본문", 9), personal.ref)
+        community.publish(owner, PostDraft(UUID.randomUUID(), "직접 후기", "본문", 9, themes.first()))
+        records.record(guest, shared.ref, performance)
+        records.record(owner, personal.ref, performance)
+        records.recordManual(owner, shared.details, performance)
+
+        val missing = PartyId(UUID.randomUUID())
+        val requested = setOf(id, solo, ready, missing)
+        assertEquals(setOf(solo), community.reviewedParties(owner, requested))
+        assertEquals(setOf(id), community.reviewedParties(guest, requested))
+        assertTrue(community.reviewedParties(owner, emptySet()).isEmpty())
+        assertTrue(community.reviewedParties(owner, setOf(id, missing)).isEmpty())
+        assertFalse(records.hasPartyRecord(owner, id))
+        assertTrue(records.hasPartyRecord(owner, solo))
+        assertTrue(records.hasPartyRecord(guest, id))
+        assertFalse(records.hasPartyRecord(guest, solo))
+        assertFalse(records.hasPartyRecord(owner, missing))
+        verifyLookupBoundary(solo, ready)
+    }
+
+    private fun completeBooking(
+        party: PartyId,
+        count: Int,
+    ): Booking {
+        val round = parties.recommend(party, owner, themes.take(1)).roundId
+        parties.selectOnly(party, owner, round)
+        val request = BookingRequest(round, venue.id, Instant.EPOCH, count, UUID.randomUUID())
+        val booking = bookings.confirm(party, owner, request)
+        bookings.confirmCompletion(booking.ref, owner)
+        return booking
+    }
+
+    private fun verifyLookupBoundary(
+        solo: PartyId,
+        ready: PartyId,
+    ) {
+        val batches = mutableListOf<Set<PartyId>>()
+        val recordLookups = mutableListOf<Pair<MemberId, PartyId>>()
+        val countedCommunity =
+            object : Community by community {
+                override fun reviewedParties(
+                    actor: MemberId,
+                    parties: Set<PartyId>,
+                ): Set<PartyId> {
+                    batches.add(parties)
+                    return community.reviewedParties(actor, parties)
+                }
+
+                override fun reviewed(
+                    actor: MemberId,
+                    party: PartyId,
+                ): Boolean = error("목록에서는 단건 후기 조회를 사용하지 않는다")
+            }
+        val countedRecords =
+            object : PlayRecords by records {
+                override fun hasPartyRecord(
+                    actor: MemberId,
+                    party: PartyId,
+                ): Boolean {
+                    recordLookups.add(actor to party)
+                    return records.hasPartyRecord(actor, party)
+                }
+
+                override fun list(actor: MemberId): List<PlayRecord> = error("상세에서는 전체 기록을 읽지 않는다")
+            }
+        val listView = PartyScreens(snapshots, countedCommunity, countedRecords)
+        val detailView = PartyScreens(snapshots, community, countedRecords)
+        val read =
+            TransactionTemplate(manager).apply {
+                isolationLevel = TransactionTemplate.ISOLATION_REPEATABLE_READ
+                isReadOnly = true
+            }
+        read.execute {
+            val first = listView.mine(owner, profiles, 1, stage = PartyStage.BOOKED)
+            val firstCard = first.items.single().card
+            assertEquals(id, firstCard.id)
+            assertEquals(NextAction.REVIEW, firstCard.nextAction)
+            assertEquals(listOf(setOf(id, solo)), batches)
+            val second = listView.mine(owner, profiles, 1, first.nextCursor, PartyStage.BOOKED)
+            val secondCard = second.items.single().card
+            assertEquals(solo, secondCard.id)
+            assertEquals(NextAction.NONE, secondCard.nextAction)
+            assertNull(second.nextCursor)
+            assertEquals(listOf(setOf(id, solo), setOf(id, solo)), batches)
+
+            assertEquals(
+                ready,
+                listView
+                    .mine(owner, profiles, stage = PartyStage.READY)
+                    .items
+                    .single()
+                    .card.id,
+            )
+            assertEquals(2, batches.size)
+            assertFalse(detailView.detail(owner, id, profiles).hasRecord)
+            assertTrue(detailView.detail(owner, solo, profiles).hasRecord)
+            assertFalse(detailView.detail(owner, ready, profiles).hasRecord)
+            assertEquals(listOf(owner to id, owner to solo), recordLookups)
+        }
     }
 
     private fun join() {

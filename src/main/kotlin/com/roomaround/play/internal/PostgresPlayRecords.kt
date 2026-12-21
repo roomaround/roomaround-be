@@ -63,6 +63,18 @@ internal class PostgresPlayRecords(
         return id
     }
 
+    @Transactional(readOnly = true)
+    override fun hasPartyRecord(
+        actor: MemberId,
+        party: PartyId,
+    ): Boolean =
+        db.queryForObject(
+            "select exists(select 1 from play_record where member_id=? and party_id=?)",
+            Boolean::class.java,
+            actor.value,
+            party.value,
+        ) == true
+
     override fun list(actor: MemberId): List<PlayRecord> =
         db.query(
             "select * from play_record where member_id=? order by played_at desc,id",

@@ -100,14 +100,15 @@ class PartyScreens(
     ): PartyDetail {
         val party = parties.participating(actor, id).singleOrNull() ?: throw PartyMissing()
         val people = profiles.find(party.members.toSet())
-        val card = card(party, actor)
+        val reviewed = party.status.canReview && community.reviewed(actor, id)
+        val card = card(party, actor, reviewed)
         return PartyDetail(
             party,
             card,
             party.members.map(people::getValue),
             party.owner == actor,
             card.nextAction == NextAction.REVIEW,
-            party.status.canReview && records.list(actor).any { it.party == id },
+            party.status.canReview && records.hasPartyRecord(actor, id),
         )
     }
 
@@ -119,18 +120,18 @@ class PartyScreens(
         stage: PartyStage? = null,
     ): PartyPage {
         require(limit in 1..MAX_WINDOW)
+        val visible = parties.participating(actor).filter { stage == null || it.status.stage == stage }
+        val reviewable = visible.filter { it.status.canReview }.map { it.id }.toSet()
+        val reviewed = if (reviewable.isEmpty()) emptySet() else community.reviewedParties(actor, reviewable)
         val sorted =
-            parties
-                .participating(actor)
-                .asSequence()
-                .filter { stage == null || it.status.stage == stage }
-                .map { PartyRow(it, card(it, actor)) }
+            visible
+                .map { PartyRow(it, card(it, actor, it.id in reviewed)) }
                 .sortedWith(
                     compareBy<PartyRow> { it.position.noAction }
                         .thenBy { it.position.expectedAt ?: Instant.MAX }
                         .thenByDescending { it.position.createdAt }
                         .thenBy { it.position.id.value },
-                ).toList()
+                )
         val offset =
             after?.let { key ->
                 val index = sorted.indexOfFirst { it.position == key }
@@ -155,6 +156,7 @@ class PartyScreens(
     private fun card(
         party: PartySnapshot,
         actor: MemberId,
+        reviewed: Boolean,
     ) = PartyCard(
         party.id,
         party.name,
@@ -163,19 +165,20 @@ class PartyScreens(
         party.capacity,
         party.status.expectedAt,
         party.status.stage,
-        action(party, actor),
+        action(party, actor, reviewed),
         party.voteProgress,
     )
 
     private fun action(
         party: PartySnapshot,
         actor: MemberId,
+        reviewed: Boolean,
     ): NextAction {
         val status = party.status
         return when {
             status.needsVote -> NextAction.VOTE
             party.needsCompletion -> NextAction.CONFIRM_COMPLETION
-            status.canReview && !community.reviewed(actor, party.id) -> NextAction.REVIEW
+            status.canReview && !reviewed -> NextAction.REVIEW
             actor != party.owner -> NextAction.NONE
             status.canReschedule -> NextAction.RESCHEDULE
             else -> ownerAction(status.stage)
