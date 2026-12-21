@@ -12,7 +12,9 @@
 
 PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회한다. 트랜잭션 시각과 기존 ThemePoll 판정을 사용하며 읽기 과정에서 마감 결과를 쓰지 않는다. 직접 확정은 투표권이 없어 투표 현황이 없다. 상세와 목록은 같은 카드 계산을 쓴다. 할 일 유무, 일정 오름차순, 생성 내림차순, ID 순으로 정렬한다. 이전 경계의 정렬값이 바뀌면 커서를 거절한다.
 
-프로필은 PartyProfiles로 필요한 ID만 일괄 요청한다. PartyFilters에는 서버가 확인한 지역 코드와 최대 정원을 넣어야 한다. 생성 및 수정 입력에서 이 값을 신뢰하지 않는다. 두 조회 모두 실제 제공자 연결이 남아 있다.
+공유 제공자 PublicMemberProfiles에 필요한 ID만 일괄 요청한다. 해당 공개 결과 타입으로 화면 데이터를 구성해 기존 닉네임을 재검증하거나 변형하지 않는다. 비활성 회원은 공개 프로필에 포함하지 않으며 실제 memberCount와 ownerId는 저장된 참여 상태를 유지한다. 미리보기는 방장 등 기존 순서의 첫 세 명과 조회자를 대상으로 최대 세 명을 표시한다. 기존 계약의 전체 명단 및 비활성 방장 미리보기 보장과 활성 프로필만 공개하는 정책이 충돌하는 경우 계정 상태 및 파티 위임·탈퇴 통합에서 정리해야 한다.
+
+CatalogFilterProvider의 확인된 지역 코드와 검증 테마 최대 정원을 PartyFilters로 변환한다. 최대 정원이 없으면 신규 생성과 조건 변경을 INVALID_CAPACITY로 거절한다. 이미 처리된 동일 생성 키와 원본 조건의 재시도는 유지한다.
 
 목록은 참여 파티를 메모리에서 정렬한다. 단계 필터를 먼저 적용한 후기 작성 가능 파티 ID만 모아 Community.reviewedParties를 최대 한 번 호출한다. 빈 ID 집합은 조회하지 않는다. 상세는 작성 가능 시 Community.reviewed와 PlayRecords.hasPartyRecord로 해당 회원의 해당 파티 작성 여부만 확인한다. SQL은 기존 review(author_id, party_id) 및 play_record(member_id, party_id) 인덱스의 열을 사용한다. 목록마다 후기 대상 수만큼 개별 조회하거나 상세에서 전체 기록을 읽던 비용을 제거했다. 참여 파티 전체를 읽고 메모리에서 정렬하는 기존 비용은 남아 있다.
 
@@ -24,7 +26,9 @@ PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회�
 
 수정의 invalidateCandidates가 true이면 confirmedRoundId에 화면에서 확인한 roundId를 반드시 제출한다. false이면 confirmedRoundId는 생략하거나 null로 보낸다. 확인하지 않은 새 회차를 삭제하는 경쟁 조건을 막기 위한 추가 필드다. 회차가 불일치하면 CONFIRM_INVALIDATION을 반환하고 최신 상세를 새로 읽어 사용자에게 다시 확인받는다. 기존 false 요청과 응답 형식은 유지한다.
 
-`roomaround.party.http-enabled=true`는 V7과 실제 `PartyProfiles`, `PartyFilterSource` 빈을 준비한 환경에서 설정한다. 기본값에서는 네 경로를 등록하지 않는다. 이 설정은 기존 공유 V6 환경과 실제 제공자 부재를 고려한 활성화 조건이다. 활성화 환경에서 두 실제 제공자를 반드시 주입해야 하며 테스트 대역은 테스트 소스에만 존재한다. 2026-12-22 최신 develop 17fb804b6eb7adcaad24097d6266edfbd9b8d6f3에 병합된 #35의 Profiles는 member.internal.auth 내부 빈이다. Members에는 회원 ID별 조회가 여전히 없으며 Catalog에도 지역 목록 및 정원 상한을 가져오는 공개 연산이 없다.
+공유 조회 커밋 2919793f910c59cce63b32022aad9d5b446d06e9를 그대로 cherry-pick했다. #37의 선행 병합을 전제로 실제 PublicMemberProfiles와 CatalogFilterProvider를 HTTP에 연결한다. #35의 내부 Profiles에는 의존하지 않는다.
+
+`roomaround.party.http-enabled`를 명시하면 해당 설정을 따른다. 생략하면 `spring.flyway.enabled`를 따르며 자동 이행이 활성인 격리·로컬 환경에서 네 경로가 기본 활성화된다. 공유 API Compose는 Flyway를 비활성화하므로 공유 V6 환경에서는 경로를 기본 등록하지 않는다. 공유 환경의 활성화에는 해당 스키마의 별도 이행 승인과 적용이 선행되어야 한다.
 
 ## 공통 모바일 명세 반영 근거
 
@@ -34,4 +38,4 @@ PartyScreens는 PostgreSQL REPEATABLE READ에서 참여자 조건으로 조회�
 
 ## 후속 이행 순서
 
-현재 파티 브랜치의 V7 SQL과 로컬 fixture는 격리 검증을 위해 보존한다. #37에서 후기 작성 시각 V7과 파티가 재사용할 공개 조회 제공자를 준비한다. 해당 작업의 순번과 실제 제공자 계약을 확인한 뒤 파티 이행을 V8로 옮기고 fixture 및 활성화 조건을 다시 대조한다. 공유 DB 정책은 V6 고정이며 V7, V8 적용에는 별도 승인이 필요하다.
+현재 파티 브랜치의 V7 SQL과 로컬 fixture는 격리 검증을 위해 보존한다. #37의 공유 조회 제공자를 먼저 적용했고 후기 작성 시각 V7 및 fixture 완료를 기다린다. 해당 작업의 순번과 기존 이행 대조 후 파티 이행을 V8로 옮기고 fixture 및 활성화 조건을 다시 대조한다. 공유 DB 정책은 V6 고정이며 V7, V8 적용에는 별도 승인이 필요하다.
