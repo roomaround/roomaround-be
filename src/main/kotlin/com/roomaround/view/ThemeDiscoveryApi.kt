@@ -33,7 +33,7 @@ internal class ThemeDiscoveryApi(
     @Operation(
         operationId = "catalogFilters",
         summary = "지역과 필터 목록",
-        description = "검증된 인원 상한이 없으면 INTERNAL_ERROR를 반환합니다.",
+        description = "검증된 인원 상한이 없으면 maxCapacity는 null입니다.",
     )
     @GetMapping("/catalog/filters")
     fun catalogFilters(): DiscoveryFilters = discovery.filters().response()

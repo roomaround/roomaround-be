@@ -1,7 +1,7 @@
 // 테마 탐색의 HTTP 응답을 도메인 타입과 모바일 계약 사이에서 변환한다.
 package com.roomaround.view
 
-import com.roomaround.catalog.CatalogFilters
+import com.roomaround.catalog.CatalogFilterOptions
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -17,22 +17,23 @@ internal data class DiscoveryRegion(
     val parentCode: String?,
 )
 
-@Schema(name = "Filters")
+@Schema(name = "Filters", requiredProperties = ["regions", "genres", "difficulties", "fearLevels", "maxCapacity"])
 internal data class DiscoveryFilters(
     val regions: List<DiscoveryRegion>,
     val genres: List<String>,
     val difficulties: List<String>,
     val fearLevels: List<String>,
-    val maxCapacity: Int,
+    @field:Schema(types = ["integer", "null"], minimum = "1")
+    val maxCapacity: Int?,
 )
 
-internal fun CatalogFilters.response() =
+internal fun CatalogFilterOptions.response() =
     DiscoveryFilters(
         regions.map { DiscoveryRegion(it.code, it.name, it.parentCode) },
         genres,
         difficulties,
         fearLevels,
-        checkNotNull(maxCapacity),
+        maxCapacity,
     )
 
 @Schema(
@@ -90,7 +91,10 @@ internal data class DiscoveryPage(
     val nextCursor: String?,
 )
 
-@Schema(name = "Venue", requiredProperties = ["id", "name", "regionCode", "address", "bookingUrl"])
+@Schema(
+    name = "Venue",
+    requiredProperties = ["id", "name", "regionCode", "address", "bookingUrl", "sourceUrl", "verifiedAt"],
+)
 internal data class DiscoveryVenue(
     val id: UUID,
     val name: String,
@@ -98,6 +102,9 @@ internal data class DiscoveryVenue(
     val address: String,
     @field:Schema(types = ["string", "null"], format = "uri")
     val bookingUrl: String?,
+    @field:Schema(format = "uri")
+    val sourceUrl: String,
+    val verifiedAt: Instant,
 )
 
 @Schema(name = "ReviewPreview", requiredProperties = ["items", "nextCursor"])
@@ -124,7 +131,15 @@ internal fun DomainDetail.response(): DiscoveryDetail {
     check(preview.items.isEmpty() && preview.nextCursor == null)
     return DiscoveryDetail(
         card.response(),
-        DiscoveryVenue(venue.venue.id.value, venue.venue.name, venue.venue.region, venue.address, venue.bookingUrl),
+        DiscoveryVenue(
+            venue.venue.id.value,
+            venue.venue.name,
+            venue.venue.region,
+            venue.address,
+            venue.bookingUrl,
+            venue.source.url,
+            venue.source.verifiedAt,
+        ),
         card.data.description,
         card.data.source.url,
         card.data.source.verifiedAt,

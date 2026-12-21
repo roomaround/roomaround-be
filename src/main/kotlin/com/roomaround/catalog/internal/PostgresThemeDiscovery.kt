@@ -5,10 +5,9 @@ import com.roomaround.api.CursorPage
 import com.roomaround.api.CursorPages
 import com.roomaround.api.CursorPosition
 import com.roomaround.api.CursorRequest
-import com.roomaround.catalog.CatalogFilters
+import com.roomaround.catalog.CatalogFilterProvider
 import com.roomaround.catalog.FearLevel
 import com.roomaround.catalog.PublicThemeReviews
-import com.roomaround.catalog.RegionInput
 import com.roomaround.catalog.ReviewStats
 import com.roomaround.catalog.Theme
 import com.roomaround.catalog.ThemeCard
@@ -32,15 +31,10 @@ import java.util.UUID
 
 private val whitespace = CharRange(Char.MIN_VALUE, Char.MAX_VALUE).filter(Char::isWhitespace).joinToString("")
 
-private const val VERIFIED = """
-    from theme t join venue v on v.id=t.venue_id
-    where t.verified_at is not null and v.verified_at is not null
-      and t.min_players is not null and v.address is not null and t.description is not null
-"""
 private const val SELECT_THEME = """
     select t.*, v.name as venue_name, v.region_code, v.address, v.booking_url,
            v.source_url as venue_source, v.verified_at as venue_verified
-    $VERIFIED
+    $VERIFIED_CATALOG
 """
 
 @Service
@@ -49,28 +43,9 @@ internal class PostgresThemeDiscovery(
     private val db: NamedParameterJdbcTemplate,
     private val pages: CursorPages,
     private val reviews: PublicThemeReviews,
+    private val filterProvider: CatalogFilterProvider,
 ) : ThemeDiscovery {
-    override fun filters(): CatalogFilters {
-        val regions =
-            db.jdbcTemplate.query(
-                "select code,name,parent_code from region where name is not null order by code",
-            ) { row, _ -> RegionInput(row.getString("code"), row.getString("name"), row.getString("parent_code")) }
-        val sql = db.jdbcTemplate
-        return CatalogFilters(
-            regions,
-            sql
-                .queryForList(
-                    "select distinct unnest(t.genres) $VERIFIED order by 1",
-                    String::class.java,
-                ).filterNotNull(),
-            sql
-                .queryForList(
-                    "select distinct t.difficulty $VERIFIED and t.difficulty is not null order by 1",
-                    String::class.java,
-                ).filterNotNull(),
-            sql.queryForObject("select max(t.max_players) $VERIFIED", Int::class.javaObjectType),
-        )
-    }
+    override fun filters() = filterProvider.filters()
 
     override fun search(
         search: ThemeSearch,

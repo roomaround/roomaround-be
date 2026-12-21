@@ -50,14 +50,6 @@ data class ThemeSearch(
         )
 }
 
-data class CatalogFilters(
-    val regions: List<RegionInput>,
-    val genres: List<String>,
-    val difficulties: List<String>,
-    val maxCapacity: Int?,
-    val fearLevels: List<String> = FearLevel.entries.map { it.label },
-)
-
 data class ThemeViewer(
     val id: UUID,
     val bookmarks: Set<ThemeId>,
@@ -124,7 +116,7 @@ data class ThemeDetail(
 )
 
 interface ThemeDiscovery {
-    fun filters(): CatalogFilters
+    fun filters(): CatalogFilterOptions
 
     fun search(
         search: ThemeSearch,

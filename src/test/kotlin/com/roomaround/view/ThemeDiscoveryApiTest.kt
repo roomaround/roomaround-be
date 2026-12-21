@@ -79,7 +79,10 @@ internal class ThemeDiscoveryApiTest {
                     VenueInput(
                         venue,
                         "서울 마포구",
-                        source.copy(url = "https://example.org/venue"),
+                        source.copy(
+                            url = "https://example.org/venue",
+                            verifiedAt = Instant.parse("2020-01-01T00:00:00Z"),
+                        ),
                         "https://example.org/book",
                     ),
                 ),
@@ -155,6 +158,8 @@ internal class ThemeDiscoveryApiTest {
         val detail = get("/api/v1/themes/${first.value}")
         assertEquals(card, detail["theme"])
         assertEquals("https://example.org/book", detail["venue"]["bookingUrl"].asString())
+        assertEquals("https://example.org/venue", detail["venue"]["sourceUrl"].asString())
+        assertEquals("2020-01-01T00:00:00Z", detail["venue"]["verifiedAt"].asString())
         assertEquals("https://example.org/theme", detail["sourceUrl"].asString())
         assertEquals("1970-01-01T00:00:00Z", detail["verifiedAt"].asString())
         assertEquals(0, detail["recentReviews"]["items"].size())
@@ -230,8 +235,12 @@ internal class ThemeDiscoveryApiTest {
     }
 
     @Test
-    fun `필수 데이터가 없는 경우는 실패하고 후기의 별점은 검색에서 확인한다`() {
-        assertEquals("INTERNAL_ERROR", get("/api/v1/catalog/filters", 500)["code"].asString())
+    fun `빈 카탈로그는 인원 상한 null이고 작성일 없는 후기의 별점은 검색에서 확인한다`() {
+        val filters = get("/api/v1/catalog/filters")
+        assertEquals(true, filters["maxCapacity"].isNull)
+        assertEquals(0, filters["regions"].size())
+        assertEquals(0, filters["genres"].size())
+        assertEquals(0, filters["difficulties"].size())
         seed()
         val actor = MemberId(UUID.randomUUID())
         token(actor)
@@ -261,5 +270,11 @@ internal class ThemeDiscoveryApiTest {
         assertEquals(true, genres["uniqueItems"].asBoolean())
         assertEquals(64, genres["items"]["maxLength"].asInt())
         assertEquals(0, doc["components"]["schemas"]["ReviewPreview"]["properties"]["items"]["maxItems"].asInt())
+        val filters = doc["components"]["schemas"]["Filters"]
+        assertEquals(true, filters["required"].any { it.asString() == "maxCapacity" })
+        assertEquals(true, filters["properties"]["maxCapacity"]["type"].any { it.asString() == "null" })
+        val venue = doc["components"]["schemas"]["Venue"]
+        assertEquals(true, venue["required"].any { it.asString() == "sourceUrl" })
+        assertEquals(true, venue["required"].any { it.asString() == "verifiedAt" })
     }
 }

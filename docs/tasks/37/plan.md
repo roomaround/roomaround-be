@@ -1,6 +1,6 @@
 # 테마 탐색 작업 계획
 
-상태: 완료 · 갱신: 2026-12-22
+상태: 진행 중 · 갱신: 2026-12-22
 
 ## 완료 조건
 
@@ -33,3 +33,14 @@ ThemeDiscoveryTest 6건, ThemeRankingTest 2건, ArchitectureTest 1건과 ktlintC
 HTTP 단계는 ThemeDiscoveryApiTest 6건과 ThemeDiscoveryTest 6건, ThemeRankingTest 2건, ArchitectureTest 1건으로 검증했다. ktlintCheck와 detektCheck, 문서 검사 및 문서 검사 자체 테스트 5건, 모바일 계약 검사 자체 테스트 24건도 통과했다. 독립 리뷰에서 축약 UUID 허용, springdoc 배열 제약 및 빈 후기 스키마 누락, 고정 경로 임시 JSON 출력 세 건을 발견해 수정 및 재검토했다.
 
 임시 모바일 명세와 실제 springdoc을 대조한 결과는 [설계](design.md)의 HTTP 통합 결과에 기록했다. FE 안내와 README의 링크 세 개가 같은 기존 SHA를 가리키고 구현 개수가 임시 명세와 일치함을 검증했다. 승인 범위상 공유 명세는 설계 상태이므로 기존 원본과 실제 springdoc의 비교는 세 구현 경로의 develop 상태 누락으로 실패한다. 공동 명세의 변경 및 실제 게시 링크 검증, 필수 데이터 계약 결정은 후속 통합 범위다.
+
+
+## 공용 제공자와 계약 개선 단계
+
+- [x] #35가 반영된 develop을 병합하고 신규 공용 조회 파일만 분리했다.
+- [x] #37 탐색 필터 제공자 연결, 빈 필터 및 지점 출처 검증과 독립 리뷰를 끝냈다.
+- [ ] Flyway 인계 이후 실제 작성일과 공개 후기 집계·목록·응답 및 공동 명세를 완성한다.
+
+공용 커밋 2919793f910c59cce63b32022aad9d5b446d06e9는 #39에서 독립 사용 가능하다. 최신 develop 임시 사본으로 단독 적용을 검증했고 별도 리뷰에서 결함이 발견되지 않았다.
+
+필터와 출처 통합 후 SharedPublicReadsTest 2건, ThemeDiscoveryApiTest 6건, ThemeDiscoveryTest 6건, ThemeRankingTest 2건, ArchitectureTest 1건 및 ktlintCheck, detektCheck, 문서 검사가 통과했다. 독립 리뷰에서 추가 결함을 발견하지 못했다. Flyway 인계까지 후기 작성 시각과 실제 공개 상태 집계, 공동 명세 변경은 대기한다.
