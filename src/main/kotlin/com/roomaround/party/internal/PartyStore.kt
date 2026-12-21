@@ -8,6 +8,7 @@ import com.roomaround.party.BookingDetails
 import com.roomaround.party.Invitation
 import com.roomaround.party.Party
 import com.roomaround.party.PartyId
+import com.roomaround.party.PartyMissing
 import com.roomaround.party.Reply
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Repository
@@ -35,7 +36,7 @@ internal class PartyStore(
                         )
                     },
                     id.value,
-                ).single()
+                ).singleOrNull() ?: throw PartyMissing()
         val members =
             db
                 .queryForList(
