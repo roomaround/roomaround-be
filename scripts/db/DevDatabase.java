@@ -72,12 +72,23 @@ class DevDatabase {
             + "postgres[?]sslmode=verify-full&sslrootcert=/opt/roomaround/db-ca[.]crt&currentSchema=roomaround&connectTimeout=10"),
             "target");
         require(!USER.isBlank() && !PASSWORD.isBlank(), "credentials");
+        // 로컬 fixture에서만 공유 대상과 동일한 V5 제한 경로를 시험한다.
+        if (fixture && mode.equals("shared-policy")) {
+            verify("migrate", false);
+            return;
+        }
+        verify(mode, fixture);
+    }
+
+    static void verify(String mode, boolean fixture) throws Exception {
+        int target = fixture ? 6 : 5;
         var flyway = Flyway.configure().dataSource(URL, USER, PASSWORD)
             .initSql("set lock_timeout='15s'; set statement_timeout='180s'")
             .defaultSchema(SCHEMA).schemas(SCHEMA).createSchemas(false).cleanDisabled(true)
             .validateMigrationNaming(true).locations("filesystem:src/main/resources/db/migration")
-            .target(mode.equals("seed") && fixture ? "2" : "5").group(true).load();
-        if (fixture && mode.equals("seed")) {
+            .target(fixture && mode.equals("seed") ? "2" :
+                fixture && mode.equals("seed-v5") ? "5" : Integer.toString(target)).group(true).load();
+        if (fixture && Set.of("seed", "seed-v5").contains(mode)) {
             flyway.migrate();
             return;
         }
@@ -85,7 +96,7 @@ class DevDatabase {
         if (mode.equals("app")) return;
         require(Set.of("check", "ready", "migrate").contains(mode), "mode");
         var all = flyway.info().all();
-        require(all.length == 5, "unexpected migration count");
+        require(all.length == target, "unexpected migration count");
         int applied = 0;
         for (int i = 0; i < all.length; i++) {
             var migration = all[i];
@@ -98,11 +109,11 @@ class DevDatabase {
             .locations("filesystem:src/main/resources/db/migration").ignoreMigrationPatterns("*:pending")
             .load().validateWithResult().validationSuccessful, "checksum");
         if (mode.equals("check")) {
-            System.out.println("applied=" + applied + " pending=" + (5 - applied));
+            System.out.println("applied=" + applied + " pending=" + (target - applied));
             return;
         }
-        if (mode.equals("migrate") && applied < 5) {
-            require("V5".equals(System.getenv("APPROVED_TARGET"))
+        if (mode.equals("migrate") && applied < target) {
+            require((fixture ? "V6" : "V5").equals(System.getenv("APPROVED_TARGET"))
                 && "confirmed".equals(System.getenv("RESTORE_POINT"))
                 && "stopped".equals(System.getenv("LEGACY_WRITERS")), "approval");
             flyway.migrate();
