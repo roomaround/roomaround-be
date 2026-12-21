@@ -21,7 +21,10 @@ internal class PollStore(
         val round =
             db
                 .queryForList(
-                    "select id from recommendation where party_id=? order by revision desc limit 1",
+                    // V6에는 invalidated 열이 없으므로 기존 행은 유효한 회차로 읽는다.
+                    """select id from recommendation r where party_id=?
+                       and not coalesce((to_jsonb(r)->>'invalidated')::boolean,false)
+                       order by revision desc limit 1""",
                     UUID::class.java,
                     id.value,
                 ).singleOrNull() ?: return null
