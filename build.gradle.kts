@@ -77,7 +77,7 @@ tasks.check {
 }
 
 tasks.processResources {
-    include("application.properties", "application-local.properties", "db/migration/V*__*.sql")
+    include("application.properties", "application-local.properties", "application-dev.properties", "db/migration/V*__*.sql")
 }
 
 tasks.bootJar {

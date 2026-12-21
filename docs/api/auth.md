@@ -64,7 +64,7 @@
 
 ## 서버 설정과 배포
 
-서버 설정은 저장소 밖에서 주입한다. 미등록 앱과 정책이 없는 가입은 허용하지 않는다.
+인증 정보와 운영 게시본 설정은 저장소 밖에서 주입한다. 개발 프로필은 [개발 테스트용 게시본](../policies/README.md)을 기본값으로 제공한다. 미등록 앱과 정책이 없는 가입은 허용하지 않는다.
 
 - `roomaround.auth.clients.<제공자>-<플랫폼>`에 해당 토큰의 수신자를 매핑한다. 키는 `google-android`, `kakao-ios`, `apple-ios`처럼 소문자를 사용한다. 구글에서 별도 앱 ID가 있으면 `roomaround.auth.google-presenters.android`와 `.ios`에 각각 허용할 azp 목록을 설정한다. 카카오는 OIDC를 사용한다.
 - 애플은 iOS에서만 지원한다. `roomaround.auth.apple.secrets.ios`에 유효한 클라이언트 시크릿을 공급한다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
@@ -86,6 +86,7 @@ roomaround:
         url: https://example.org/privacy/v2
 ```
 
+- 개발 서버에서는 외부 인증 설정의 두 현행 버전을 `dev-v1`로 지정하면 개발용 게시본을 사용한다. 새 게시본의 URL은 `develop`에 반영 후 실제 접근 가능 여부를 확인한다. 운영에는 확정한 별도 버전을 등록한다.
 - 버전별 게시본을 보존하고 문서 내용이나 URL이 달라지면 새 버전을 등록한다. 현행 버전 설정을 변경하면 가입 응답과 현행 목록이 함께 변경된다. 적용 시각은 게시본 정보이며 현행 버전은 설정으로 명시한다. 가입에 필요한 두 정책을 각각 등록해야 한다. 마케팅의 현행 정책과 별도 동의 기능은 추후 확정한다. 기존 버전만 설정된 환경은 게시본을 추가할 때까지 신규 가입과 현행 조회를 503으로 처리하며 활성 회원의 로그인은 계속 가능하다.
 - V1과 V2 다음에 [V3](../../src/main/resources/db/migration/V3__member_auth.sql)를 적용한다. [V4 적용 전 확인 사항](../tasks/15/design.md)을 확인한다. 기존 계정은 PENDING으로 시작하고 소셜 재인증과 필수 정보 확인 후 활성화한다. 구버전으로 복원할 때는 인증 경로를 닫고 데이터와 암호화 키는 유지한다. 이미 적용한 SQL은 고치지 않는다.
 - 앱을 공개하기 전에 실제 SDK별 nonce, 수신자와 요청자, 애플 재로그인, 이메일 제공 여부에 따른 가입 화면, 프록시 뒤의 IP 구분을 확인한다. 외부 연결 해제와 탈퇴 처리는 별도 작업이다.
