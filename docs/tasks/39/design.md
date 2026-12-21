@@ -32,9 +32,9 @@ CatalogFilterProvider의 확인된 지역 코드와 검증 테마 최대 정원�
 
 ## 공통 모바일 명세 반영 근거
 
-2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README를 반영했다. myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 기준 구현 16개, 설계 75개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V8 및 제공자 조건을 기록하고 로컬 Swagger 링크를 사용한다.
+2026-12-22에 최신 develop의 공통 YAML, FE 안내와 README를 반영했다. myParties, createParty, getParty, editParty의 x-status와 요약을 함께 갱신하고 기준 구현 18개, 설계 73개를 표시한다. PartyEdit에 위 조건부 confirmedRoundId를 추가한다. PartyPreview는 기존 PartyCard와 memberPreview의 allOf 구조를 실제 Swagger의 평면 필드 정의와 일치시킨다. 필드 및 JSON 형태와 필수값은 동일하다. FE 안내에는 409 재확인, 400 INVALID_CURSOR의 첫 페이지 재조회, V8 및 제공자 조건을 기록하고 고정 Swagger 링크를 사용한다.
 
-#36 및 #37 미병합 HTTP를 제외한 #39 계약만 반영한다. YAML 커밋 SHA에 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 맞춘다. 공용 명세가 합쳐진 뒤 구현 개수, 버전, 링크 및 실제 OpenAPI 검사를 다시 맞춰야 한다.
+#36이 병합된 최신 develop의 취향 API 계약을 보존하고 #37 미병합 HTTP는 제외한다. YAML 커밋 SHA에 README와 FE 안내의 고정 Swagger 및 다운로드 링크를 맞춘다. 공용 명세가 합쳐진 뒤 구현 개수, 버전, 링크 및 실제 OpenAPI 검사를 다시 맞춰야 한다.
 
 ## 후속 이행 순서
 

@@ -1,6 +1,6 @@
 # 방방곳곳 백엔드
 
-[모바일 전체 API와 화면별 연동 순서](docs/api/mobile.md) · [Swagger UI에서 모바일 명세 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F4194490e1244b16f1321c088e2fc411a8445ac63%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none)
+[모바일 전체 API와 화면별 연동 순서](docs/api/mobile.md) · [Swagger UI에서 모바일 명세 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F00cd019d889f67dce86ec93dc2e974044aea8b60%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none)
 
 [처음 합류했다면 Wiki부터 읽기](https://github.com/roomaround/roomaround-be/wiki) · [설계 결정과 작업 이력](https://github.com/roomaround/roomaround-be/wiki/Records) · [기여 가이드](CONTRIBUTING.md) · [작업 기록 작성법](docs/tasks/README.md)
 
