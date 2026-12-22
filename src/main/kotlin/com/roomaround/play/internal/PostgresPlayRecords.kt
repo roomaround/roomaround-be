@@ -1,6 +1,7 @@
 // 확정된 예약 정보 또는 직접 입력한 매장과 일정을 기록 작성자에게만 제공한다.
 package com.roomaround.play.internal
 
+import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
 import com.roomaround.party.BookingRef
@@ -102,4 +103,25 @@ internal class PostgresPlayRecords(
             },
             actor.value,
         )
+
+    @Transactional(readOnly = true)
+    override fun playedThemes(actor: MemberId): Set<ThemeId> =
+        db
+            .queryForList(
+                """select distinct s.theme_id from selection s
+                   join play_record r on r.party_id=s.party_id
+                   where r.member_id=?
+                   union
+                   select distinct s.theme_id from selection s
+                   join booking b on b.party_id=s.party_id
+                   join participant p on p.party_id=s.party_id
+                   where p.member_id=? and (
+                     exists (select 1 from play_completion c where c.party_id=s.party_id and c.member_id=p.member_id)
+                     or (b.duration_seconds is not null
+                         and b.scheduled_at + b.duration_seconds * interval '1 second' <= clock_timestamp()))""",
+                UUID::class.java,
+                actor.value,
+                actor.value,
+            ).map { ThemeId(checkNotNull(it)) }
+            .toSet()
 }

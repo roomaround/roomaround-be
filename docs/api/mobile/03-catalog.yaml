@@ -384,7 +384,7 @@ paths:
         지역과 공포도 한도 적용 후 내 플레이 이력을 제외합니다. 장르와 난이도에 같은 비중을 주며 빈자리를 임의로 채우지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
