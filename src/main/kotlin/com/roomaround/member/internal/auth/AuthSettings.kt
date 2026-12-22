@@ -14,12 +14,14 @@ import java.util.Base64
 internal class AuthConfiguration
 
 @ConfigurationProperties("roomaround.auth")
+@Suppress("LongParameterList")
 internal class AuthSettings(
     val clients: Map<String, String> = emptyMap(),
     val googlePresenters: Map<String, Set<String>> = emptyMap(),
     val apple: AppleSettings = AppleSettings(),
     val termsVersion: String = "",
     val privacyVersion: String = "",
+    val marketingVersion: String = "",
     val policyPublications: List<Policy> = emptyList(),
 ) {
     private val publications = policyPublications.associateBy { it.policy to it.version }
@@ -44,6 +46,12 @@ internal class AuthSettings(
         policy: PolicyKind,
         version: String,
     ): Policy = publications[policy to version] ?: throw AuthFailure(HttpStatus.NOT_FOUND.value(), "NOT_FOUND")
+
+    fun currentMarketingPolicy(): Policy =
+        marketingVersion
+            .takeIf { it.isNotBlank() }
+            ?.let { publications[PolicyKind.MARKETING to it] }
+            ?: throw AuthFailure(HttpStatus.NOT_FOUND.value(), "NOT_FOUND")
 }
 
 internal class AppleSettings(
