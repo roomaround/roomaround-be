@@ -12,7 +12,7 @@ paths:
         방장만 가능합니다. 입력 문자열에서 지점, 한국 시각과 인원을 추출합니다. 누락값은 수기로 채우며 이 요청으로 예약되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
