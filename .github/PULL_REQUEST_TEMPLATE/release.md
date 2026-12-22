@@ -4,7 +4,9 @@
 
 Refs #{릴리즈 이슈 번호}
 
-`release/be-{이슈 번호}` → `main` · 예정 태그 `be-v{MAJOR}.{MINOR}.{PATCH}`
+`{실제 릴리즈 브랜치}` → `main` · 예정 태그 `be-v{MAJOR}.{MINOR}.{PATCH}`
+
+<!-- 새 브랜치는 release/be-42처럼 작성하고, 진행 중인 기존 브랜치는 release/42처럼 실제 이름을 유지합니다. -->
 
 <!-- 사용자에게 달라지는 동작과 기능 공개 조건을 적습니다. -->
 
