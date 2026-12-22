@@ -41,8 +41,16 @@ internal class PollStore(
     fun createRound(
         id: PartyId,
         round: Recommendation,
+        requestId: UUID? = null,
+        previousRoundId: UUID? = null,
     ): Recommendation {
-        db.update("insert into recommendation(id,party_id) values (?,?)", round.roundId, id.value)
+        db.update(
+            "insert into recommendation(id,party_id,request_id,previous_round_id) values (?,?,?,?)",
+            round.roundId,
+            id.value,
+            requestId,
+            previousRoundId,
+        )
         round.candidates.forEachIndexed { index, theme ->
             db.update(
                 "insert into candidate(round_id,theme_id,position) values (?,?,?)",

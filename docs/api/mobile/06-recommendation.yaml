@@ -12,7 +12,7 @@ paths:
         방장만 가능합니다. 정원이 차야 합니다. 인원과 지역으로 거른 뒤 미경험, 파티 조건, 참여자 취향 순으로 정렬합니다. 예정 시각 전에만 추천할 수 있습니다. 재추천은 최신 회차가 RECOMMENDED, SELECTED, INVALID 중 하나이고 예약이 없을 때만 가능합니다. VOTING 중이거나 TIED 상태라면 먼저 투표 결과를 확정하세요. 결과가 없으면 이전 회차를 유지합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -151,7 +151,7 @@ paths:
         최신순으로 조회합니다. 투표가 진행 중인 회차의 집계는 공개하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -265,7 +265,7 @@ paths:
         voteProgress는 참여 수만 알려 줍니다. 진행 중 myVote는 내 선택만 표시하고 totals는 null, leaders는 빈 배열입니다. 마감 후에도 개인별 선택은 공개하지 않습니다. 투표 없이 단일 후보를 확정하면 voteProgress는 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -499,7 +499,7 @@ paths:
         방장만 가능합니다. 단일 후보는 투표와 알림 없이 확정합니다. 동률에서는 공동 최다 득표 후보만 선택할 수 있습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
