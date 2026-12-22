@@ -869,7 +869,7 @@ paths:
         방장만 가능합니다. 기존 참여자 중 한 명을 지정합니다. 상대가 수락하기 전에는 권한이 이전되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -921,7 +921,7 @@ paths:
         위임 당사자만 조회합니다. 요청이 없으면 404입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -963,7 +963,7 @@ paths:
         지정된 회원만 응답합니다. 수락하면 기존 방장이 일반 참여자가 됩니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -1033,7 +1033,7 @@ paths:
         방장만 가능합니다. 대기 중인 요청만 철회합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
