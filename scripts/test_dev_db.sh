@@ -20,7 +20,8 @@ sql() { psql -X -qAt -v ON_ERROR_STOP=1 "$@"; }
 sql <<'SQL'
 create role migrator login password 'fixture';
 create role application login password 'fixture';
-create schema roomaround authorization migrator;
+create schema roomaround authorization postgres;
+grant usage,create on schema roomaround to migrator;
 grant usage on schema roomaround to application;
 alter default privileges for role migrator in schema roomaround grant select,insert,update,delete on tables to application;
 alter default privileges for role migrator in schema roomaround grant usage on sequences to application;
@@ -59,6 +60,12 @@ insert into roomaround.theme(id,venue_id,name,duration_seconds) values
 SQL
 db seed-v6
 db check | grep -x "applied=6 pending=$((target-6))"
+# 공유 개발 DB처럼 스키마는 관리자가 소유하고 이행 역할은 객체 소유 및 CREATE만 맡는다.
+test "$(sql -c "select nspowner='postgres'::regrole from pg_namespace where nspname='roomaround'")" = t
+sql -c 'revoke create on schema roomaround from migrator'
+reject check
+reject migrate
+sql -c 'grant create on schema roomaround to migrator'
 sql <<'SQL'
 insert into roomaround.post(id,author_id,request_id,title,body)
  select '00000000-0000-4000-8000-000000000003',id,gen_random_uuid(),'기존 후기','기존 본문'
@@ -189,12 +196,12 @@ sql -c "update roomaround.flyway_schema_history set installed_rank=2 where versi
 sql -c "update roomaround.flyway_schema_history set checksum=0 where version='2'"
 reject check
 # V6에서 V7 이후를 한 번에 적용하고 새 DB도 같은 경로로 초기화한다.
-sql -c 'drop schema roomaround cascade; create schema roomaround authorization migrator'
+sql -c 'drop schema roomaround cascade; create schema roomaround authorization postgres; grant usage,create on schema roomaround to migrator'
 db seed-v6
 db migrate | grep -x "schema=$target"
 db ready | grep -x "schema=$target"
 # 새 DB는 이행 계정으로 초기화하고 앱 권한은 별도 프로비저닝한다.
-sql -c 'drop schema roomaround cascade; create schema roomaround authorization migrator'
+sql -c 'drop schema roomaround cascade; create schema roomaround authorization postgres; grant usage,create on schema roomaround to migrator'
 sql -c 'alter default privileges for role migrator in schema roomaround revoke select,insert,update,delete on tables from application'
 db migrate | grep -x "schema=$target"
 db ready | grep -x "schema=$target"

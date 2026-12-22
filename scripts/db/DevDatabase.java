@@ -58,7 +58,7 @@ class DevDatabase {
             } else {
                 require(query(db, """
                     select has_schema_privilege('roomaround','CREATE')
-                      and (select nspowner=current_user::regrole from pg_namespace where nspname='roomaround')
+                      and has_schema_privilege('roomaround','USAGE')
                       and not exists(select 1 from pg_class where relnamespace='roomaround'::regnamespace
                         and relkind in ('r','p','v','m','S') and relowner<>current_user::regrole)
                     """), "migration role");
