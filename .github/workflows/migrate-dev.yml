@@ -2,6 +2,9 @@ name: Dev migrate
 
 on:
   workflow_call:
+    outputs:
+      schema:
+        value: ${{ jobs.migrate.outputs.schema }}
     secrets:
       account:
         required: true
@@ -18,7 +21,9 @@ jobs:
   migrate:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
+    outputs:
+      schema: ${{ steps.migrate.outputs.schema }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,11 +49,14 @@ jobs:
           ref: 33e3f57960a6486bd09f05302b0bcb601281b25e
           path: iac
           persist-credentials: false
-      - name: Verify applied migrations
+      - name: Migrate and verify approved develop
+        id: migrate
         env:
           ACCOUNT: ${{ secrets.account }}
           DB_USER: ${{ secrets.db_user }}
           CA: ${{ secrets.db_ca }}
+          GH_TOKEN: ${{ github.token }}
+          DEV_AUTO_MIGRATE: ${{ vars.DEV_AUTO_MIGRATE }}
           VERSION: ${{ vars.DEV_MIGRATION_VERSION }}
         run: |
           set -euo pipefail
@@ -57,4 +65,6 @@ jobs:
           sudo ln -sf "$JAVA_HOME/bin/java" /usr/local/bin/java
           cp -R scripts build src "$root/"
           printf '%s' "$CA" | base64 -d > "$root/db-ca.crt"
-          python3 -I iac/scripts/runtime.py migrate "$ACCOUNT" "$DB_USER" "$VERSION" ready
+          test "$DEV_AUTO_MIGRATE" = approved
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)" = "$GITHUB_SHA"
+          python3 -I scripts/migrate_dev.py "$PWD/iac/scripts/runtime.py" "$ACCOUNT" "$DB_USER" "$VERSION" >> "$GITHUB_OUTPUT"

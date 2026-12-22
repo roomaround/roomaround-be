@@ -45,3 +45,6 @@ out/
 *.key
 application-secrets.*
 .venv-docs/
+
+# Generated mobile OpenAPI bundle
+/docs/api/mobile.yaml

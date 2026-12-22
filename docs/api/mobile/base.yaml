@@ -1,0 +1,17 @@
+openapi: 3.1.1
+info:
+  title: 방방곳곳 모바일 API
+  version: 1.0.0-draft.7
+  description: |-
+    모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
+
+    - 요청과 응답의 예시 선택 메뉴에서 화면별 데이터를 확인하세요. 모든 예시는 모의 데이터입니다. 서버 주소는 호출할 수 없는 예시입니다. 실제 토큰을 입력하지 마세요.
+    - 시각은 UTC, 일정 입력과 표시는 한국 시간입니다. 목록은 기본 20건, 최대 50건입니다. nextCursor가 null이면 마지막입니다.
+    - 401 ACCESS_EXPIRED일 때만 갱신합니다. 409는 상태와 원래 요청 키를 확인합니다. 429는 Retry-After 초 이후 재시도합니다. 오류 형식은 application/problem+json입니다. 406과 415에서는 본문에 의존하지 말고 Accept와 Content-Type을 확인합니다.
+    - 예시는 2027년 1월의 가상 시나리오입니다. 1월 3일에 예약하고 1월 20일 종료 후 기록합니다. 직접 기록 시 미래 일시는 사용할 수 없습니다.
+    - 변경된 설계에서는 내 글은 listPosts의 mine 필터로, 후기 삭제는 deletePost로, 현재 예약은 getParty의 booking으로 처리합니다.
+servers:
+- url: https://api.example.invalid
+  description: 명세 확인 전용 · 실제 호출 불가
+security:
+- serviceToken: []

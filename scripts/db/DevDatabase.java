@@ -23,13 +23,13 @@ class DevDatabase {
         }
     }
 
-    static void checkRole(boolean app, boolean fixture) throws SQLException {
+    static void checkRole(boolean app) throws SQLException {
         try (var db = DriverManager.getConnection(URL, USER, PASSWORD)) {
             db.setReadOnly(true);
             db.setAutoCommit(false);
             require(query(db, """
                 select current_schema() = 'roomaround' and current_schemas(false) = array['roomaround']::name[]
-                  and to_regclass('roomaround.flyway_schema_history') is not null
+
                   and not (select rolsuper or rolcreaterole or rolcreatedb or rolbypassrls
                            from pg_roles where rolname=current_user)
                 """), "schema or role");
@@ -38,17 +38,18 @@ class DevDatabase {
                     select not exists(select 1 from pg_auth_members where member=current_user::regrole)
                       and not has_schema_privilege('roomaround','CREATE')
                       and not has_database_privilege(current_database(),'CREATE')
+                      and has_table_privilege('flyway_schema_history','SELECT')
                       and not has_table_privilege('flyway_schema_history','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
                       and not has_any_column_privilege('flyway_schema_history','INSERT,UPDATE,REFERENCES')
                       and not pg_has_role((select relowner from pg_class where oid='flyway_schema_history'::regclass),'MEMBER')
-                      and count(*) = %d and bool_and(
+                      and count(*) > 0 and bool_and(
                           has_table_privilege(oid,'SELECT') and has_table_privilege(oid,'INSERT')
                           and has_table_privilege(oid,'UPDATE') and has_table_privilege(oid,'DELETE')
                           and not has_table_privilege(oid,'TRUNCATE,TRIGGER,REFERENCES')
                           and not pg_has_role(relowner,'MEMBER'))
                     from pg_class where relnamespace='roomaround'::regnamespace
                       and relkind='r' and relname <> 'flyway_schema_history'
-                    """.formatted(fixture ? 35 : 34)), "app privileges");
+                    """), "app privileges");
                 query(db, "select not exists(select auth_status from member_account where false)");
                 query(db, "select not exists(select booking.revision from booking join booking_request using(party_id) where false)");
                 query(db, "select not exists(select name from region where false)");
@@ -57,13 +58,11 @@ class DevDatabase {
             } else {
                 require(query(db, """
                     select has_schema_privilege('roomaround','CREATE')
-                      and pg_has_role((select relowner from pg_class where oid='member_account'::regclass),'USAGE')
+                      and (select nspowner=current_user::regrole from pg_namespace where nspname='roomaround')
+                      and not exists(select 1 from pg_class where relnamespace='roomaround'::regnamespace
+                        and relkind in ('r','p','v','m','S') and relowner<>current_user::regrole)
                     """), "migration role");
-                require(query(db, """
-                    select not exists(select 1 from member_account group by lower(nickname collate "C") having count(*)>1)
-                      and not exists(select 1 from review where party_id is not null group by author_id,party_id having count(*)>1)
-                      and not exists(select 1 from play_record where party_id is not null group by member_id,party_id having count(*)>1)
-                    """), "legacy collision");
+
             }
             db.rollback();
         }
@@ -75,56 +74,90 @@ class DevDatabase {
             + "postgres[?]sslmode=verify-full&sslrootcert=/opt/roomaround/db-ca[.]crt&currentSchema=roomaround&connectTimeout=10"),
             "target");
         require(!USER.isBlank() && !PASSWORD.isBlank(), "credentials");
-        // 로컬 fixture에서만 공유 대상의 승인·버전 검사 경로를 시험한다.
-        if (fixture && mode.equals("shared-policy")) {
-            verify("migrate", false);
-            return;
-        }
         verify(mode, fixture);
     }
 
-    static void verify(String mode, boolean fixture) throws Exception {
-        int target = fixture ? 8 : 6;
-        var flyway = Flyway.configure().dataSource(URL, USER, PASSWORD)
+    static Flyway configured(String target) {
+        var config = Flyway.configure().dataSource(URL, USER, PASSWORD)
             .initSql("set lock_timeout='15s'; set statement_timeout='180s'")
             .defaultSchema(SCHEMA).schemas(SCHEMA).createSchemas(false).cleanDisabled(true)
             .validateMigrationNaming(true).locations("filesystem:src/main/resources/db/migration")
-            .target(fixture && mode.equals("seed") ? "2" :
-                fixture && mode.equals("seed-v5") ? "5" :
-                fixture && mode.equals("seed-v6") ? "6" :
-                fixture && mode.equals("seed-v7") ? "7" : Integer.toString(target)).group(true).load();
+            .outOfOrder(false).group(true).ignoreMigrationPatterns("*:pending");
+        if (target != null) config.target(target);
+        return config.load();
+    }
+
+    static void verify(String mode, boolean fixture) throws Exception {
         if (fixture && Set.of("seed", "seed-v5", "seed-v6", "seed-v7").contains(mode)) {
-            flyway.migrate();
+            configured(switch (mode) {
+                case "seed" -> "2";
+                case "seed-v5" -> "5";
+                case "seed-v6" -> "6";
+                default -> "7";
+            }).migrate();
             return;
         }
-        checkRole(mode.equals("app"), fixture);
-        if (mode.equals("app")) return;
+        if (mode.equals("app")) {
+            checkRole(true);
+            return;
+        }
         require(Set.of("check", "ready", "migrate").contains(mode), "mode");
-        var all = flyway.info().all();
-        require(all.length == target, "unexpected migration count");
-        int applied = 0;
-        for (int i = 0; i < all.length; i++) {
-            var migration = all[i];
-            require(migration.getVersion().toString().equals(Integer.toString(i + 1)), "order");
-            if (migration.getState() == MigrationState.SUCCESS && applied == i) applied++;
-            else require(migration.getState() == MigrationState.PENDING, "history gap");
+        // Flyway 자체 잠금에 더해 사전 검사와 이행, 사후 검사를 한 세션으로 직렬화한다.
+        try (var lock = DriverManager.getConnection(URL, USER, PASSWORD)) {
+            require(query(lock, "select pg_try_advisory_lock(100, 20261222)"), "another migration");
+            boolean hasHistory = query(lock, "select to_regclass('roomaround.flyway_schema_history') is not null");
+            checkRole(false);
+            if (!hasHistory) {
+                require(fixture, "shared database must be provisioned");
+                require(query(lock, "select not exists(select 1 from pg_class where relnamespace='roomaround'::regnamespace)"),
+                    "nonempty schema without history");
+            }
+            var flyway = configured(null);
+            var all = flyway.info().all();
+            require(all.length > 0, "empty migration source");
+            int applied = 0;
+            for (int i = 0; i < all.length; i++) {
+                var migration = all[i];
+                require(migration.getVersion() != null && migration.getVersion().toString().equals(Integer.toString(i + 1)), "order");
+                if (migration.getState() == MigrationState.SUCCESS && applied == i) applied++;
+                else require(migration.getState() == MigrationState.PENDING, "history gap");
+            }
+            // V1~V5 include incompatible legacy changes that require a separate stopped-writer upgrade.
+            require(fixture || applied >= 6, "shared baseline predates online migration");
+            if (hasHistory) {
+                require(query(lock, """
+                    select not exists(
+                        select 1 from pg_class c cross join lateral aclexplode(c.relacl) a
+                        where c.oid='flyway_schema_history'::regclass and a.grantee<>c.relowner
+                          and a.privilege_type <> 'SELECT'
+                    ) and not exists(
+                        select 1 from pg_attribute c cross join lateral aclexplode(c.attacl) a
+                        where c.attrelid='flyway_schema_history'::regclass and a.grantee<>current_user::regrole
+                          and a.privilege_type <> 'SELECT'
+                    )
+                    """), "history ACL");
+                require(query(lock, """
+                    select count(*) = %d and coalesce(bool_and(success and version = rank::text), true)
+                    from (select *, row_number() over(order by installed_rank) as rank from flyway_schema_history) h
+                    """.formatted(applied)), "installed order");
+            }
+            require(flyway.validateWithResult().validationSuccessful, "checksum");
+            if (mode.equals("check")) {
+                System.out.println("applied=" + applied + " pending=" + (all.length - applied));
+                return;
+            }
+            if (mode.equals("migrate") && applied < all.length) {
+                require("approved".equals(System.getenv("DEV_AUTO_MIGRATE")), "approval");
+                flyway.migrate();
+            }
+            require(flyway.validateWithResult().validationSuccessful && flyway.info().pending().length == 0,
+                "not ready");
+            require(query(lock, """
+                select count(*) = %d and coalesce(bool_and(success and version = rank::text), false)
+                from (select *, row_number() over(order by installed_rank) as rank from flyway_schema_history) h
+                """.formatted(all.length)), "installed order");
+            System.out.println("schema=" + all.length);
         }
-        require(applied >= (fixture ? 2 : 5), "baseline");
-        require(Flyway.configure().dataSource(URL, USER, PASSWORD).defaultSchema(SCHEMA).schemas(SCHEMA)
-            .locations("filesystem:src/main/resources/db/migration").ignoreMigrationPatterns("*:pending")
-            .load().validateWithResult().validationSuccessful, "checksum");
-        if (mode.equals("check")) {
-            System.out.println("applied=" + applied + " pending=" + (target - applied));
-            return;
-        }
-        if (mode.equals("migrate") && applied < target) {
-            require((fixture ? "V8" : "V6").equals(System.getenv("APPROVED_TARGET"))
-                && "confirmed".equals(System.getenv("RESTORE_POINT"))
-                && "stopped".equals(System.getenv("LEGACY_WRITERS")), "approval");
-            flyway.migrate();
-        }
-        require(flyway.validateWithResult().validationSuccessful && flyway.info().pending().length == 0,
-            "not ready");
     }
 
     public static void main(String[] args) {

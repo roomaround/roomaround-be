@@ -1,6 +1,6 @@
 # 가입 화면의 약관 조회 명세
 
-[이슈 #28](https://github.com/roomaround/roomaround-be/issues/28) · [모바일 계약](../../api/mobile.yaml)
+[이슈 #28](https://github.com/roomaround/roomaround-be/issues/28) · [모바일 계약](https://github.com/roomaround/roomaround-be/blob/fb65dd556dee4200dbd587cad0648e4765fffbcb/docs/api/mobile.yaml)
 
 ## 인수 조건
 

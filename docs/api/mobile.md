@@ -1,19 +1,21 @@
 # 방방곳곳 모바일 API 연동 가이드
 
-[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2F7ada54bf1cd10bd4a331f8254a4582a1dd1fbf90%2Fdocs%2Fapi%2Fmobile.yaml&validatorUrl=none) · [OpenAPI 원본](mobile.yaml) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/7ada54bf1cd10bd4a331f8254a4582a1dd1fbf90/docs/api/mobile.yaml)
+[Swagger UI에서 보기](https://petstore.swagger.io/?url=https%3A%2F%2Fraw.githubusercontent.com%2Froomaround%2Froomaround-be%2Fmobile-api-docs%2Fmobile.yaml&validatorUrl=none) · [기능별 OpenAPI 원본](mobile/) · [다운로드 및 도구 가져오기](https://raw.githubusercontent.com/roomaround/roomaround-be/mobile-api-docs/mobile.yaml)
 
-**2026-12-22 기준**으로 12개 기능 그룹의 91개 작업을 정리했습니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
+Swagger의 명세는 검증을 통과한 develop 커밋에서 자동 생성합니다. Swagger에서 기능을 펼친 뒤 요청과 응답의 **Examples** 메뉴로 화면 상태를 바꿔 보세요. **Schema**에는 필수값과 타입이 있습니다. 서버 주소는 모의 값입니다. 실제 토큰을 입력하거나 전송하지 마세요.
 
 | 표시 | 범위 | FE 작업 |
 | --- | --- | --- |
-| 구현 21개 | 로그인 시도, 로그인, 닉네임 확인, 가입, 갱신, 로그아웃, 내 정보 조회, 현행 및 지정 버전 약관 조회, 프로필 변경, 프로필용 닉네임 확인, 공개 프로필 조회, 내 취향 조회와 전체 저장, 카탈로그 필터, 테마 검색, 테마 상세, 파티 생성·내 목록·상세·조건 수정 | 개발 서버가 열리면 호출할 수 있는 기존 소스입니다. |
-| 설계 70개 | 그 외 모바일 경로 | 경로와 필드, 오류 코드는 구현 전 제안입니다. 화면과 모의 데이터에 사용하세요. |
+| 구현 | 서버 계약 검증에 포함된 develop 소스 | 개발 서버 배포 상태를 확인하고 호출합니다. |
+| 설계 | 모바일 개발용 제안 | 경로와 필드, 오류 코드를 화면과 모의 데이터에 사용합니다. |
+
+전체 및 상태별 연산 개수는 생성한 명세에서 확인할 수 있습니다. 문서의 `x-source-revision`에는 검증한 develop 커밋 SHA가 기록됩니다.
 
 모든 경로에 `/api/v1`이 포함되어 있습니다. 도구에 원본을 가져올 때 접두사를 중복해서 붙이지 마세요. `operationId`는 작업 식별자이고 `x-status`는 `develop` 또는 `design`입니다. 구현 표시는 배포 여부를 보장하지 않습니다.
 
 ## 이전 초안에서 바뀐 호출
 
-이번 문서는 `1.0.0-draft.7`입니다. 파티 생성, 내 목록, 상세와 조건 수정을 구현했습니다. 카탈로그 필터, 테마 검색과 상세 조회를 구현했습니다. 토큰은 선택이며 잘못된 토큰은 401입니다. 테마 탐색은 개발 DB V7 이행 승인과 서버 배포가 완료된 환경에서 호출할 수 있습니다. 필터의 maxCapacity는 필수 nullable, 상세의 venue.sourceUrl과 venue.verifiedAt은 지점 출처입니다. 내 취향 조회와 전체 저장을 구현했습니다. 두 호출은 서비스 접근 토큰이 필요하고, 비활성 회원 및 무효 토큰은 401로 처리하고 두 호출의 기존 403 모의 응답을 제거합니다. 프로필 변경, 프로필용 닉네임 확인과 공개 조회를 구현했습니다. 세 호출 모두 서비스 접근 토큰이 필요합니다. 모의 응답에서 세 호출의 403을 제거하고 공개 대상에 접근할 수 없을 때는 404로 처리하세요. 아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
+아래 호출 변경은 이전 `1.0.0-draft.2`에서 반영된 미구현 API 변경입니다. 이전 초안으로 만든 클라이언트와 모의 응답을 함께 갱신하세요. 표에서 공통 접두사 `/api/v1`은 생략합니다.
 
 | 이전 작업 | 새 요청 | 화면에서 확인할 동작 |
 | --- | --- | --- |
@@ -52,12 +54,6 @@
 | 신고와 차단 | `report`, `blockMember`, `blockedMembers` | 신고 사유와 차단 목록을 외부에 노출하지 않습니다. |
 | 설정과 탈퇴 | `consents`, `updateMarketing`, `withdrawalPlan` → `withdraw` | 방장 권한 위임이나 해산이 필요하면 먼저 안내합니다. 탈퇴는 최종 확인 후 요청합니다. |
 
-## 프로필 편집
-
-- `POST /members/me/nickname-check`에는 `{"nickname":"방탈첫날"}`처럼 닉네임만 보냅니다. 새 이름은 가입과 같은 규칙을 적용합니다. 본인 이름과 정확히 같으면 16자를 초과해도 허용하므로 기존 이름을 자르지 마세요. 다른 회원과 영문 대소문자만 다르면 200과 `available: false`가 옵니다. 가입용 확인과 합쳐 IP당 분당 60회까지이므로 입력이 끝난 뒤 요청하세요.
-- `PATCH /members/me`에는 변경할 필드만 보냅니다. 빈 객체와 `nickname: null`은 400입니다. 사진을 유지하려면 `avatarUrl`을 생략하고 기본 이미지로 되돌리려면 `{"avatarUrl":null}`을 보냅니다. 호스트가 있고 사용자 정보가 없는 2,048자 이하의 절대 HTTPS URL만 저장하며 서버는 사진을 업로드하거나 내려받지 않습니다.
-- 확인 결과가 true여도 저장 시 409 NICKNAME_TAKEN이 올 수 있습니다. 사진 변경도 적용되지 않으므로 입력을 보존하고 다른 이름을 받으세요. 성공하면 응답의 닉네임과 사진으로 화면을 갱신합니다. `avatarUrl`이 null이면 기본 이미지를 표시합니다.
-
 ## 앱 공통 처리
 
 - 약관 조회에는 접근 토큰이 필요 없습니다. 현행 목록의 필수 약관 두 건을 가입 응답의 `termsVersion`, `privacyVersion`과 대조하고, 지정 버전의 `url`을 열어 사용자에게 표시합니다. 정확한 게시본을 조회할 수 없거나 버전이 다르면 가입을 중단하고 다시 로그인합니다. 게시본이 확정되기 전에는 합성 예시로 화면을 개발하세요.
@@ -68,13 +64,6 @@
 - 종료 확인, 파티 후기, 개인 기록은 화면을 열 때 읽은 `getParty`의 `booking.revision`을 경로에 포함합니다. `409 STALE_BOOKING`이면 `getParty`에서 예약을 다시 읽고, 취소됐다면 작성을 중단합니다. 변경됐다면 새 예약을 보여 주고 사용자의 의사를 다시 확인하세요. 이전 내용을 새 버전으로 자동 전송하지 마세요.
 - 예약 확정과 수정은 매번 새로운 requestId를 만듭니다. 같은 확정 요청을 재시도할 때만 원래 키를 유지합니다. 수정과 취소에는 현재 revision이 필요합니다. 확정과 수정은 반환된 Booking을 사용하고 취소 성공 시에는 예약을 비웁니다. 응답이 없으면 `getParty`로 다시 읽고 확정이나 수정에 보낸 requestId와 booking.revision을 비교합니다. null 또는 다른 버전이면 자동 재전송하지 않습니다. 예시는 1월 3일 확정 후 1월 20일에 플레이하는 가상 일정입니다. 취소와 플레이 완료 예시는 서로 다른 분기입니다.
 - 예약의 소요 시간이 있으면 예정 종료 후, 없으면 시작 이후 본인의 종료 확인을 거쳐 작성합니다. 공개 후기와 비공개 기록은 별개입니다. 개인 기록에서 실패 시간을 0으로 채우지 않습니다.
-
-### 파티 생성과 조건 수정
-
-- 생성마다 새로운 requestId를 발급하고 응답 유실 시 같은 원본 조건과 키로 재요청합니다. 같은 키의 정상 재시도는 기존 파티의 현재 상세와 Location을 반환합니다. 정원 1명은 READY입니다.
-- 지역과 정원은 검증된 카탈로그 필터를 기준으로 확인합니다. maxCapacity가 null이면 신규 생성과 추천 조건 변경이 불가합니다. 목록과 상세는 현재 참여자만 조회할 수 있고 비참여자에게 404가 반환됩니다.
-- 방장만 조건을 수정합니다. 후보 무효화가 필요할 때 상세의 roundId를 사용자에게 확인받아 제출합니다. 투표 진행 중, 동률 결정 전이나 예약 이후에는 추천 조건을 변경할 수 없습니다.
-- 네 파티 API의 공유 환경 활성화는 V7과 V8 이행 및 별도 승인 후에 가능합니다. 로컬 자동 Flyway 환경에서 검증할 수 있습니다.
 
 ## 실패와 복구
 
@@ -97,15 +86,16 @@
 
 마케팅 채널 코드, 지역과 필터 예시값, 신규 URL과 오류명은 제안입니다. 계정 탈퇴 보존 정책과 외부 연동은 구현 전 확인합니다. 온보딩 표시, 설치 후 화면 복귀, 공유 이미지 생성은 앱에서 처리합니다. 실시간 채팅, 별도 모집 지원, 게시글 스크랩과 SMS는 포함하지 않습니다.
 
-설계 원본은 이 브랜치의 [mobile.yaml](mobile.yaml)입니다. 위 Swagger와 다운로드 링크는 검증한 버전에 고정했습니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다.
+기능별 원본은 [mobile 디렉터리](mobile/)에 있습니다. 모델과 응답은 담당 기능 YAML에 정의하고 공통 오류 형식과 여러 기능이 공유하는 오류 응답은 [common.yaml](mobile/common.yaml)에 정의합니다. 다른 기능의 모델은 기존 `#/components/...` 참조로 사용합니다.
+
+기능별 변경 이력과 추가 연동 안내는 [회원과 취향](mobile/02-member.md), [홈과 탐색](mobile/03-catalog.md), [파티와 멤버](mobile/04-party.md)에서 관리합니다. 새로운 안내도 해당 기능의 문서에 추가합니다. 구현된 서버는 실행 환경의 `/v3/api-docs`를 우선합니다.
 
 ### 명세 변경과 공유 순서
 
-1. 서버 경로를 구현할 때 HTTP 메서드, 경로, 인증, 입력과 응답, 오류를 모바일 명세와 대조합니다. 구현된 연산의 `x-status`를 `develop`으로 바꾸고 요약 표시, 구현 및 설계 개수를 함께 갱신합니다.
-2. 아래 검증을 실행합니다. 실패한 계약 또는 서버 구현은 해당 기능의 담당자가 수정합니다.
-3. 명세 버전과 이 가이드의 기준일, 구현 및 설계 개수, 화면별 호출 순서를 갱신합니다. 기존 클라이언트가 바꿔야 할 경로, 요청 필드, 인증과 오류 처리, 모의 응답은 이전 초안에서 바뀐 호출과 복구 안내에 기록합니다.
-4. 검증한 `mobile.yaml`을 먼저 커밋합니다. `git log -1 --format=%H -- docs/api/mobile.yaml`로 해당 파일을 포함한 전체 커밋 SHA를 확인하고, 그 커밋의 YAML blob과 현재 HEAD의 YAML blob이 같은지 확인합니다.
-5. 같은 SHA를 [README](../../README.md)의 Swagger 링크와 이 문서의 Swagger, 다운로드 링크에 넣고 후속 커밋합니다. 공유 시점에 고정된 원본 URL이 열리고 검증한 YAML과 일치하는지, Swagger에서 변경된 작업과 예시를 볼 수 있는지 확인합니다.
+1. 담당 기능 YAML에서 HTTP 메서드, 경로, 인증, 입력과 응답, 오류 및 예시를 갱신합니다. 구현한 연산은 `x-status: develop`으로 표시합니다. 요약의 구현 표시와 전체 연산 개수는 생성기가 계산합니다.
+2. 기능의 변경된 화면 흐름, 요청 필드, 인증, 오류 및 모의 응답은 같은 디렉터리의 기능 문서에 기록합니다.
+3. 아래 검증을 실행합니다. 통합 YAML은 자동 생성되며 중복 경로, 태그, 작업 이름, 모델 및 오류 응답을 거부합니다. 생성 파일은 Git에 추가하지 않습니다.
+4. develop 검증을 통과하면 CI가 검증한 YAML을 전용 `mobile-api-docs` 브랜치에 자동 게시합니다. Swagger와 다운로드 링크는 최신 게시본을 가리킵니다. 고정 버전이 필요하면 게시 브랜치의 커밋 SHA로 원본 URL을 바꿔 사용합니다.
 
 ### 로컬 계약 검증
 
@@ -116,7 +106,8 @@ scripts/parallel/ra-dev build
 mobile_env=$(mktemp -d)
 python3 -m venv "$mobile_env"
 "$mobile_env/bin/python" -m pip install --only-binary=:all: openapi-spec-validator==0.8.5 PyYAML==6.0.3 jsonschema==4.25.1
-"$mobile_env/bin/python" -B scripts/check_mobile_api.py --actual build/test-results/test/mobile-api.json
+"$mobile_env/bin/python" -B scripts/generate_mobile_api.py
+"$mobile_env/bin/python" -B scripts/check_mobile_api.py docs/api/mobile.yaml --actual build/test-results/test/mobile-api.json
 "$mobile_env/bin/python" -B scripts/test_mobile_api.py
 ```
 

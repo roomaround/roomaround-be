@@ -1,0 +1,1219 @@
+tags:
+- name: 09 커뮤니티와 모집
+  description: HOM · COM · 모집글은 등록 테마에 연결합니다. 댓글로 의사를 밝히고 파티 초대 절차를 따릅니다. 별도 지원 API는 없습니다.
+paths:
+  /api/v1/posts:
+    get:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: listPosts
+      summary: 게시판, 내 글과 모집 탐색
+      description: |-
+        작성 시각과 ID 내림차순입니다. mine=true이면 본인이 작성한 일반 글, 모집글과 후기를 조회합니다. category와 openOnly를 함께 적용한 뒤 페이지를 나눕니다. openOnly=true는 마감 또는 예정 시각이 지난 모집을 제외한 모집글만 반환하며 다른 분류와 조합하면 빈 목록입니다. 회원, 필터 또는 정렬이 달라진 커서는 400 INVALID_CURSOR입니다. 후기의 id는 postId입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostCardPage'
+              examples:
+                case1:
+                  summary: 모집 중
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000031
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: RECRUITMENT
+                      title: 이번 주 함께 방탈출하실 분?
+                      createdAt: '2027-01-03T09:00:00Z'
+                      commentCount: 2
+                      recruitment:
+                        theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        expectedAt: '2027-01-20T09:00:00Z'
+                        additionalPlayers: 1
+                        status: OPEN
+                    nextCursor: cursor-demo-next
+                case2:
+                  summary: 빈 목록
+                  value:
+                    items: []
+                    nextCursor: null
+                case3:
+                  summary: mine=true, 내 후기와 마감한 모집글
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000008
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: REVIEW
+                      title: 사라진 열쇠를 찾았어요
+                      createdAt: '2027-01-20T10:10:00Z'
+                      commentCount: 2
+                      recruitment: null
+                    - id: 00000000-0000-4000-8000-000000000031
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: RECRUITMENT
+                      title: 이번 주 함께 방탈출하실 분?
+                      createdAt: '2027-01-03T09:00:00Z'
+                      commentCount: 2
+                      recruitment:
+                        theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        expectedAt: '2027-01-20T09:00:00Z'
+                        additionalPlayers: 1
+                        status: CLOSED
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: mine
+        in: query
+        required: false
+        description: true이면 세션의 회원이 작성한 글로 한정합니다. false 또는 생략 시 내 글을 포함한 전체 공개 범위입니다.
+        schema:
+          type: boolean
+          default: false
+      - name: category
+        in: query
+        required: false
+        description: 분류. 생략하면 전체입니다.
+        schema:
+          type: string
+          example: RECRUITMENT
+          enum:
+          - GENERAL
+          - RECRUITMENT
+          - REVIEW
+        style: form
+        explode: true
+      - name: openOnly
+        in: query
+        required: false
+        description: 모집 중인 글만 표시합니다.
+        schema:
+          type: boolean
+          example: true
+        style: form
+        explode: true
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+    post:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: publishPost
+      summary: 일반글 또는 모집글 작성
+      description: |-
+        제목과 본문은 양끝 공백 제거 후 검사합니다. 같은 작성자와 요청 키에 다른 내용을 재사용할 수 없습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostDetail'
+              examples:
+                case1:
+                  summary: 일반글
+                  value:
+                    post:
+                      id: 00000000-0000-4000-8000-000000000032
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: GENERAL
+                      title: 이번 주 함께 방탈출하실 분?
+                      createdAt: '2027-01-03T09:00:00Z'
+                      commentCount: 2
+                      recruitment: null
+                    body: 평일에 함께 도전해요.
+                    mine: true
+                    review: null
+                case2:
+                  summary: 모집글
+                  value:
+                    post:
+                      id: 00000000-0000-4000-8000-000000000031
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: RECRUITMENT
+                      title: 이번 주 함께 방탈출하실 분?
+                      createdAt: '2027-01-03T09:00:00Z'
+                      commentCount: 2
+                      recruitment:
+                        theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        expectedAt: '2027-01-20T09:00:00Z'
+                        additionalPlayers: 1
+                        status: OPEN
+                    body: 평일에 함께 도전해요.
+                    mine: true
+                    review: null
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/posts/00000000-0000-4000-8000-000000000032
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidScheduleInvalidCapacity'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostInput'
+            examples:
+              case1:
+                summary: 일반글
+                value:
+                  title: 이번 주 함께 방탈출하실 분?
+                  body: 평일에 함께 도전해요.
+                  requestId: 00000000-0000-4000-8000-000000000010
+              case2:
+                summary: 모집글
+                value:
+                  title: 이번 주 함께 방탈출하실 분?
+                  body: 평일에 함께 도전해요.
+                  requestId: 00000000-0000-4000-8000-000000000010
+                  recruitment:
+                    themeId: 00000000-0000-4000-8000-000000000003
+                    expectedAt: '2027-01-20T09:00:00Z'
+                    additionalPlayers: 1
+  /api/v1/posts/{postId}:
+    get:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: getPost
+      summary: 게시글과 모집 상태
+      description: |-
+        후기 글의 별점과 테마는 review에서 확인합니다. 후기 수정은 editReview, 일반 글과 모집글 수정은 editPost를 사용합니다. 삭제는 모두 deletePost를 사용합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostDetail'
+              example:
+                post:
+                  id: 00000000-0000-4000-8000-000000000032
+                  author:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈첫날
+                    avatarUrl: https://example.org/avatar.png
+                  category: GENERAL
+                  title: 이번 주 함께 방탈출하실 분?
+                  createdAt: '2027-01-03T09:00:00Z'
+                  commentCount: 2
+                  recruitment: null
+                body: 평일에 함께 도전해요.
+                mine: true
+                review: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000032
+          format: uuid
+    put:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: editPost
+      summary: 일반글 또는 모집글 수정
+      description: |-
+        작성자만 가능합니다. 기존 유형은 유지하며 모집글에는 조건도 함께 보냅니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostDetail'
+              example:
+                post:
+                  id: 00000000-0000-4000-8000-000000000032
+                  author:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈첫날
+                    avatarUrl: https://example.org/avatar.png
+                  category: GENERAL
+                  title: 이번 주 함께 방탈출하실 분?
+                  createdAt: '2027-01-03T09:00:00Z'
+                  commentCount: 2
+                  recruitment: null
+                body: 평일에 함께 도전해요.
+                mine: true
+                review: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidScheduleInvalidCapacity'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostEdit'
+            example:
+              title: 이번 주 함께 방탈출하실 분?
+              body: 평일에 함께 도전해요.
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000032
+          format: uuid
+    delete:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: deletePost
+      summary: 내 일반 글, 모집글 또는 후기 삭제
+      description: |-
+        작성자만 삭제합니다. 요청 본문 없이 postId를 보내면 서버가 저장된 유형을 확인합니다. 후기라면 공개 원문과 목록에서 제거하고 테마의 후기 수와 별점 평균을 함께 갱신합니다. 남은 평가가 없으면 평균은 null입니다. 개인 플레이 기록은 보존합니다. 성공하면 204이며 본문이 없습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+  /api/v1/posts/{postId}/closure:
+    put:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: closeRecruitment
+      summary: 모집 마감
+      description: |-
+        작성자만 가능합니다. 실제 참여 여부는 파티 초대 수락 시 결정합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000031
+          format: uuid
+  /api/v1/posts/{postId}/comments:
+    get:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: listComments
+      summary: 댓글 목록
+      description: |-
+        최신 댓글부터 조회합니다. 삭제 표시가 필요한 경우 deleted=true이고 본문과 작성자는 null입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - id: '45'
+                      postId: 00000000-0000-4000-8000-000000000008
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      body: 참여하고 싶어요.
+                      createdAt: '2027-01-03T09:00:00Z'
+                      mine: true
+                      deleted: false
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+    post:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: writeComment
+      summary: 댓글 작성
+      description: |-
+        앞뒤 공백을 제거한 1~500자입니다. 댓글만으로 파티에 참여하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+              example:
+                id: '45'
+                postId: 00000000-0000-4000-8000-000000000008
+                author:
+                  id: 00000000-0000-4000-8000-000000000001
+                  nickname: 방탈첫날
+                  avatarUrl: https://example.org/avatar.png
+                body: 참여하고 싶어요.
+                createdAt: '2027-01-03T09:00:00Z'
+                mine: true
+                deleted: false
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/posts/00000000-0000-4000-8000-000000000008/comments/45
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+            example:
+              body: 참여하고 싶어요.
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+  /api/v1/posts/{postId}/comments/{commentId}:
+    put:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: editComment
+      summary: 내 댓글 수정
+      description: |-
+        본인의 댓글만 수정할 수 있습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+              example:
+                id: '45'
+                postId: 00000000-0000-4000-8000-000000000008
+                author:
+                  id: 00000000-0000-4000-8000-000000000001
+                  nickname: 방탈첫날
+                  avatarUrl: https://example.org/avatar.png
+                body: 참여하고 싶어요.
+                createdAt: '2027-01-03T09:00:00Z'
+                mine: true
+                deleted: false
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentInput'
+            example:
+              body: 참여하고 싶어요.
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: '45'
+          pattern: ^[1-9][0-9]*$
+    delete:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: deleteComment
+      summary: 내 댓글 삭제
+      description: |-
+        원문과 작성자 노출을 중단합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+      - name: commentId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: '45'
+          pattern: ^[1-9][0-9]*$
+  /api/v1/members/me/comments:
+    get:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: myComments
+      summary: 내 댓글 목록
+      description: |-
+        작성한 댓글과 원문으로 이동할 postId를 반환합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - id: '45'
+                      postId: 00000000-0000-4000-8000-000000000008
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      body: 참여하고 싶어요.
+                      createdAt: '2027-01-03T09:00:00Z'
+                      mine: true
+                      deleted: false
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/home:
+    get:
+      tags:
+      - 09 커뮤니티와 모집
+      operationId: home
+      summary: 홈 화면 요약
+      description: |-
+        내 행동이 필요한 파티와 가까운 일정을 우선합니다. 추천은 개인 추천 상위 최대 두 개입니다. 모집 중인 글과 읽지 않은 알림 수를 함께 표시합니다. 각 카드의 memberPreview와 voteProgress로 명단 미리보기와 투표 현황을 표시합니다. 상세를 파티별로 요청할 필요가 없습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Home'
+              examples:
+                case1:
+                  summary: 참여 중
+                  value:
+                    parties:
+                    - id: 00000000-0000-4000-8000-000000000005
+                      name: 평일 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 1
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: RECRUITING
+                      nextAction: INVITE
+                      voteProgress: null
+                      memberPreview:
+                      - id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                    recommendations:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    recruitments:
+                    - id: 00000000-0000-4000-8000-000000000031
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      category: RECRUITMENT
+                      title: 이번 주 함께 방탈출하실 분?
+                      createdAt: '2027-01-03T09:00:00Z'
+                      commentCount: 2
+                      recruitment:
+                        theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        expectedAt: '2027-01-20T09:00:00Z'
+                        additionalPlayers: 1
+                        status: OPEN
+                    unreadCount: 2
+                case2:
+                  summary: 첫 진입
+                  value:
+                    parties: []
+                    recommendations: []
+                    recruitments: []
+                    unreadCount: 0
+                case3:
+                  summary: 투표 진행 중과 동률 마감
+                  value:
+                    parties:
+                    - id: 00000000-0000-4000-8000-000000000005
+                      name: 평일 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 2
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: VOTING
+                      nextAction: VOTE
+                      voteProgress:
+                        votedCount: 1
+                        eligibleCount: 2
+                      memberPreview:
+                      - id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      - id: 00000000-0000-4000-8000-000000000002
+                        nickname: 열쇠찾기
+                        avatarUrl: https://example.org/avatar.png
+                    - id: 00000000-0000-4000-8000-000000000035
+                      name: 주말 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 2
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: TIED
+                      nextAction: BREAK_TIE
+                      voteProgress:
+                        votedCount: 2
+                        eligibleCount: 2
+                      memberPreview:
+                      - id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      - id: 00000000-0000-4000-8000-000000000002
+                        nickname: 열쇠찾기
+                        avatarUrl: https://example.org/avatar.png
+                    recommendations: []
+                    recruitments: []
+                    unreadCount: 0
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+components:
+  schemas:
+    RecruitmentInput:
+      type: object
+      properties:
+        themeId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+        expectedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        additionalPlayers:
+          type: integer
+          minimum: 1
+          example: 1
+        partyId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      required:
+      - themeId
+      - expectedAt
+      - additionalPlayers
+      description: 연결된 파티가 있다면 남은 자리, 없으면 테마의 허용 인원을 넘을 수 없습니다.
+    Recruitment:
+      type: object
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeCard'
+        expectedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        additionalPlayers:
+          type: integer
+          minimum: 1
+          example: 1
+        status:
+          type: string
+          example: OPEN
+          enum:
+          - OPEN
+          - CLOSED
+          - EXPIRED
+      required:
+      - theme
+      - expectedAt
+      - additionalPlayers
+      - status
+    PostText:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 이번 주 함께 방탈출하실 분?
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          example: 평일에 함께 도전해요.
+          minLength: 1
+          maxLength: 3000
+      required:
+      - title
+      - body
+    PostInput:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 이번 주 함께 방탈출하실 분?
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          example: 평일에 함께 도전해요.
+          minLength: 1
+          maxLength: 3000
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+        recruitment:
+          $ref: '#/components/schemas/RecruitmentInput'
+      required:
+      - title
+      - body
+      - requestId
+      description: recruitment가 있으면 모집글, 없으면 일반글입니다. 후기는 후기 작성 경로를 사용합니다.
+    PostEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 이번 주 함께 방탈출하실 분?
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          example: 평일에 함께 도전해요.
+          minLength: 1
+          maxLength: 3000
+        recruitment:
+          $ref: '#/components/schemas/RecruitmentInput'
+      required:
+      - title
+      - body
+    PostCard:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000032
+          format: uuid
+          description: 게시글 ID입니다. 후기에서는 postId로 사용합니다.
+        author:
+          $ref: '#/components/schemas/Person'
+        category:
+          type: string
+          example: GENERAL
+          enum:
+          - GENERAL
+          - RECRUITMENT
+          - REVIEW
+          description: GENERAL 일반, RECRUITMENT 모집, REVIEW 후기
+        title:
+          type: string
+          example: 이번 주 함께 방탈출하실 분?
+          minLength: 1
+          maxLength: 80
+        createdAt:
+          type: string
+          example: '2027-01-03T09:00:00Z'
+          format: date-time
+        commentCount:
+          type: integer
+          minimum: 0
+          example: 2
+        recruitment:
+          anyOf:
+          - $ref: '#/components/schemas/Recruitment'
+          - type: 'null'
+      required:
+      - id
+      - author
+      - category
+      - title
+      - createdAt
+      - commentCount
+      - recruitment
+    PostDetail:
+      type: object
+      properties:
+        post:
+          $ref: '#/components/schemas/PostCard'
+        body:
+          type: string
+          example: 평일에 함께 도전해요.
+          minLength: 1
+          maxLength: 3000
+        mine:
+          type: boolean
+          example: true
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/ReviewCard'
+          - type: 'null'
+      required:
+      - post
+      - body
+      - mine
+      - review
+    PostCardPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostCard'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    CommentInput:
+      type: object
+      properties:
+        body:
+          type: string
+          example: 참여하고 싶어요.
+          minLength: 1
+          maxLength: 500
+      required:
+      - body
+    Comment:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '45'
+          pattern: ^[1-9][0-9]*$
+        postId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+        author:
+          anyOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+        body:
+          anyOf:
+          - type: string
+            example: 참여하고 싶어요.
+            minLength: 1
+            maxLength: 500
+          - type: 'null'
+        createdAt:
+          type: string
+          example: '2027-01-03T09:00:00Z'
+          format: date-time
+        mine:
+          type: boolean
+          example: true
+        deleted:
+          type: boolean
+          example: false
+      required:
+      - id
+      - postId
+      - author
+      - body
+      - createdAt
+      - mine
+      - deleted
+    CommentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    Home:
+      type: object
+      properties:
+        parties:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyPreview'
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemePick'
+          maxItems: 2
+        recruitments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostCard'
+        unreadCount:
+          type: integer
+          minimum: 0
+          example: 2
+      required:
+      - parties
+      - recommendations
+      - recruitments
+      - unreadCount
+  responses:
+    E400InvalidRequestInvalidScheduleInvalidCapacity:
+      description: INVALID_REQUEST, INVALID_SCHEDULE, INVALID_CAPACITY
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_SCHEDULE:
+              value:
+                status: 400
+                code: INVALID_SCHEDULE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_CAPACITY:
+              value:
+                status: 400
+                code: INVALID_CAPACITY
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

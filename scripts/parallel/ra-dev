@@ -53,7 +53,7 @@ def db(root, stop=False):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["init", "check", "staged", "new", "db", "run", "down", "build"])
+    parser.add_argument("command", choices=["init", "check", "ready", "staged", "new", "db", "run", "down", "build"])
     parser.add_argument("description", nargs="?")
     args = parser.parse_args()
     root = Path(git(".", "rev-parse", "--show-toplevel")).resolve()
@@ -62,8 +62,9 @@ def main():
         raise ValueError("백엔드 Worktree에서 실행하세요.")
     if args.command == "new" and not args.description:
         parser.error("new 명령에는 설명이 필요합니다.")
-    if args.command in ("check", "staged", "new"):
-        check(root, args.command == "staged", args.description if args.command == "new" else None)
+    if args.command in ("check", "ready", "staged", "new"):
+        check(root, args.command == "staged", args.description if args.command == "new" else None,
+              ready=args.command == "ready")
         return
     sock = Path.home() / ".colima/default/docker.sock"
     if sock.is_socket():
@@ -73,7 +74,7 @@ def main():
                           TESTCONTAINERS_HOST_OVERRIDE="127.0.0.1")
     if args.command == "init":
         check(root)
-        print("ra-dev build | run | down | check | new <description>")
+        print("ra-dev build | run | down | check | ready | new <description>")
         if not sock.is_socket():
             print("Colima 사용 시 먼저 colima start를 실행하세요.")
         return

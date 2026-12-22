@@ -1,0 +1,549 @@
+tags:
+- name: 02 회원과 취향
+  description: MY · 내 프로필과 공개 프로필을 분리합니다. 다른 사람에게 연락처를 노출하지 않습니다.
+paths:
+  /api/v1/members/me:
+    get:
+      tags:
+      - 02 회원과 취향
+      operationId: me
+      summary: 내 정보 조회
+      description: |-
+        가입 완료 후 서비스 접근 토큰으로 조회합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+              example:
+                id: 00000000-0000-4000-8000-000000000001
+                nickname: 방탈첫날
+                email: player@example.org
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+    patch:
+      tags:
+      - 02 회원과 취향
+      operationId: editMyProfile
+      summary: 닉네임과 프로필 변경
+      description: |-
+        nickname과 avatarUrl 중 하나 이상을 보냅니다. 생략한 값은 유지하고 avatarUrl에 null을 보내면 기본 이미지로 되돌립니다. 닉네임이 중복되면 사진도 변경하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                case1:
+                  summary: 변경 완료
+                  value:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈둘째
+                    avatarUrl: https://example.org/avatar.png
+                reset:
+                  summary: 기본 이미지로 초기화
+                  value:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈둘째
+                    avatarUrl: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '409':
+          $ref: '#/components/responses/E409NicknameTaken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileEdit'
+            examples:
+              edit:
+                summary: 닉네임과 사진 변경
+                value:
+                  nickname: 방탈둘째
+                  avatarUrl: https://example.org/avatar.png
+              reset:
+                summary: 닉네임을 유지하고 사진만 초기화
+                value:
+                  avatarUrl: null
+  /api/v1/members/me/nickname-check:
+    post:
+      tags:
+      - 02 회원과 취향
+      operationId: checkMyNickname
+      summary: 프로필용 닉네임 확인
+      description: |-
+        본인의 현재 이름과 정확히 같으면 새 이름 규칙을 적용하지 않습니다. 저장 시 중복을 다시 검사합니다. 가입 닉네임 확인과 합산해 IP당 분당 60회까지 가능합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+              examples:
+                own:
+                  summary: 본인 이름 또는 사용 가능한 이름
+                  value:
+                    available: true
+                taken:
+                  summary: 다른 회원이 사용 중인 이름
+                  value:
+                    available: false
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileNameInput'
+            example:
+              nickname: 방탈첫날
+  /api/v1/members/me/preferences:
+    get:
+      tags:
+      - 02 회원과 취향
+      operationId: myPreferences
+      summary: 내 취향 조회
+      description: |-
+        가입 후 건너뛴 경우 preferences는 null입니다. 지역 제한 없음은 빈 배열로 반환합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesView'
+              examples:
+                case1:
+                  summary: 미입력
+                  value:
+                    preferences: null
+                case2:
+                  summary: 입력 완료
+                  value:
+                    preferences:
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                      fear: 낮음
+                      regions:
+                      - SEOUL-MAPO
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+    put:
+      tags:
+      - 02 회원과 취향
+      operationId: savePreferences
+      summary: 취향 전체 저장
+      description: |-
+        선택 항목 전체를 보내 새 추천 계산에서 사용할 취향을 저장합니다. 이미 열린 추천 후보와 투표는 유지합니다. 지역 제한 없음은 빈 배열로 반환합니다. 기존 비표준 공포도는 조회된 값 그대로 재저장할 수 있습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesView'
+              examples:
+                selected:
+                  summary: 개별 선택 저장
+                  value:
+                    preferences:
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                      fear: 낮음
+                      regions:
+                      - SEOUL-MAPO
+                unrestricted:
+                  summary: 지역 제한 없음 저장
+                  value:
+                    preferences:
+                      genres:
+                      - 상관없음
+                      difficulties: []
+                      fear: 상관없음
+                      regions: []
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidRegion'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferenceInput'
+            examples:
+              selected:
+                summary: 개별 선택
+                value:
+                  genres:
+                  - 추리
+                  difficulties:
+                  - 보통
+                  fear: 낮음
+                  regions:
+                  - SEOUL-MAPO
+              unrestricted:
+                summary: 상관없음 및 선택 생략
+                value:
+                  genres:
+                  - 상관없음
+                  difficulties: []
+                  fear: 상관없음
+                  regions:
+                  - 상관없음
+  /api/v1/members/{memberId}:
+    get:
+      tags:
+      - 02 회원과 취향
+      operationId: publicProfile
+      summary: 공개 프로필 조회
+      description: |-
+        활성 회원의 ID와 닉네임, 사진 URL만 조회합니다. 탈퇴했거나 접근할 수 없는 회원은 404입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                case1:
+                  summary: 공개 회원
+                  value:
+                    id: 00000000-0000-4000-8000-000000000002
+                    nickname: 열쇠찾기
+                    avatarUrl: https://example.org/avatar.png
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000002
+          format: uuid
+  /api/v1/members/me/summary:
+    get:
+      tags:
+      - 02 회원과 취향
+      operationId: mySummary
+      summary: 마이페이지 요약
+      description: |-
+        직접 입력한 기록과 실패를 포함합니다. 개인 기록과 공개 후기는 별도로 집계합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySummary'
+              example:
+                profile:
+                  id: 00000000-0000-4000-8000-000000000001
+                  nickname: 방탈첫날
+                  avatarUrl: https://example.org/avatar.png
+                plays: 12
+                escaped: 8
+                reviews: 3
+                bookmarks: 2
+                activeParties: 1
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+components:
+  schemas:
+    Taste:
+      type: object
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        difficulties:
+          type: array
+          items:
+            type: string
+            example: 보통
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        fear:
+          type: string
+          example: 낮음
+          minLength: 1
+          maxLength: 40
+        regions:
+          type: array
+          items:
+            type: string
+            example: SEOUL-MAPO
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+      required:
+      - genres
+      - difficulties
+      - fear
+      - regions
+      description: 선택하지 않은 배열은 빈 배열입니다. 상관없음은 단독 선택이고 지역은 코드 목록입니다.
+    PreferenceInput:
+      type: object
+      properties:
+        genres:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        difficulties:
+          type: array
+          items:
+            type: string
+            example: 보통
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        fear:
+          type: string
+          example: 낮음
+          minLength: 1
+          maxLength: 40
+        regions:
+          type: array
+          items:
+            type: string
+            example: SEOUL-MAPO
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+      required:
+      - genres
+      - difficulties
+      - fear
+      - regions
+      description: 선택하지 않은 배열은 빈 배열입니다. 상관없음은 단독 선택이고 지역은 코드 목록입니다. 공포도는 낮음, 보통, 높음, 상관없음 또는 본인에게 기존 저장된 값입니다.
+    Availability:
+      type: object
+      properties:
+        available:
+          type: boolean
+          example: true
+      required:
+      - available
+    MyProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000001
+          format: uuid
+        nickname:
+          type: string
+          example: 방탈첫날
+        email:
+          type: string
+          example: player@example.org
+          format: email
+          maxLength: 254
+      required:
+      - id
+      - nickname
+      - email
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000001
+          format: uuid
+        nickname:
+          type: string
+          example: 방탈첫날
+        avatarUrl:
+          anyOf:
+          - type: string
+            example: https://example.org/avatar.png
+            format: uri
+          - type: 'null'
+      required:
+      - id
+      - nickname
+      - avatarUrl
+    ProfileEdit:
+      type: object
+      additionalProperties: false
+      properties:
+        nickname:
+          type: string
+          example: 방탈첫날
+          minLength: 1
+          description: 본인의 현재 이름과 정확히 같으면 기존 이름을 그대로 허용합니다. 새 이름은 완성형 한글 2, 영문·숫자·밑줄·하이픈 각 1로 합계 4~16이며 한글 또는 영문이 필요합니다. 공백은
+            허용하지 않으며 다른 회원과 영문 대소문자만 다른 이름도 중복입니다.
+        avatarUrl:
+          anyOf:
+          - type: string
+            example: https://example.org/avatar.png
+            format: uri
+            maxLength: 2048
+          - type: 'null'
+          description: 호스트가 있고 사용자 정보가 없는 2,048자 이하의 절대 HTTPS URL만 저장합니다. 서버는 사진을 업로드하거나 내려받지 않습니다. null이면 기본 이미지로 초기화합니다.
+      minProperties: 1
+    ProfileNameInput:
+      type: object
+      additionalProperties: false
+      properties:
+        nickname:
+          type: string
+          example: 방탈첫날
+          minLength: 1
+          description: 본인의 현재 이름과 정확히 같으면 기존 이름을 그대로 허용합니다. 새 이름은 완성형 한글 2, 영문·숫자·밑줄·하이픈 각 1로 합계 4~16이며 한글 또는 영문이 필요합니다. 공백은
+            허용하지 않으며 다른 회원과 영문 대소문자만 다른 이름도 중복입니다.
+      required:
+      - nickname
+    PreferencesView:
+      type: object
+      properties:
+        preferences:
+          anyOf:
+          - $ref: '#/components/schemas/Taste'
+          - type: 'null'
+      required:
+      - preferences
+    MySummary:
+      type: object
+      properties:
+        profile:
+          $ref: '#/components/schemas/Person'
+        plays:
+          type: integer
+          minimum: 0
+          example: 12
+        escaped:
+          type: integer
+          minimum: 0
+          example: 8
+        reviews:
+          type: integer
+          minimum: 0
+          example: 3
+        bookmarks:
+          type: integer
+          minimum: 0
+          example: 2
+        activeParties:
+          type: integer
+          minimum: 0
+          example: 1
+      required:
+      - profile
+      - plays
+      - escaped
+      - reviews
+      - bookmarks
+      - activeParties
+  responses:
+    E409NicknameTaken:
+      description: NICKNAME_TAKEN
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            NICKNAME_TAKEN:
+              value:
+                status: 409
+                code: NICKNAME_TAKEN
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidRegion:
+      description: INVALID_REQUEST, INVALID_REGION
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_REGION:
+              value:
+                status: 400
+                code: INVALID_REGION
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

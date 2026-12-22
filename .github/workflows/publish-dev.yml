@@ -51,7 +51,9 @@ jobs:
           if jq -e '.failures[0].failureCode == "ImageNotFound"' <<<"$result" >/dev/null; then
             aws ecr get-login-password | docker login -u AWS --password-stdin "$registry"
             trap 'docker logout "$registry" >/dev/null' EXIT
-            docker build --platform linux/arm64 --build-arg "REVISION=$GITHUB_SHA" -t "$tag" .
+            schema=$(find src/main/resources/db/migration -name 'V*__*.sql' | wc -l | tr -d ' ')
+            [[ "$schema" =~ ^[1-9][0-9]*$ ]]
+            docker build --platform linux/arm64 --build-arg "REVISION=$GITHUB_SHA" --build-arg "SCHEMA=$schema" -t "$tag" .
             docker push "$tag"
             result=$(lookup)
           fi

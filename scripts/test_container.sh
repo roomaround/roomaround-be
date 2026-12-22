@@ -26,12 +26,14 @@ PY
 docker compose --env-file /dev/null -f compose.api.yaml config --quiet
 "${compose[@]}" config --quiet
 revision=0123456789abcdef0123456789abcdef01234567
-docker build --build-arg "REVISION=$revision" -t "$ROOMAROUND_IMAGE" .
+schema=$(find src/main/resources/db/migration -name 'V*__*.sql' | wc -l | tr -d ' ')
+docker build --build-arg "REVISION=$revision" --build-arg "SCHEMA=$schema" -t "$ROOMAROUND_IMAGE" .
 cleanup() {
     "${compose[@]}" down -v
     docker image rm "$ROOMAROUND_IMAGE"
 }
 trap cleanup EXIT
+test "$(docker image inspect --format '{{ index .Config.Labels "org.roomaround.schema" }}' "$ROOMAROUND_IMAGE")" = "$schema"
 
 start_api() {
     "${compose[@]}" up -d --wait --wait-timeout 180

@@ -1,0 +1,242 @@
+tags:
+- name: 10 알림
+  description: ALR · 앱 내 알림만 제공합니다. 읽음 상태 변경은 초대 수락과 투표를 실행하지 않습니다.
+paths:
+  /api/v1/notifications:
+    get:
+      tags:
+      - 10 알림
+      operationId: notifications
+      summary: 내 알림 목록
+      description: |-
+        초대는 invitationId, 투표 시작은 roundId로 최신 상태를 가져옵니다. 상대 시각은 앱에서 변환합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationPage'
+              examples:
+                case1:
+                  summary: 초대와 투표
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000023
+                      kind: VOTE_STARTED
+                      partyId: 00000000-0000-4000-8000-000000000005
+                      invitationId: null
+                      roundId: 00000000-0000-4000-8000-000000000006
+                      createdAt: '2027-01-03T09:00:00Z'
+                      readAt: null
+                    - id: 00000000-0000-4000-8000-000000000013
+                      kind: INVITED
+                      partyId: 00000000-0000-4000-8000-000000000005
+                      invitationId: 00000000-0000-4000-8000-000000000007
+                      roundId: null
+                      createdAt: '2027-01-03T09:00:00Z'
+                      readAt: null
+                    nextCursor: null
+                case2:
+                  summary: 빈 목록
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: unreadOnly
+        in: query
+        required: false
+        description: 미확인만 조회
+        schema:
+          type: boolean
+          example: true
+        style: form
+        explode: true
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/notifications/unread-count:
+    get:
+      tags:
+      - 10 알림
+      operationId: unreadCount
+      summary: 읽지 않은 알림 수
+      description: |-
+        앱 배지 표시용입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnreadCount'
+              example:
+                count: 2
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+  /api/v1/notifications/{notificationId}/read:
+    put:
+      tags:
+      - 10 알림
+      operationId: readNotification
+      summary: 알림 한 건 읽기
+      description: |-
+        본인 알림만 처리하고 최초 읽은 시각을 유지합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000013
+          format: uuid
+  /api/v1/notifications/read-all:
+    put:
+      tags:
+      - 10 알림
+      operationId: readAll
+      summary: 전체 읽음
+      description: |-
+        현재 회원의 미확인 알림만 처리합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+components:
+  schemas:
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000013
+          format: uuid
+        kind:
+          type: string
+          example: INVITED
+          enum:
+          - INVITED
+          - ACCEPTED
+          - DECLINED
+          - VOTE_STARTED
+        partyId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+        invitationId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000007
+            format: uuid
+          - type: 'null'
+        roundId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000006
+            format: uuid
+          - type: 'null'
+        createdAt:
+          type: string
+          example: '2027-01-03T09:00:00Z'
+          format: date-time
+        readAt:
+          anyOf:
+          - type: string
+            example: '2027-01-03T09:00:00Z'
+            format: date-time
+          - type: 'null'
+      required:
+      - id
+      - kind
+      - partyId
+      - invitationId
+      - roundId
+      - createdAt
+      - readAt
+    NotificationPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    UnreadCount:
+      type: object
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          example: 2
+      required:
+      - count

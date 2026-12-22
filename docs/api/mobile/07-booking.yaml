@@ -1,0 +1,536 @@
+tags:
+- name: 07 예약과 종료 확인
+  description: PTY · 앱에는 예약 사실을 기록합니다. 예약처에서 실제 예약을 생성하거나 변경하지 않습니다.
+paths:
+  /api/v1/parties/{partyId}/booking/preview:
+    post:
+      tags:
+      - 07 예약과 종료 확인
+      operationId: parseBooking
+      summary: 예약 안내문에서 초안 추출
+      description: |-
+        방장만 가능합니다. 입력 문자열에서 지점, 한국 시각과 인원을 추출합니다. 누락값은 수기로 채우며 이 요청으로 예약되지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingDraft'
+              examples:
+                case1:
+                  summary: 인식 완료
+                  value:
+                    venueName: 열쇠방 홍대점
+                    scheduledAt: '2027-01-20T09:00:00Z'
+                    headcount: 2
+                    missing: []
+                case2:
+                  summary: 인원 미상
+                  value:
+                    venueName: 열쇠방 홍대점
+                    scheduledAt: '2027-01-20T09:00:00Z'
+                    headcount: null
+                    missing:
+                    - HEADCOUNT
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingText'
+            example:
+              text: 열쇠방 홍대점 2027년 1월 20일 18시 2명
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+  /api/v1/parties/{partyId}/booking:
+    post:
+      tags:
+      - 07 예약과 종료 확인
+      operationId: confirmBooking
+      summary: 예약 확정
+      description: |-
+        방장만 가능합니다. 현재 선택 회차와 지점을 확인합니다. 인원 차이는 확인 후 제출합니다. 성공 시 반환된 Booking을 사용합니다. 응답 유실 시 getParty.booking의 revision과 보낸 requestId를 대조합니다. 같은 확정의 재시도에만 같은 키를 사용하고 취소된 키는 다시 쓰지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+              example:
+                partyId: 00000000-0000-4000-8000-000000000005
+                themeId: 00000000-0000-4000-8000-000000000003
+                venueName: 열쇠방 홍대점
+                scheduledAt: '2027-01-20T09:00:00Z'
+                headcount: 2
+                durationSeconds: 3600
+                endsAt: '2027-01-20T10:00:00Z'
+                revision: 00000000-0000-4000-8000-000000000010
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidVenueInvalidHeadcount'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundHeadcountMismatchStateConflictRequestReused'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+            example:
+              roundId: 00000000-0000-4000-8000-000000000006
+              venueId: 00000000-0000-4000-8000-000000000004
+              scheduledAt: '2027-01-20T09:00:00Z'
+              headcount: 2
+              requestId: 00000000-0000-4000-8000-000000000010
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+  /api/v1/parties/{partyId}/booking/{revision}:
+    put:
+      tags:
+      - 07 예약과 종료 확인
+      operationId: reviseBooking
+      summary: 시작 전 예약 수정
+      description: |-
+        방장만 가능합니다. 경로에 현재 revision, 본문에 새 requestId를 넣습니다. 성공 시 반환된 Booking을 사용합니다. 응답 유실 또는 충돌 시 getParty.booking에서 revision과 보낸 requestId를 대조합니다. 취소되어 null이거나 다른 버전이면 자동 재전송하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+              examples:
+                case1:
+                  summary: 새 버전
+                  value:
+                    partyId: 00000000-0000-4000-8000-000000000005
+                    themeId: 00000000-0000-4000-8000-000000000003
+                    venueName: 열쇠방 홍대점
+                    scheduledAt: '2027-01-20T10:00:00Z'
+                    headcount: 2
+                    durationSeconds: 3600
+                    endsAt: '2027-01-20T11:00:00Z'
+                    revision: 00000000-0000-4000-8000-000000000011
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidVenueInvalidHeadcount'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundHeadcountMismatchStateConflictRequestReusedStaleBooking'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInput'
+            examples:
+              case1:
+                summary: 새 시각
+                value:
+                  roundId: 00000000-0000-4000-8000-000000000006
+                  venueId: 00000000-0000-4000-8000-000000000004
+                  scheduledAt: '2027-01-20T10:00:00Z'
+                  headcount: 2
+                  requestId: 00000000-0000-4000-8000-000000000011
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+    delete:
+      tags:
+      - 07 예약과 종료 확인
+      operationId: cancelBooking
+      summary: 시작 전 예약 취소
+      description: |-
+        방장만 가능합니다. 현재 버전이 일치할 때 예약 대기로 돌아갑니다. 예약처 취소 여부를 별도로 안내합니다. 성공 후 booking은 null입니다. 충돌 또는 응답 유실 시 getParty로 다시 확인합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleBookingStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000011
+          format: uuid
+  /api/v1/parties/{partyId}/booking/{revision}/completion/me:
+    put:
+      tags:
+      - 07 예약과 종료 확인
+      operationId: confirmCompletion
+      summary: 내 플레이 종료 확인
+      description: |-
+        화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 소요 시간 미상이고 예약 시작이 지났을 때만 가능합니다. 본인만 후기와 개인 기록 작성이 열립니다. 소요 시간이 있으면 예정 종료 시각부터 자동으로 열립니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleBookingStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000012
+          format: uuid
+        description: 화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요.
+components:
+  schemas:
+    BookingText:
+      type: object
+      properties:
+        text:
+          type: string
+          example: 열쇠방 홍대점 2027년 1월 20일 18시 2명
+          minLength: 1
+          maxLength: 3000
+      required:
+      - text
+      description: 예약자 연락처와 결제 정보는 제거합니다.
+    BookingDraft:
+      type: object
+      properties:
+        venueName:
+          anyOf:
+          - type: string
+            example: 열쇠방 홍대점
+          - type: 'null'
+        scheduledAt:
+          anyOf:
+          - type: string
+            example: '2027-01-20T09:00:00Z'
+            format: date-time
+          - type: 'null'
+        headcount:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 2
+          - type: 'null'
+        missing:
+          type: array
+          items:
+            type: string
+            example: VENUE
+            enum:
+            - VENUE
+            - SCHEDULE
+            - HEADCOUNT
+      required:
+      - venueName
+      - scheduledAt
+      - headcount
+      - missing
+    BookingInput:
+      type: object
+      properties:
+        roundId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+        venueId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000004
+          format: uuid
+        scheduledAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        headcount:
+          type: integer
+          minimum: 1
+          example: 2
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 새 확정 또는 수정마다 새 UUID를 생성합니다. 기존 확정 재전송 시에만 같은 값을 사용합니다.
+        mismatchConfirmed:
+          type: boolean
+          example: false
+          description: 실제 인원이 파티 인원과 다르면 재확인하고 true를 보냅니다.
+      required:
+      - roundId
+      - venueId
+      - scheduledAt
+      - headcount
+      - requestId
+    Booking:
+      type: object
+      properties:
+        partyId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+        themeId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+        scheduledAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        headcount:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 2
+          - type: 'null'
+          description: 구버전 데이터만 null을 허용합니다.
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 3600
+          - type: 'null'
+        endsAt:
+          anyOf:
+          - type: string
+            example: '2027-01-20T10:00:00Z'
+            format: date-time
+          - type: 'null'
+        revision:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 확정 또는 수정에 성공한 요청의 requestId입니다.
+      required:
+      - partyId
+      - themeId
+      - venueName
+      - scheduledAt
+      - headcount
+      - durationSeconds
+      - endsAt
+      - revision
+  responses:
+    E400InvalidRequestInvalidVenueInvalidHeadcount:
+      description: INVALID_REQUEST, INVALID_VENUE, INVALID_HEADCOUNT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_VENUE:
+              value:
+                status: 400
+                code: INVALID_VENUE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_HEADCOUNT:
+              value:
+                status: 400
+                code: INVALID_HEADCOUNT
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409StaleRoundHeadcountMismatchStateConflictRequestReused:
+      description: STALE_ROUND, HEADCOUNT_MISMATCH, STATE_CONFLICT, REQUEST_REUSED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STALE_ROUND:
+              value:
+                status: 409
+                code: STALE_ROUND
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            HEADCOUNT_MISMATCH:
+              value:
+                status: 409
+                code: HEADCOUNT_MISMATCH
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            REQUEST_REUSED:
+              value:
+                status: 409
+                code: REQUEST_REUSED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409StaleRoundHeadcountMismatchStateConflictRequestReusedStaleBooking:
+      description: STALE_ROUND, HEADCOUNT_MISMATCH, STATE_CONFLICT, REQUEST_REUSED, STALE_BOOKING
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STALE_ROUND:
+              value:
+                status: 409
+                code: STALE_ROUND
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            HEADCOUNT_MISMATCH:
+              value:
+                status: 409
+                code: HEADCOUNT_MISMATCH
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            REQUEST_REUSED:
+              value:
+                status: 409
+                code: REQUEST_REUSED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STALE_BOOKING:
+              value:
+                status: 409
+                code: STALE_BOOKING
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409StaleBookingStateConflict:
+      description: STALE_BOOKING, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STALE_BOOKING:
+              value:
+                status: 409
+                code: STALE_BOOKING
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

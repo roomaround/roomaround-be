@@ -1,0 +1,898 @@
+tags:
+- name: 03 홈과 탐색
+  description: HOM · EXP · 게스트는 테마 탐색이 가능합니다. 로그인이 필요한 행동은 앱에서 원래 화면을 보존한 후 재개합니다.
+paths:
+  /api/v1/catalog/filters:
+    get:
+      tags:
+      - 03 홈과 탐색
+      operationId: catalogFilters
+      summary: 지역과 필터 목록
+      description: |-
+        지역은 parentCode로 광역과 하위 지역을 구성합니다. 예시 코드는 고정값이 아닙니다. 인원 상한은 검증된 테마 기준이며 확인된 인원 상한이 없으면 필수 maxCapacity는 null입니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Filters'
+              examples:
+                case1:
+                  summary: 검증된 기준 데이터
+                  value:
+                    regions:
+                    - code: SEOUL
+                      name: 서울
+                      parentCode: null
+                    - code: SEOUL-MAPO
+                      name: 마포구
+                      parentCode: SEOUL
+                    genres:
+                    - 추리
+                    difficulties:
+                    - 보통
+                    fearLevels:
+                    - 낮음
+                    maxCapacity: 8
+                case2:
+                  summary: 빈 카탈로그
+                  value:
+                    regions: []
+                    genres: []
+                    difficulties: []
+                    fearLevels:
+                    - 낮음
+                    - 보통
+                    - 높음
+                    maxCapacity: null
+        '401':
+          $ref: '#/components/responses/E401OptionalAccessToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+  /api/v1/themes:
+    get:
+      tags:
+      - 03 홈과 탐색
+      operationId: themes
+      summary: 테마 검색과 필터
+      description: |-
+        같은 필터의 값은 OR, 다른 필터끼리는 AND입니다. 테마와 지점명은 공백과 영문 대소문자를 무시하고 부분 검색하며 테마 ID 오름차순으로 정렬합니다. 배열은 같은 키를 반복합니다. 게스트의 bookmarked는 null입니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThemeCardPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000003
+                      name: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      imageUrl: https://example.org/theme.png
+                      genres:
+                      - 추리
+                      difficulty: 보통
+                      fear: 낮음
+                      minPlayers: 2
+                      maxPlayers: 5
+                      durationSeconds: 3600
+                      averageStars: 4.5
+                      reviewCount: 8
+                      bookmarked: false
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401OptionalAccessToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+      parameters:
+      - name: q
+        in: query
+        required: false
+        description: 매장, 지점, 테마명 부분 검색. 공백과 영문 대소문자를 정규화합니다.
+        schema:
+          type: string
+          example: 열쇠
+          minLength: 1
+          maxLength: 100
+        style: form
+        explode: true
+      - name: regions
+        in: query
+        required: false
+        description: 광역 또는 하위 지역 코드
+        schema:
+          type: array
+          items:
+            type: string
+            example: SEOUL-MAPO
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        style: form
+        explode: true
+      - name: genres
+        in: query
+        required: false
+        description: 장르
+        schema:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        style: form
+        explode: true
+      - name: difficulties
+        in: query
+        required: false
+        description: 난이도
+        schema:
+          type: array
+          items:
+            type: string
+            example: 보통
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        style: form
+        explode: true
+      - name: fearMax
+        in: query
+        required: false
+        description: 허용 공포도 상한
+        schema:
+          type: string
+          example: 낮음
+        style: form
+        explode: true
+      - name: players
+        in: query
+        required: false
+        description: 플레이 인원
+        schema:
+          type: integer
+          minimum: 1
+          example: 3
+        style: form
+        explode: true
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/themes/{themeId}:
+    get:
+      tags:
+      - 03 홈과 탐색
+      operationId: themeDetail
+      summary: 테마와 지점 상세
+      description: |-
+        별점은 0.5점 단위이며 평가가 없으면 null입니다. 지점과 테마의 출처 및 확인일을 각각 제공합니다. 실시간 잔여 좌석은 예약처에서 확인합니다. recentReviews는 활성 작성자의 작성일이 확인된 공개 후기 첫 페이지입니다. 작성일 미확인 공개 후기는 실제 별점과 후기 수에 포함됩니다. 더보기는 같은 themeId의 themeReviews에 nextCursor를 보냅니다. null이면 추가 호출이 필요 없습니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThemeDetail'
+              examples:
+                case1:
+                  summary: 후기 3건과 더보기
+                  value:
+                    theme:
+                      id: 00000000-0000-4000-8000-000000000003
+                      name: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      imageUrl: https://example.org/theme.png
+                      genres:
+                      - 추리
+                      difficulty: 보통
+                      fear: 낮음
+                      minPlayers: 2
+                      maxPlayers: 5
+                      durationSeconds: 3600
+                      averageStars: 4.5
+                      reviewCount: 4
+                      bookmarked: false
+                    venue:
+                      id: 00000000-0000-4000-8000-000000000004
+                      name: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      address: 서울 마포구 예시로 10
+                      bookingUrl: https://example.org/reserve
+                      sourceUrl: https://example.org/venue
+                      verifiedAt: '2027-01-02T09:00:00Z'
+                    description: 사라진 열쇠의 단서를 찾는 추리 테마입니다.
+                    sourceUrl: https://example.org/theme
+                    verifiedAt: '2027-01-03T09:00:00Z'
+                    recentReviews:
+                      items:
+                      - postId: 00000000-0000-4000-8000-000000000008
+                        author:
+                          id: 00000000-0000-4000-8000-000000000001
+                          nickname: 방탈첫날
+                          avatarUrl: https://example.org/avatar.png
+                        themeId: 00000000-0000-4000-8000-000000000003
+                        title: 사라진 열쇠를 찾았어요
+                        halfStars: 9
+                        createdAt: '2027-01-20T10:10:00Z'
+                        partyLinked: true
+                      - postId: 00000000-0000-4000-8000-000000000041
+                        author:
+                          id: 00000000-0000-4000-8000-000000000051
+                          nickname: 단서여행
+                          avatarUrl: https://example.org/avatar.png
+                        themeId: 00000000-0000-4000-8000-000000000003
+                        title: 친구와 풀기 좋은 단서
+                        halfStars: 9
+                        createdAt: '2027-01-19T10:00:00Z'
+                        partyLinked: false
+                      - postId: 00000000-0000-4000-8000-000000000042
+                        author:
+                          id: 00000000-0000-4000-8000-000000000052
+                          nickname: 추리일기
+                          avatarUrl: https://example.org/avatar.png
+                        themeId: 00000000-0000-4000-8000-000000000003
+                        title: 다시 가고 싶은 테마
+                        halfStars: 9
+                        createdAt: '2027-01-18T10:00:00Z'
+                        partyLinked: false
+                      nextCursor: cursor-theme-reviews-next
+                case2:
+                  summary: 게스트, 후기 없음
+                  value:
+                    theme:
+                      id: 00000000-0000-4000-8000-000000000003
+                      name: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      imageUrl: https://example.org/theme.png
+                      genres:
+                      - 추리
+                      difficulty: 보통
+                      fear: 낮음
+                      minPlayers: 2
+                      maxPlayers: 5
+                      durationSeconds: 3600
+                      averageStars: null
+                      reviewCount: 0
+                      bookmarked: null
+                    venue:
+                      id: 00000000-0000-4000-8000-000000000004
+                      name: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      address: 서울 마포구 예시로 10
+                      bookingUrl: https://example.org/reserve
+                      sourceUrl: https://example.org/venue
+                      verifiedAt: '2027-01-02T09:00:00Z'
+                    description: 사라진 열쇠의 단서를 찾는 추리 테마입니다.
+                    sourceUrl: https://example.org/theme
+                    verifiedAt: '2027-01-03T09:00:00Z'
+                    recentReviews:
+                      items: []
+                      nextCursor: null
+                case3:
+                  summary: 작성일 미확인 공개 후기만 존재
+                  value:
+                    theme:
+                      id: 00000000-0000-4000-8000-000000000003
+                      name: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      imageUrl: https://example.org/theme.png
+                      genres:
+                      - 추리
+                      difficulty: 보통
+                      fear: 낮음
+                      minPlayers: 2
+                      maxPlayers: 5
+                      durationSeconds: 3600
+                      averageStars: 4.5
+                      reviewCount: 1
+                      bookmarked: null
+                    venue:
+                      id: 00000000-0000-4000-8000-000000000004
+                      name: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      address: 서울 마포구 예시로 10
+                      bookingUrl: https://example.org/reserve
+                      sourceUrl: https://example.org/venue
+                      verifiedAt: '2027-01-02T09:00:00Z'
+                    description: 사라진 열쇠의 단서를 찾는 추리 테마입니다.
+                    sourceUrl: https://example.org/theme
+                    verifiedAt: '2027-01-03T09:00:00Z'
+                    recentReviews:
+                      items: []
+                      nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401OptionalAccessToken'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+      parameters:
+      - name: themeId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+  /api/v1/members/me/recommendations:
+    get:
+      tags:
+      - 03 홈과 탐색
+      operationId: personalPicks
+      summary: 개인 추천 목록
+      description: |-
+        지역과 공포도 한도 적용 후 내 플레이 이력을 제외합니다. 장르와 난이도에 같은 비중을 주며 빈자리를 임의로 채우지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThemePickPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/members/me/bookmarks:
+    get:
+      tags:
+      - 03 홈과 탐색
+      operationId: bookmarks
+      summary: 찜한 테마
+      description: |-
+        최근 저장 순으로 표시합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThemeCardPage'
+              examples:
+                case1:
+                  summary: 저장한 테마
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000003
+                      name: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      regionCode: SEOUL-MAPO
+                      imageUrl: https://example.org/theme.png
+                      genres:
+                      - 추리
+                      difficulty: 보통
+                      fear: 낮음
+                      minPlayers: 2
+                      maxPlayers: 5
+                      durationSeconds: 3600
+                      averageStars: 4.5
+                      reviewCount: 8
+                      bookmarked: true
+                    nextCursor: null
+                case2:
+                  summary: 빈 목록
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/members/me/bookmarks/{themeId}:
+    put:
+      tags:
+      - 03 홈과 탐색
+      operationId: addBookmark
+      summary: 테마 찜
+      description: |-
+        이미 저장한 경우에도 성공합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: themeId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+    delete:
+      tags:
+      - 03 홈과 탐색
+      operationId: removeBookmark
+      summary: 테마 찜 해제
+      description: |-
+        이미 해제했어도 성공합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: themeId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+components:
+  schemas:
+    Region:
+      type: object
+      properties:
+        code:
+          type: string
+          example: SEOUL-MAPO
+        name:
+          type: string
+          example: 마포구
+        parentCode:
+          anyOf:
+          - type: string
+            example: SEOUL
+          - type: 'null'
+      required:
+      - code
+      - name
+      - parentCode
+    Filters:
+      type: object
+      properties:
+        regions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Region'
+        genres:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+        difficulties:
+          type: array
+          items:
+            type: string
+            example: 보통
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+        fearLevels:
+          type: array
+          items:
+            type: string
+            example: 낮음
+        maxCapacity:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 8
+          - type: 'null'
+          description: 검증된 인원 상한이 없으면 null입니다.
+      required:
+      - regions
+      - genres
+      - difficulties
+      - fearLevels
+      - maxCapacity
+    Venue:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000004
+          format: uuid
+        name:
+          type: string
+          example: 열쇠방 홍대점
+        regionCode:
+          type: string
+          example: SEOUL-MAPO
+        address:
+          type: string
+          example: 서울 마포구 예시로 10
+        bookingUrl:
+          anyOf:
+          - type: string
+            example: https://example.org/reserve
+            format: uri
+          - type: 'null'
+        sourceUrl:
+          type: string
+          format: uri
+          example: https://example.org/venue
+        verifiedAt:
+          type: string
+          format: date-time
+          example: '2027-01-02T09:00:00Z'
+      required:
+      - id
+      - name
+      - regionCode
+      - address
+      - bookingUrl
+      - sourceUrl
+      - verifiedAt
+    ThemeCard:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+        name:
+          type: string
+          example: 사라진 열쇠
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+        regionCode:
+          type: string
+          example: SEOUL-MAPO
+        imageUrl:
+          anyOf:
+          - type: string
+            example: https://example.org/theme.png
+            format: uri
+          - type: 'null'
+        genres:
+          type: array
+          items:
+            type: string
+            example: 추리
+            minLength: 1
+            maxLength: 64
+          uniqueItems: true
+          maxItems: 50
+        difficulty:
+          anyOf:
+          - type: string
+            example: 보통
+          - type: 'null'
+        fear:
+          anyOf:
+          - type: string
+            example: 낮음
+          - type: 'null'
+        minPlayers:
+          type: integer
+          minimum: 1
+          example: 2
+        maxPlayers:
+          type: integer
+          minimum: 1
+          example: 5
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 3600
+          - type: 'null'
+        averageStars:
+          anyOf:
+          - type: number
+            minimum: 0.5
+            maximum: 5
+            multipleOf: 0.5
+            example: 4.5
+          - type: 'null'
+        reviewCount:
+          type: integer
+          minimum: 0
+          example: 8
+        bookmarked:
+          anyOf:
+          - type: boolean
+            example: false
+          - type: 'null'
+          description: 게스트는 null입니다.
+      required:
+      - id
+      - name
+      - venueName
+      - regionCode
+      - imageUrl
+      - genres
+      - difficulty
+      - fear
+      - minPlayers
+      - maxPlayers
+      - durationSeconds
+      - averageStars
+      - reviewCount
+      - bookmarked
+    ThemeDetail:
+      type: object
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeCard'
+        venue:
+          $ref: '#/components/schemas/Venue'
+        description:
+          type: string
+          example: 사라진 열쇠의 단서를 찾는 추리 테마입니다.
+        sourceUrl:
+          type: string
+          example: https://example.org/theme
+          format: uri
+        verifiedAt:
+          type: string
+          example: '2027-01-03T09:00:00Z'
+          format: date-time
+        recentReviews:
+          $ref: '#/components/schemas/ReviewPreview'
+      required:
+      - theme
+      - venue
+      - description
+      - sourceUrl
+      - verifiedAt
+      - recentReviews
+    ThemePick:
+      type: object
+      properties:
+        theme:
+          $ref: '#/components/schemas/ThemeCard'
+        reasons:
+          type: array
+          items:
+            type: string
+            example: 선호 장르 일치
+      required:
+      - theme
+      - reasons
+    ThemeCardPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemeCard'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    ThemePickPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemePick'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    ReviewPreview:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewCard'
+          maxItems: 3
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+      description: 같은 테마의 공개 후기 첫 페이지입니다. 본문 없이 최신 최대 3건을 반환합니다. 다음 페이지는 themeReviews로 이어집니다.
+  responses:
+    E401OptionalAccessToken:
+      description: INVALID_TOKEN, ACCESS_EXPIRED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            ACCESS_EXPIRED:
+              value:
+                status: 401
+                code: ACCESS_EXPIRED
+                title: Unauthorized
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_TOKEN:
+              value:
+                status: 401
+                code: INVALID_TOKEN
+                title: Unauthorized
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
