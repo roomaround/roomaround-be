@@ -197,7 +197,7 @@ paths:
         정책, 버전, 채널과 시각을 최신순으로 조회합니다. 채널이 없는 필수 약관은 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -262,7 +262,7 @@ paths:
         선택 동의만 변경합니다. SMS는 제외합니다. 채널 코드는 설계안이며 알림 발송 기능을 활성화하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
