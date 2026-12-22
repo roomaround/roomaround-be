@@ -12,6 +12,8 @@ timeout -k 10 510 java -cp "$work/BOOT-INF/lib/*" scripts/db/DevDatabase.java "$
 }
 if [[ "$1" == check ]]; then
   grep -E '^applied=[0-9]+ pending=[0-9]+$' "$work/output"
+elif [[ "$1" == ready || "$1" == migrate ]]; then
+  grep -E '^schema=[1-9][0-9]*$' "$work/output"
 else
   echo 'DB 검사 완료'
 fi

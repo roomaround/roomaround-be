@@ -1,6 +1,6 @@
 # 모바일 목록의 커서 검증과 공통 오류 응답 적용
 
-[이슈 #33](https://github.com/roomaround/roomaround-be/issues/33) · [공통 HTTP 계약](../../api/conventions.md) · [모바일 계약](../../api/mobile.yaml)
+[이슈 #33](https://github.com/roomaround/roomaround-be/issues/33) · [공통 HTTP 계약](../../api/conventions.md) · [모바일 계약](https://github.com/roomaround/roomaround-be/blob/33d46c74524be0bd2793e2b506d09d68e5ca53e4/docs/api/mobile.yaml)
 
 ## 범위와 인수 조건
 

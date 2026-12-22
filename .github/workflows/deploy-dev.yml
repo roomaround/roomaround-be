@@ -3,6 +3,9 @@ name: Dev deploy
 on:
   workflow_call:
     inputs:
+      schema:
+        type: string
+        required: true
       digest:
         type: string
         required: true
@@ -22,7 +25,7 @@ jobs:
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,13 +42,15 @@ jobs:
           INSTANCE: ${{ secrets.instance }}
           HOST: ${{ secrets.host }}
           DIGEST: ${{ inputs.digest }}
+          SCHEMA: ${{ inputs.schema }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          [[ "$SCHEMA" =~ ^[1-9][0-9]*$ ]]
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
           [[ "$INSTANCE" =~ ^i-[0-9a-f]{17}$ ]]
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)" = "$GITHUB_SHA"
           issued=$(date +%s%3N)
           aws ssm send-command --instance-ids "$INSTANCE" --document-name roomaround-dev-release \
             --timeout-seconds 60 --parameters "ImageDigest=$DIGEST" >/dev/null
-          python3 -I scripts/release.py verify "$HOST" "$GITHUB_SHA" "$issued"
+          python3 -I scripts/release.py verify "$HOST" "$GITHUB_SHA" "$issued" "$SCHEMA"

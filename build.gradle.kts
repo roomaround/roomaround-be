@@ -56,6 +56,8 @@ kotlin {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // 컨테이너 통합 테스트와 실제 모바일 계약은 검증 실행마다 다시 확인한다.
+    outputs.doNotCacheIf("Fresh runtime and contract verification") { true }
 }
 
 val ktlintCheck = tasks.register<JavaExec>("ktlintCheck") {

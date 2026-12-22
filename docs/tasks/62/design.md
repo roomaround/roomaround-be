@@ -2,7 +2,7 @@
 
 ## 대조 기준
 
-- 2026-12-21, 개발 기준 [c3a8b173](https://github.com/roomaround/roomaround-be/tree/c3a8b173561bd50aea784de489c972a0ef1a9dd2)의 [모바일 계약](../../api/mobile.yaml)(1.0.0-draft.2), [FE 연동 가이드](../../api/mobile.md), [공통 규격](../../api/conventions.md)과 [인증 계약](../../api/auth.md)을 기준으로 한다. 구현 7개, 설계 84개로 총 91개 연산이다.
+- 2026-12-21, 개발 기준 [c3a8b173](https://github.com/roomaround/roomaround-be/tree/c3a8b173561bd50aea784de489c972a0ef1a9dd2)의 [모바일 계약](https://github.com/roomaround/roomaround-be/blob/c3a8b173561bd50aea784de489c972a0ef1a9dd2/docs/api/mobile.yaml)(1.0.0-draft.2), [FE 연동 가이드](../../api/mobile.md), [공통 규격](../../api/conventions.md)과 [인증 계약](../../api/auth.md)을 기준으로 한다. 구현 7개, 설계 84개로 총 91개 연산이다.
 - [#15의 기획 결정 대조](../15/design.md)는 당시 확인한 도메인 정책과 공란의 근거다. P0~P3는 기획 검토 우선순위다. [#17의 명세](../17/spec.md)는 개발용 전체 계약, [#19의 설계](../19/design.md)는 화면 조회 통합의 근거다. [ADR 0001](../../decisions/0001-modular-monolith.md), [ADR 0002](../../decisions/0002-domain-ownership.md)(제안), [ADR 0003](../../decisions/0003-social-login.md), [ADR 0004](../../decisions/0004-party-rounds.md)는 모듈, 소셜 신원, 파티 단계와 개인 행동, 회차와 예약의 기술적 경계를 설명한다.
 - 공개 [로드맵 #22](https://github.com/roomaround/roomaround-be/issues/22)와 하위 영역 #66~#72, 개별 이슈의 본문, 열림·닫힘과 작업 상태를 2026-12-21에 대조했다. #62에는 확인 당시 댓글이 없었다. 연결된 Notion과 Drive에서 프로젝트와 기획 결정 자료를 검색했으나 출시 차수와 화면 이동을 승인한 원본을 확인할 수 없었다. 확인 가능한 Figma 원본 식별자도 확보하지 못했다.
 - 출시 분류는 기획의 기능별 출시 차수 승인과 FE의 화면 순서 확인을 근거로 갱신한다. 구현 여부(`x-status`), 이슈 상태, 기획 결정, 출시 차수와 실기기 연동 결과는 각각 관리한다. 출시 승인 근거가 없거나 일부만 확인되면 미확정으로 유지한다.

@@ -1,0 +1,62 @@
+name: Publish mobile API
+
+on:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'roomaround/roomaround-be' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-api-${{ inputs.revision }}
+          path: ${{ runner.temp }}/verified-mobile-api
+      - name: Publish the verified contract
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          test "$REVISION" = "$GITHUB_SHA"
+          artifact="$RUNNER_TEMP/verified-mobile-api/mobile.yaml"
+          test "$(grep -cFx -e "x-source-revision: $REVISION" -e "x-source-revision: '$REVISION'" "$artifact")" = 1
+          branch=mobile-api-docs
+          cd "$(mktemp -d "$RUNNER_TEMP/mobile-publish.XXXXXXXX")"
+          git init --quiet --initial-branch="$branch"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          git_auth() {
+            git -c credential.helper='!gh auth git-credential' "$@"
+          }
+          status=0
+          git_auth ls-remote --exit-code origin "refs/heads/$branch" >/dev/null || status=$?
+          case "$status" in
+            0)
+              git_auth fetch --depth=1 origin "refs/heads/$branch"
+              git reset --hard FETCH_HEAD
+              ;;
+            2) ;; # 첫 게시에서는 빈 전용 브랜치를 만든다.
+            *) exit "$status" ;;
+          esac
+          test ! -L mobile.yaml
+          cp "$artifact" mobile.yaml
+          git add -- mobile.yaml
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "docs: publish mobile API from $REVISION"
+          # 늦게 완료되거나 재실행된 과거 develop 작업은 최신 문서를 덮지 못한다.
+          if test "$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)" != "$REVISION"; then
+            echo 'A newer develop revision exists. Skip publication.'
+            exit 0
+          fi
+          git_auth push origin "HEAD:refs/heads/$branch"

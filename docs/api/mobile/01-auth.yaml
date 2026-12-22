@@ -1,0 +1,679 @@
+tags:
+- name: 01 인증과 가입
+  description: ENT · 로그인 시도 → SDK 인증 → 로그인 → 가입 또는 세션 저장. Apple은 iOS 전용이며 실제 제공자 설정은 별도입니다.
+paths:
+  /api/v1/auth/attempts:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: start
+      summary: 로그인 시도 생성
+      description: |-
+        버튼을 누를 때마다 새로 발급합니다. 5분간 한 번만 사용하며 nonce는 SDK에 그대로 보냅니다. Apple은 iOS에서만 노출합니다. Apple과 Android 조합을 400으로 거부합니다.
+
+        서비스 접근 토큰 불필요.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Challenge'
+              example:
+                attemptId: 00000000-0000-4000-8000-000000000016
+                nonce: demo-nonce
+                expiresAt: '2027-01-03T09:05:00Z'
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+        '503':
+          $ref: '#/components/responses/E503ProviderUnavailable'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartLogin'
+            examples:
+              case1:
+                summary: Google Android
+                value:
+                  provider: GOOGLE
+                  platform: ANDROID
+              case2:
+                summary: Kakao iOS
+                value:
+                  provider: KAKAO
+                  platform: IOS
+              case3:
+                summary: Apple iOS
+                value:
+                  provider: APPLE
+                  platform: IOS
+  /api/v1/auth/login:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: exchange
+      summary: 소셜 로그인
+      description: |-
+        소셜 액세스 토큰 대신 ID 토큰을 제출합니다. 실패 후 새 시도를 만듭니다. 가입 토큰은 15분간 유효하며 재로그인하면 교체됩니다.
+
+        서비스 접근 토큰 불필요.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResult'
+              examples:
+                case1:
+                  summary: 기존 회원
+                  value:
+                    nextStep: AUTHENTICATED
+                    session:
+                      accessToken: demo-access-token
+                      refreshToken: demo-refresh-token
+                      expiresAt: '2027-01-03T09:15:00Z'
+                      refreshExpiresAt: '2027-02-02T09:00:00Z'
+                    signup: null
+                case2:
+                  summary: 신규 가입
+                  value:
+                    nextStep: COMPLETE_SIGNUP
+                    session: null
+                    signup:
+                      signupToken: demo-signup-token
+                      email: player@example.org
+                      nickname: null
+                      termsVersion: 2026-12
+                      privacyVersion: 2026-12
+                case3:
+                  summary: 이메일 직접 입력
+                  value:
+                    nextStep: COMPLETE_SIGNUP
+                    session: null
+                    signup:
+                      signupToken: demo-signup-token
+                      email: null
+                      nickname: null
+                      termsVersion: 2026-12
+                      privacyVersion: 2026-12
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidLoginProof'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+        '503':
+          $ref: '#/components/responses/E503ProviderUnavailable'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Proof'
+            examples:
+              case1:
+                summary: Google 및 Kakao
+                value:
+                  attemptId: 00000000-0000-4000-8000-000000000016
+                  idToken: demo-oidc-id-token
+              case2:
+                summary: Apple
+                value:
+                  attemptId: 00000000-0000-4000-8000-000000000016
+                  idToken: demo-oidc-id-token
+                  authorizationCode: demo-apple-code
+  /api/v1/auth/signup/nickname:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: nickname
+      summary: 가입 중 닉네임 중복 확인
+      description: |-
+        완성형 한글 2, 영문·숫자·밑줄·하이픈 각각 1로 총 4~16. 한글이나 영문 필수. 공백과 영문 대소문자만 다른 중복은 거부합니다. 기존 닉네임이 내려오면 이 절차를 건너뜁니다. 조회는 이름을 예약하지 않습니다. IP당 분당 60회입니다.
+
+        서비스 접근 토큰 불필요.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+              examples:
+                case1:
+                  summary: 사용 가능
+                  value:
+                    available: true
+                case2:
+                  summary: 중복
+                  value:
+                    available: false
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidSignup'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NicknameCheck'
+            example:
+              signupToken: demo-signup-token
+              nickname: 방탈첫날
+  /api/v1/auth/signup:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: complete
+      summary: 회원가입 완료
+      description: |-
+        제공된 이메일과 기존 닉네임은 그대로 제출합니다. 주소가 없으면 직접 입력합니다. 인증 메일은 없습니다. 취향은 생략 가능합니다. 닉네임 중복 시 나머지 입력은 유지하고 이름만 변경합니다. 신규 닉네임 규칙은 다음과 같습니다. 완성형 한글 2, 영문·숫자·밑줄·하이픈 각각 1로 총 4~16. 한글이나 영문 필수. 공백과 영문 대소문자만 다른 중복은 거부합니다.
+
+        서비스 접근 토큰 불필요.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+              example:
+                accessToken: demo-access-token
+                refreshToken: demo-refresh-token
+                expiresAt: '2027-01-03T09:15:00Z'
+                refreshExpiresAt: '2027-02-02T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidSignupConsentRequiredEmailMismatchInvalidRegion'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '409':
+          $ref: '#/components/responses/E409PolicyChangedNicknameTakenStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+        '503':
+          $ref: '#/components/responses/E503ProviderUnavailable'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupInput'
+            examples:
+              case1:
+                summary: 취향 생략
+                value:
+                  signupToken: demo-signup-token
+                  email: player@example.org
+                  nickname: 방탈첫날
+                  consents:
+                    termsVersion: 2026-12
+                    privacyVersion: 2026-12
+                    acceptTerms: true
+                    acceptPrivacy: true
+              case2:
+                summary: 취향 입력
+                value:
+                  signupToken: demo-signup-token
+                  email: player@example.org
+                  nickname: 방탈첫날
+                  consents:
+                    termsVersion: 2026-12
+                    privacyVersion: 2026-12
+                    acceptTerms: true
+                    acceptPrivacy: true
+                  preferences:
+                    genres:
+                    - 추리
+                    difficulties:
+                    - 보통
+                    fear: 낮음
+                    regions:
+                    - SEOUL-MAPO
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: refresh
+      summary: 토큰 갱신
+      description: |-
+        401 ACCESS_EXPIRED에만 기기당 한 번에 하나의 갱신 요청을 보냅니다. 두 토큰을 함께 교체합니다. 갱신 응답 유실 시 재전송하면 새 세션도 폐기되므로 다시 로그인합니다.
+
+        서비스 접근 토큰 불필요.
+      x-status: develop
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tokens'
+              examples:
+                case1:
+                  summary: 교체 후
+                  value:
+                    accessToken: demo-access-next
+                    refreshToken: demo-refresh-next
+                    expiresAt: '2027-01-03T09:30:00Z'
+                    refreshExpiresAt: '2027-02-02T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidRefresh'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+            example:
+              refreshToken: demo-refresh-token
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - 01 인증과 가입
+      operationId: logout
+      summary: 현재 기기 로그아웃
+      description: |-
+        서비스 세션을 폐기하고 기기의 인증 정보와 사용자별 캐시를 삭제합니다. 온보딩 완료 여부는 유지합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: develop
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+components:
+  schemas:
+    RequiredConsents:
+      type: object
+      properties:
+        termsVersion:
+          type: string
+          example: 2026-12
+          minLength: 1
+          maxLength: 64
+        privacyVersion:
+          type: string
+          example: 2026-12
+          minLength: 1
+          maxLength: 64
+        acceptTerms:
+          type: boolean
+          example: true
+        acceptPrivacy:
+          type: boolean
+          example: true
+      required:
+      - termsVersion
+      - privacyVersion
+      - acceptTerms
+      - acceptPrivacy
+      description: 로그인 응답 버전과 사용자가 실제로 읽고 동의한 두 문서가 일치해야 합니다.
+    SignupInput:
+      type: object
+      properties:
+        signupToken:
+          type: string
+          example: demo-signup-token
+          minLength: 1
+          maxLength: 128
+        email:
+          type: string
+          example: player@example.org
+          format: email
+          maxLength: 254
+        nickname:
+          type: string
+          example: 방탈첫날
+          description: 기존 이름이 있으면 그대로 제출합니다. 새 닉네임은 한글 2, 영문·숫자·밑줄·하이픈 각 1로 총 4~16이며 한글이나 영문이 필수입니다.
+        consents:
+          $ref: '#/components/schemas/RequiredConsents'
+        preferences:
+          anyOf:
+          - $ref: '#/components/schemas/Taste'
+          - type: 'null'
+      required:
+      - signupToken
+      - email
+      - nickname
+      - consents
+    Tokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          example: demo-access-token
+        refreshToken:
+          type: string
+          example: demo-refresh-token
+        expiresAt:
+          type: string
+          example: '2027-01-03T09:15:00Z'
+          format: date-time
+        refreshExpiresAt:
+          type: string
+          example: '2027-02-02T09:00:00Z'
+          format: date-time
+      required:
+      - accessToken
+      - refreshToken
+      - expiresAt
+      - refreshExpiresAt
+    StartLogin:
+      type: object
+      properties:
+        provider:
+          type: string
+          example: GOOGLE
+          enum:
+          - GOOGLE
+          - KAKAO
+          - APPLE
+        platform:
+          type: string
+          example: IOS
+          enum:
+          - IOS
+          - ANDROID
+      required:
+      - provider
+      - platform
+      description: Apple은 iOS에서만 지원합니다. Android에서는 GOOGLE 또는 KAKAO를 선택합니다.
+    Challenge:
+      type: object
+      properties:
+        attemptId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000016
+          format: uuid
+        nonce:
+          type: string
+          example: demo-nonce
+        expiresAt:
+          type: string
+          example: '2027-01-03T09:05:00Z'
+          format: date-time
+      required:
+      - attemptId
+      - nonce
+      - expiresAt
+    Proof:
+      type: object
+      properties:
+        attemptId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000016
+          format: uuid
+        idToken:
+          type: string
+          example: demo-oidc-id-token
+          minLength: 1
+          maxLength: 16384
+        authorizationCode:
+          anyOf:
+          - type: string
+            example: demo-apple-code
+            minLength: 1
+            maxLength: 4096
+          - type: 'null'
+          description: Apple은 필수입니다.
+      required:
+      - attemptId
+      - idToken
+    NicknameCheck:
+      type: object
+      properties:
+        signupToken:
+          type: string
+          example: demo-signup-token
+          minLength: 1
+          maxLength: 128
+        nickname:
+          type: string
+          example: 방탈첫날
+          minLength: 1
+          maxLength: 16
+          description: 완성형 한글 2, 영문·숫자·밑줄·하이픈 각각 1로 총 4~16. 한글이나 영문 필수. 공백과 영문 대소문자만 다른 중복은 거부합니다.
+      required:
+      - signupToken
+      - nickname
+    RefreshInput:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          example: demo-refresh-token
+          minLength: 1
+          maxLength: 128
+      required:
+      - refreshToken
+    SignupProgress:
+      type: object
+      properties:
+        signupToken:
+          type: string
+          example: demo-signup-token
+          minLength: 1
+          maxLength: 128
+        email:
+          anyOf:
+          - type: string
+            example: player@example.org
+            format: email
+            maxLength: 254
+          - type: 'null'
+        nickname:
+          anyOf:
+          - type: string
+            example: 기존이름
+          - type: 'null'
+        termsVersion:
+          type: string
+          example: 2026-12
+          minLength: 1
+          maxLength: 64
+        privacyVersion:
+          type: string
+          example: 2026-12
+          minLength: 1
+          maxLength: 64
+      required:
+      - signupToken
+      - termsVersion
+      - privacyVersion
+    LoginResult:
+      type: object
+      properties:
+        nextStep:
+          type: string
+          example: AUTHENTICATED
+          enum:
+          - AUTHENTICATED
+          - COMPLETE_SIGNUP
+        session:
+          anyOf:
+          - $ref: '#/components/schemas/Tokens'
+          - type: 'null'
+        signup:
+          anyOf:
+          - $ref: '#/components/schemas/SignupProgress'
+          - type: 'null'
+      required:
+      - nextStep
+      description: 기존 회원은 session만, 가입 진행 중에는 signup만 값이 있습니다.
+      example:
+        nextStep: AUTHENTICATED
+        session:
+          accessToken: demo-access-token
+          refreshToken: demo-refresh-token
+          expiresAt: '2027-01-03T09:15:00Z'
+          refreshExpiresAt: '2027-02-02T09:00:00Z'
+        signup: null
+  responses:
+    E400InvalidRequestInvalidLoginProof:
+      description: INVALID_REQUEST, INVALID_LOGIN_PROOF
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: idToken
+                  code: INVALID_VALUE
+            INVALID_LOGIN_PROOF:
+              value:
+                status: 400
+                code: INVALID_LOGIN_PROOF
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidSignup:
+      description: INVALID_REQUEST, INVALID_SIGNUP
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: nickname
+                  code: INVALID_VALUE
+            INVALID_SIGNUP:
+              value:
+                status: 400
+                code: INVALID_SIGNUP
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidSignupConsentRequiredEmailMismatchInvalidRegion:
+      description: INVALID_REQUEST, INVALID_SIGNUP, CONSENT_REQUIRED, EMAIL_MISMATCH, INVALID_REGION
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: nickname
+                  code: INVALID_VALUE
+            INVALID_SIGNUP:
+              value:
+                status: 400
+                code: INVALID_SIGNUP
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            CONSENT_REQUIRED:
+              value:
+                status: 400
+                code: CONSENT_REQUIRED
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            EMAIL_MISMATCH:
+              value:
+                status: 400
+                code: EMAIL_MISMATCH
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_REGION:
+              value:
+                status: 400
+                code: INVALID_REGION
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409PolicyChangedNicknameTakenStateConflict:
+      description: POLICY_CHANGED, NICKNAME_TAKEN, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            POLICY_CHANGED:
+              value:
+                status: 409
+                code: POLICY_CHANGED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            NICKNAME_TAKEN:
+              value:
+                status: 409
+                code: NICKNAME_TAKEN
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidRefresh:
+      description: INVALID_REQUEST, INVALID_REFRESH
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: refreshToken
+                  code: INVALID_VALUE
+            INVALID_REFRESH:
+              value:
+                status: 400
+                code: INVALID_REFRESH
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
