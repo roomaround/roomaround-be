@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 21개   ·   설계 70개**
+    **총 91개   ·   develop 구현 23개   ·   설계 68개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -6439,12 +6439,12 @@ paths:
       tags:
       - 12 공지와 설정
       operationId: consents
-      summary: '[설계] 동의와 철회 이력'
+      summary: '[구현] 동의와 철회 이력'
       description: |-
         정책, 버전, 채널과 시각을 최신순으로 조회합니다. 채널이 없는 필수 약관은 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -6504,12 +6504,12 @@ paths:
       tags:
       - 12 공지와 설정
       operationId: updateMarketing
-      summary: '[설계] 채널별 마케팅 동의 또는 철회'
+      summary: '[구현] 채널별 마케팅 동의 또는 철회'
       description: |-
         선택 동의만 변경합니다. SMS는 제외합니다. 채널 코드는 설계안이며 알림 발송 기능을 활성화하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10397,4 +10397,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: 01c3667769e29e052a6ce49d3100b1551d8ea302
+x-source-revision: 4dd32a67bfd12343b859d61a307abbc14c711b96
