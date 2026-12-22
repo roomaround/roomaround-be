@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 27개   ·   설계 64개**
+    **총 91개   ·   develop 구현 33개   ·   설계 58개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -1033,12 +1033,12 @@ paths:
       tags:
       - 03 홈과 탐색
       operationId: personalPicks
-      summary: '[설계] 개인 추천 목록'
+      summary: '[구현] 개인 추천 목록'
       description: |-
         지역과 공포도 한도 적용 후 내 플레이 이력을 제외합니다. 장르와 난이도에 같은 비중을 주며 빈자리를 임의로 채우지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2106,12 +2106,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: requestTransfer
-      summary: '[설계] 방장 위임 요청'
+      summary: '[구현] 방장 위임 요청'
       description: |-
         방장만 가능합니다. 기존 참여자 중 한 명을 지정합니다. 상대가 수락하기 전에는 권한이 이전되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2158,12 +2158,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: currentTransfer
-      summary: '[설계] 위임 요청 확인'
+      summary: '[구현] 위임 요청 확인'
       description: |-
         위임 당사자만 조회합니다. 요청이 없으면 404입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2200,12 +2200,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: answerTransfer
-      summary: '[설계] 방장 위임 수락 또는 거절'
+      summary: '[구현] 방장 위임 수락 또는 거절'
       description: |-
         지정된 회원만 응답합니다. 수락하면 기존 방장이 일반 참여자가 됩니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2270,12 +2270,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: cancelTransfer
-      summary: '[설계] 방장 위임 요청 철회'
+      summary: '[구현] 방장 위임 요청 철회'
       description: |-
         방장만 가능합니다. 대기 중인 요청만 철회합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -3873,12 +3873,12 @@ paths:
       tags:
       - 07 예약과 종료 확인
       operationId: parseBooking
-      summary: '[설계] 예약 안내문에서 초안 추출'
+      summary: '[구현] 예약 안내문에서 초안 추출'
       description: |-
         방장만 가능합니다. 입력 문자열에서 지점, 한국 시각과 인원을 추출합니다. 누락값은 수기로 채우며 이 요청으로 예약되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10397,4 +10397,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: 0da51318b45a20431aafb1c91c89eb05d75a04a3
+x-source-revision: 4dad1885cdc51b0f788d32476ee9b295453e6a81
