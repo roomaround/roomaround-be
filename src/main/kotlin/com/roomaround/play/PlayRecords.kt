@@ -1,6 +1,7 @@
 // 본인이 직접 남기거나 파티 예약에서 가져온 비공개 플레이 기록을 관리한다.
 package com.roomaround.play
 
+import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
 import com.roomaround.party.BookingRef
@@ -54,4 +55,6 @@ interface PlayRecords {
     ): Boolean
 
     fun list(actor: MemberId): List<PlayRecord>
+
+    fun playedThemes(actor: MemberId): Set<ThemeId>
 }
