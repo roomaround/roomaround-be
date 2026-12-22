@@ -37,7 +37,8 @@ internal class ApiSecurity(
                         }
                     }
                 }
-            }.csrf { it.disable() }
+            }.cors { }
+            .csrf { it.disable() }
             .logout { it.disable() }
             .requestCache { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
