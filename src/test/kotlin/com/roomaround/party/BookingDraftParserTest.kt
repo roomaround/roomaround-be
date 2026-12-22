@@ -133,6 +133,31 @@ class BookingDraftParserTest {
     }
 
     @Test
+    fun `빈 라벨이나 줄바꿈 뒤의 다음 줄 토큰을 지점·인원으로 오추출하지 않는다`() {
+        val emptyHeadcount = BookingDraftParser.parse("지점: 열쇠방 홍대점\n인원:\n2027-01-20 18:00")
+        assertEquals("열쇠방 홍대점", emptyHeadcount.venueName)
+        assertEquals(Instant.parse("2027-01-20T09:00:00Z"), emptyHeadcount.scheduledAt)
+        assertNull(emptyHeadcount.headcount)
+        assertEquals(listOf(BookingDraftField.HEADCOUNT), emptyHeadcount.missing)
+
+        val emptyVenue = BookingDraftParser.parse("지점:\n일시: 2027-01-20 18:00\n인원: 2명")
+        assertNull(emptyVenue.venueName)
+        assertEquals(Instant.parse("2027-01-20T09:00:00Z"), emptyVenue.scheduledAt)
+        assertEquals(2, emptyVenue.headcount)
+        assertEquals(listOf(BookingDraftField.VENUE), emptyVenue.missing)
+
+        val prevLineToken = BookingDraftParser.parse("2027년\n열쇠방 홍대점 2027-01-20 18:00 2명")
+        assertEquals("열쇠방 홍대점", prevLineToken.venueName)
+        assertEquals(Instant.parse("2027-01-20T09:00:00Z"), prevLineToken.scheduledAt)
+        assertEquals(2, prevLineToken.headcount)
+        assertTrue(prevLineToken.missing.isEmpty())
+
+        val splitInlineHeadcount = BookingDraftParser.parse("열쇠방 홍대점 2027-01-20 18:00 2\n명단 확인")
+        assertNull(splitInlineHeadcount.headcount)
+        assertEquals(listOf(BookingDraftField.HEADCOUNT), splitInlineHeadcount.missing)
+    }
+
+    @Test
     fun `공백·널 문자·길이 초과 입력을 거부하고 원문을 예외 메시지에 남기지 않는다`() {
         val secret = "SYNTHETIC-SECRET-MARKER"
         assertThrows(IllegalArgumentException::class.java) { BookingDraftParser.parse("") }

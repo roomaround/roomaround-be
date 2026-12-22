@@ -47,10 +47,10 @@ object BookingDraftParser {
     private val KST: ZoneId = ZoneId.of("Asia/Seoul")
 
     private val WHITESPACE = Regex("""\s+""")
-    private val LABELED_VENUE = Regex("""(?:지점|매장|장소)\s*[:：]\s*([^\r\n,|/]+)""")
+    private val LABELED_VENUE = Regex("""(?:지점|매장|장소)[ \t]*[:：][ \t]*([^\r\n,|/]+)""")
     private val BRANCH_TOKEN =
         Regex(
-            """((?:[가-힣A-Za-z0-9][가-힣A-Za-z0-9&'\-]*\s+){0,2}[가-힣A-Za-z0-9][가-힣A-Za-z0-9&'\-]*점)""" +
+            """((?:[가-힣A-Za-z0-9][가-힣A-Za-z0-9&'\-]*[ \t]+){0,2}[가-힣A-Za-z0-9][가-힣A-Za-z0-9&'\-]*점)""" +
                 """(?=\s|$|[,/|)·])""",
         )
     private val PURE_SCORE = Regex("""^\d+점$""")
@@ -106,8 +106,8 @@ object BookingDraftParser {
     private val BARE_KOREAN_TIME = Regex("""(?<!\d)(\d{1,2})[ \t]*시(?!간)(?:[ \t]*(\d{1,2})[ \t]*분)?""")
 
     private val LABELED_HEADCOUNT =
-        Regex("""(?:인원|참여\s*인원|예약\s*인원)\s*[:：]\s*(\d+)(?:\s*(?:명|인))?(?!\d|당)""")
-    private val INLINE_HEADCOUNT = Regex("""(?<![\d.])(\d+)\s*(?:명|인)(?!당|[가-힣A-Za-z0-9])""")
+        Regex("""(?:인원|참여[ \t]*인원|예약[ \t]*인원)[ \t]*[:：][ \t]*(\d+)(?:[ \t]*(?:명|인))?(?!\d|당)""")
+    private val INLINE_HEADCOUNT = Regex("""(?<![\d.])(\d+)[ \t]*(?:명|인)(?!당|[가-힣A-Za-z0-9])""")
 
     fun normalizeText(raw: String): String {
         val codePoints = raw.codePointCount(0, raw.length)
