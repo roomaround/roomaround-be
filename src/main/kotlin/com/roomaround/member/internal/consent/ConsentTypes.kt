@@ -9,7 +9,7 @@ internal enum class ConsentPolicy { TERMS, PRIVACY, MARKETING }
 
 internal enum class MarketingChannel { EMAIL, PUSH }
 
-@Schema(requiredProperties = ["policy", "version", "channel", "granted", "recordedAt"])
+@Schema(name = "Consent", requiredProperties = ["policy", "version", "channel", "granted", "recordedAt"])
 internal data class ConsentView(
     val policy: ConsentPolicy,
     @field:Schema(minLength = 1, maxLength = 64)
@@ -20,7 +20,7 @@ internal data class ConsentView(
     val recordedAt: Instant,
 )
 
-@Schema(requiredProperties = ["items", "nextCursor"])
+@Schema(name = "ConsentPage", requiredProperties = ["items", "nextCursor"])
 internal data class ConsentPageView(
     @field:ArraySchema(maxItems = 50)
     val items: List<ConsentView>,

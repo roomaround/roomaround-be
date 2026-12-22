@@ -205,18 +205,22 @@ internal class ConsentApiTest {
                values (?,'marketing','m1',?,?,?::timestamptz)"""
         db.update(insertSql, myId, "EMAIL", true, sameTime)
         db.update(insertSql, myId, "PUSH", false, sameTime)
-        val first = listConsents(me, limit = 2)
-        assertEquals(2, first["items"].size())
+        // limit=3으로 동일 시각 두 행(PUSH, EMAIL) 사이에 커서 경계를 건다.
+        val first = listConsents(me, limit = 3)
+        assertEquals(3, first["items"].size())
+        assertEquals("PUSH", first["items"][2]["channel"].asString())
         val cursor = first["nextCursor"].asString()
-        val second = listConsents(me, cursor = cursor, limit = 2)
-        assertEquals(2, second["items"].size())
+        val second = listConsents(me, cursor = cursor, limit = 3)
+        assertEquals(1, second["items"].size())
+        assertEquals("EMAIL", second["items"][0]["channel"].asString())
+        assertEquals(first["items"][2]["recordedAt"], second["items"][0]["recordedAt"])
         assertTrue(second["nextCursor"].isNull)
 
         // 타인의 커서 사용 거절
-        val crossUser = listConsents(other, cursor = cursor, limit = 2, expected = 400)
+        val crossUser = listConsents(other, cursor = cursor, limit = 3, expected = 400)
         assertEquals("INVALID_CURSOR", crossUser["code"].asString())
         // 변조된 커서 거절
-        val tampered = listConsents(me, cursor = cursor + "x", limit = 2, expected = 400)
+        val tampered = listConsents(me, cursor = cursor + "x", limit = 3, expected = 400)
         assertEquals("INVALID_CURSOR", tampered["code"].asString())
         // 범위 밖 limit 거절
         assertEquals("INVALID_REQUEST", listConsents(me, limit = 0, expected = 400)["code"].asString())
@@ -323,6 +327,22 @@ internal class ConsentApiTest {
                 .andExpect { status { isOk() } }
                 .andReturn()
                 .response
+        val api = mapper.readTree(response.contentAsByteArray)
+        val paths = api["paths"]
+        val consentsSchema =
+            paths["/api/v1/members/me/consents"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+        assertEquals("#/components/schemas/ConsentPage", consentsSchema["\$ref"].asString())
+        val marketingSchema =
+            paths["/api/v1/members/me/marketing/{channel}"]["put"]["responses"]["200"]["content"]["application/json"]
+                .path("schema")
+        assertEquals("#/components/schemas/Consent", marketingSchema["\$ref"].asString())
+        val channelAnyOf = api["components"]["schemas"]["Consent"]["properties"]["channel"]["anyOf"]
+        assertEquals(2, channelAnyOf.size())
+        assertEquals("string", channelAnyOf[0]["type"].asString())
+        val enumNode = channelAnyOf[0]["enum"]
+        assertEquals(listOf("EMAIL", "PUSH"), (0 until enumNode.size()).map { enumNode[it].asString() })
+        assertEquals("null", channelAnyOf[1]["type"].asString())
+
         val output = Path.of("build/test-results/test/consent-api.json")
         Files.createDirectories(output.parent)
         Files.write(output, response.contentAsByteArray)

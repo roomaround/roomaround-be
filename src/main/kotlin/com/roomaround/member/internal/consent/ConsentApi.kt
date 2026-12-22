@@ -108,7 +108,7 @@ internal class ConsentContract {
     @Bean
     fun nullableConsentChannel(): OpenApiCustomizer =
         OpenApiCustomizer { api ->
-            val consent = api.components?.schemas?.get("ConsentView") ?: return@OpenApiCustomizer
+            val consent = api.components?.schemas?.get("Consent") ?: return@OpenApiCustomizer
             val channel = OpenApiSchema<Any>()
             channel.anyOf =
                 listOf(
