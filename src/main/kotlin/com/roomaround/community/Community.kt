@@ -65,6 +65,11 @@ interface Community {
         party: PartyId,
     ): Boolean
 
+    fun reviewedParties(
+        actor: MemberId,
+        parties: Set<PartyId>,
+    ): Set<PartyId>
+
     fun comment(
         actor: MemberId,
         postId: UUID,

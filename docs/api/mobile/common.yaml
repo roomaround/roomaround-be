@@ -1,0 +1,229 @@
+components:
+  securitySchemes:
+    serviceToken:
+      type: http
+      scheme: bearer
+      description: 방방곳곳의 accessToken입니다. 소셜 ID 토큰은 로그인 본문에만 넣습니다.
+  schemas:
+    FieldProblem:
+      type: object
+      properties:
+        field:
+          type: string
+          example: nickname
+        code:
+          type: string
+          example: INVALID_VALUE
+      required:
+      - field
+      - code
+    ApiProblem:
+      type: object
+      properties:
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          example: 400
+          maximum: 599
+        code:
+          type: string
+          example: INVALID_REQUEST
+        title:
+          type: string
+          example: Bad Request
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000099
+          format: uuid
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldProblem'
+      required:
+      - status
+      - code
+      - title
+      - requestId
+      - errors
+  responses:
+    E400InvalidRequest:
+      description: INVALID_REQUEST
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E429RateLimited:
+      description: RATE_LIMITED
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            RATE_LIMITED:
+              value:
+                status: 429
+                code: RATE_LIMITED
+                title: Too Many Requests
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+      headers:
+        Retry-After:
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+            example: '60'
+          description: 다시 시도하기까지 기다릴 초 수
+    E500InternalError:
+      description: INTERNAL_ERROR
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INTERNAL_ERROR:
+              value:
+                status: 500
+                code: INTERNAL_ERROR
+                title: Internal Server Error
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E503ProviderUnavailable:
+      description: PROVIDER_UNAVAILABLE
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            PROVIDER_UNAVAILABLE:
+              value:
+                status: 503
+                code: PROVIDER_UNAVAILABLE
+                title: Service Unavailable
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E403Forbidden:
+      description: FORBIDDEN
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            FORBIDDEN:
+              value:
+                status: 403
+                code: FORBIDDEN
+                title: Forbidden
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E401AuthRequiredAccessExpiredInvalidToken:
+      description: AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            AUTH_REQUIRED:
+              value:
+                status: 401
+                code: AUTH_REQUIRED
+                title: Unauthorized
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            ACCESS_EXPIRED:
+              value:
+                status: 401
+                code: ACCESS_EXPIRED
+                title: Unauthorized
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_TOKEN:
+              value:
+                status: 401
+                code: INVALID_TOKEN
+                title: Unauthorized
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+            example: Bearer
+    E404NotFound:
+      description: NOT_FOUND
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            NOT_FOUND:
+              value:
+                status: 404
+                code: NOT_FOUND
+                title: Not Found
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidCursor:
+      description: INVALID_REQUEST, INVALID_CURSOR
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_CURSOR:
+              value:
+                status: 400
+                code: INVALID_CURSOR
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409StateConflict:
+      description: STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409OwnerActionRequiredStateConflict:
+      description: OWNER_ACTION_REQUIRED, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            OWNER_ACTION_REQUIRED:
+              value:
+                status: 409
+                code: OWNER_ACTION_REQUIRED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

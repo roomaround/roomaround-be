@@ -1,0 +1,754 @@
+tags:
+- name: 05 초대와 참여
+  description: PTY · ALR · 링크 미리보기 뒤 로그인과 가입을 마쳐도 자동 참여하지 않습니다. 사용자 수락을 기다립니다.
+paths:
+  /api/v1/parties/{partyId}/invitees/search:
+    post:
+      tags:
+      - 05 초대와 참여
+      operationId: findInvitee
+      summary: 닉네임으로 초대 대상 확인
+      description: |-
+        방장만 가능합니다. 영문 대소문자를 무시한 완전 일치 검색입니다. 일치하지 않으면 404이며 차단 여부는 노출하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Person'
+              examples:
+                case1:
+                  summary: 검색 결과
+                  value:
+                    id: 00000000-0000-4000-8000-000000000002
+                    nickname: 열쇠찾기
+                    avatarUrl: https://example.org/avatar.png
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameInput'
+            examples:
+              case1:
+                summary: 닉네임
+                value:
+                  nickname: 열쇠찾기
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+  /api/v1/parties/{partyId}/invitations:
+    post:
+      tags:
+      - 05 초대와 참여
+      operationId: inviteMember
+      summary: 회원 지명 초대
+      description: |-
+        방장만 가능합니다. 모집 중에만 초대합니다. 대기 중인 중복 초대는 새 알림을 만들지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+              example:
+                id: 00000000-0000-4000-8000-000000000007
+                partyId: 00000000-0000-4000-8000-000000000005
+                sender:
+                  id: 00000000-0000-4000-8000-000000000001
+                  nickname: 방탈첫날
+                  avatarUrl: https://example.org/avatar.png
+                recipient:
+                  id: 00000000-0000-4000-8000-000000000002
+                  nickname: 열쇠찾기
+                  avatarUrl: https://example.org/avatar.png
+                status: PENDING
+                expiresReason: null
+                partyName: 평일 추리 모임
+                expectedAt: '2027-01-20T09:00:00Z'
+                vacancies: 1
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409InvitePendingPartyFullAlreadyJoinedStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberTarget'
+            example:
+              memberId: 00000000-0000-4000-8000-000000000002
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+    get:
+      tags:
+      - 05 초대와 참여
+      operationId: partyInvitations
+      summary: 발송한 초대 목록
+      description: |-
+        방장만 가능합니다. 응답과 만료 상태를 표시합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000007
+                      partyId: 00000000-0000-4000-8000-000000000005
+                      sender:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      recipient:
+                        id: 00000000-0000-4000-8000-000000000002
+                        nickname: 열쇠찾기
+                        avatarUrl: https://example.org/avatar.png
+                      status: PENDING
+                      expiresReason: null
+                      partyName: 평일 추리 모임
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      vacancies: 1
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/invitations/{invitationId}:
+    get:
+      tags:
+      - 05 초대와 참여
+      operationId: invitation
+      summary: 초대 상태 조회
+      description: |-
+        발신자 또는 수신자가 조회합니다. 알림을 읽어도 수락되지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+              example:
+                id: 00000000-0000-4000-8000-000000000007
+                partyId: 00000000-0000-4000-8000-000000000005
+                sender:
+                  id: 00000000-0000-4000-8000-000000000001
+                  nickname: 방탈첫날
+                  avatarUrl: https://example.org/avatar.png
+                recipient:
+                  id: 00000000-0000-4000-8000-000000000002
+                  nickname: 열쇠찾기
+                  avatarUrl: https://example.org/avatar.png
+                status: PENDING
+                expiresReason: null
+                partyName: 평일 추리 모임
+                expectedAt: '2027-01-20T09:00:00Z'
+                vacancies: 1
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000007
+          format: uuid
+  /api/v1/invitations/{invitationId}/reply:
+    put:
+      tags:
+      - 05 초대와 참여
+      operationId: replyInvitation
+      summary: 지명 초대 수락 또는 거절
+      description: |-
+        수신자만 응답합니다. 같은 응답은 재요청할 수 있습니다. 마지막 자리 경합에서 실패하면 최신 상태를 조회합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invite'
+              examples:
+                case1:
+                  summary: 수락
+                  value:
+                    id: 00000000-0000-4000-8000-000000000007
+                    partyId: 00000000-0000-4000-8000-000000000005
+                    sender:
+                      id: 00000000-0000-4000-8000-000000000001
+                      nickname: 방탈첫날
+                      avatarUrl: https://example.org/avatar.png
+                    recipient:
+                      id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    status: ACCEPTED
+                    expiresReason: null
+                    partyName: 평일 추리 모임
+                    expectedAt: '2027-01-20T09:00:00Z'
+                    vacancies: 0
+                case2:
+                  summary: 거절
+                  value:
+                    id: 00000000-0000-4000-8000-000000000007
+                    partyId: 00000000-0000-4000-8000-000000000005
+                    sender:
+                      id: 00000000-0000-4000-8000-000000000001
+                      nickname: 방탈첫날
+                      avatarUrl: https://example.org/avatar.png
+                    recipient:
+                      id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    status: DECLINED
+                    expiresReason: null
+                    partyName: 평일 추리 모임
+                    expectedAt: '2027-01-20T09:00:00Z'
+                    vacancies: 1
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409PartyFullInviteExpiredAlreadyJoinedStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyInput'
+            example:
+              reply: ACCEPTED
+      parameters:
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000007
+          format: uuid
+  /api/v1/parties/{partyId}/invite-links:
+    post:
+      tags:
+      - 05 초대와 참여
+      operationId: issueInviteLink
+      summary: 참여 링크 발급
+      description: |-
+        모집 중인 파티의 모든 참여자가 공유할 수 있습니다. 응답의 URL을 그대로 사용합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+              example:
+                id: 00000000-0000-4000-8000-000000000015
+                url: https://example.org/join/demo-link
+                expiresAt: '2027-01-20T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+  /api/v1/invite-links/preview:
+    post:
+      tags:
+      - 05 초대와 참여
+      operationId: previewInvite
+      summary: 참여 전 링크 미리보기
+      description: |-
+        앱 설치나 인증 전에도 확인할 수 있습니다. 이름과 일정, 잔여 인원만 노출합니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitePreview'
+              example:
+                name: 평일 추리 모임
+                expectedAt: '2027-01-20T09:00:00Z'
+                vacancies: 1
+                availability: OPEN
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCode'
+            example:
+              token: demo-link
+  /api/v1/invite-links/accept:
+    post:
+      tags:
+      - 05 초대와 참여
+      operationId: joinWithLink
+      summary: 링크로 참여 확정
+      description: |-
+        로그인 후 수락 버튼을 누를 때만 호출합니다. 재시도에서 이미 참여한 경우 같은 파티로 이동합니다. 성공 응답의 PartyDetail로 파티 화면을 표시할 수 있습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartyDetail'
+              examples:
+                case1:
+                  summary: 정원 도달
+                  value:
+                    party:
+                      id: 00000000-0000-4000-8000-000000000005
+                      name: 평일 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 2
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: READY
+                      nextAction: NONE
+                      voteProgress: null
+                    intro: 천천히 단서를 함께 찾아요.
+                    criteria:
+                      regions:
+                      - SEOUL-MAPO
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                    members:
+                    - id: 00000000-0000-4000-8000-000000000001
+                      nickname: 방탈첫날
+                      avatarUrl: https://example.org/avatar.png
+                    - id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    myRole: MEMBER
+                    roundId: null
+                    selectedThemeId: null
+                    votingDeadline: null
+                    needsVote: false
+                    canReview: false
+                    needsReview: false
+                    hasRecord: false
+                    canReschedule: false
+                    booking: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409PartyFullInviteExpiredStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteCode'
+            example:
+              token: demo-link
+components:
+  schemas:
+    NameInput:
+      type: object
+      properties:
+        nickname:
+          type: string
+          example: 방탈첫날
+          minLength: 1
+          maxLength: 16
+          description: 완성형 한글 2, 영문·숫자·밑줄·하이픈 각각 1로 총 4~16. 한글이나 영문 필수. 공백과 영문 대소문자만 다른 중복은 거부합니다.
+      required:
+      - nickname
+    Invite:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000007
+          format: uuid
+        partyId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+        sender:
+          $ref: '#/components/schemas/Person'
+        recipient:
+          $ref: '#/components/schemas/Person'
+        status:
+          type: string
+          example: PENDING
+          enum:
+          - PENDING
+          - ACCEPTED
+          - DECLINED
+          - EXPIRED
+        expiresReason:
+          anyOf:
+          - type: string
+            example: FULL
+            enum:
+            - FULL
+            - STARTED
+            - DISBANDED
+            - EXPIRED
+            - ALREADY_JOINED
+          - type: 'null'
+          description: 정원 마감, 시작, 해산, 만료, 이미 참여한 회원을 구분합니다.
+        partyName:
+          type: string
+          example: 평일 추리 모임
+          minLength: 1
+          maxLength: 20
+        expectedAt:
+          anyOf:
+          - type: string
+            example: '2027-01-20T09:00:00Z'
+            format: date-time
+          - type: 'null'
+          description: 일정이 없는 이전 파티는 null입니다.
+        vacancies:
+          type: integer
+          minimum: 0
+          example: 1
+      required:
+      - id
+      - partyId
+      - sender
+      - recipient
+      - status
+      - expiresReason
+      - partyName
+      - expectedAt
+      - vacancies
+    Link:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000015
+          format: uuid
+        url:
+          type: string
+          example: https://example.org/join/demo-link
+          format: uri
+        expiresAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+      required:
+      - id
+      - url
+      - expiresAt
+    InviteCode:
+      type: object
+      properties:
+        token:
+          type: string
+          example: demo-link
+          minLength: 1
+          maxLength: 512
+          description: 공유 링크에서 추출합니다. 로그와 분석 이벤트에 기록하지 않습니다.
+      required:
+      - token
+    InvitePreview:
+      type: object
+      properties:
+        name:
+          type: string
+          example: 평일 추리 모임
+          minLength: 1
+          maxLength: 20
+        expectedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        vacancies:
+          type: integer
+          minimum: 0
+          example: 1
+        availability:
+          type: string
+          example: OPEN
+          enum:
+          - OPEN
+          - FULL
+          - STARTED
+          - DISBANDED
+          - EXPIRED
+          - ALREADY_JOINED
+      required:
+      - name
+      - expectedAt
+      - vacancies
+      - availability
+    InvitePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invite'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+  responses:
+    E409InvitePendingPartyFullAlreadyJoinedStateConflict:
+      description: INVITE_PENDING, PARTY_FULL, ALREADY_JOINED, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVITE_PENDING:
+              value:
+                status: 409
+                code: INVITE_PENDING
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            PARTY_FULL:
+              value:
+                status: 409
+                code: PARTY_FULL
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            ALREADY_JOINED:
+              value:
+                status: 409
+                code: ALREADY_JOINED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409PartyFullInviteExpiredAlreadyJoinedStateConflict:
+      description: PARTY_FULL, INVITE_EXPIRED, ALREADY_JOINED, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            PARTY_FULL:
+              value:
+                status: 409
+                code: PARTY_FULL
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVITE_EXPIRED:
+              value:
+                status: 409
+                code: INVITE_EXPIRED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            ALREADY_JOINED:
+              value:
+                status: 409
+                code: ALREADY_JOINED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409PartyFullInviteExpiredStateConflict:
+      description: PARTY_FULL, INVITE_EXPIRED, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            PARTY_FULL:
+              value:
+                status: 409
+                code: PARTY_FULL
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVITE_EXPIRED:
+              value:
+                status: 409
+                code: INVITE_EXPIRED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

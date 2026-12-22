@@ -1,0 +1,1494 @@
+tags:
+- name: 08 후기와 개인 기록
+  description: PTY · EXP · MY · 공개 후기는 게시글입니다. 비공개 기록과 독립적으로 저장합니다. 사용자당 파티별로 각각 한 건입니다.
+paths:
+  /api/v1/themes/{themeId}/reviews:
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: themeReviews
+      summary: 테마별 후기 미리보기
+      description: |-
+        등록된 테마의 공개 후기를 최신순으로 조회합니다. 본문은 상세에서만 노출합니다. 테마 상세의 recentReviews와 같은 생성 시각 및 postId 내림차순입니다. 미리보기의 nextCursor를 그대로 전달하고 결과를 뒤에 붙입니다. 커서에 테마와 조회 주체를 연결하며 다른 조건이면 400 INVALID_CURSOR입니다. 로그인 상태가 바뀌면 첫 페이지부터 다시 읽습니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewCardPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - postId: 00000000-0000-4000-8000-000000000008
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      themeId: 00000000-0000-4000-8000-000000000003
+                      title: 사라진 열쇠를 찾았어요
+                      halfStars: 9
+                      createdAt: '2027-01-20T10:10:00Z'
+                      partyLinked: true
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+                case3:
+                  summary: 미리보기 다음 페이지, 마지막 후기
+                  value:
+                    items:
+                    - postId: 00000000-0000-4000-8000-000000000043
+                      author:
+                        id: 00000000-0000-4000-8000-000000000053
+                        nickname: 열쇠수집
+                        avatarUrl: https://example.org/avatar.png
+                      themeId: 00000000-0000-4000-8000-000000000003
+                      title: 지점 방문 후기
+                      halfStars: 9
+                      createdAt: '2027-01-17T10:00:00Z'
+                      partyLinked: false
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+      parameters:
+      - name: themeId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+    post:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: writeManualReview
+      summary: 테마 후기 직접 작성
+      description: |-
+        등록된 테마에 파티 연결 없이 작성하고 평균에 반영합니다. 개인 기록은 자동 생성되지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              examples:
+                case1:
+                  summary: 직접 작성
+                  value:
+                    review:
+                      postId: 00000000-0000-4000-8000-000000000033
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      themeId: 00000000-0000-4000-8000-000000000003
+                      title: 사라진 열쇠를 찾았어요
+                      halfStars: 9
+                      createdAt: '2027-01-20T10:10:00Z'
+                      partyLinked: false
+                    body: 단서가 자연스럽게 이어져서 즐거웠어요.
+                    mine: true
+                    partyId: null
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/reviews/00000000-0000-4000-8000-000000000033
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            example:
+              title: 사라진 열쇠를 찾았어요
+              body: 단서가 자연스럽게 이어져서 즐거웠어요.
+              halfStars: 9
+              requestId: 00000000-0000-4000-8000-000000000010
+      parameters:
+      - name: themeId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+  /api/v1/reviews/{postId}:
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: review
+      summary: 후기 상세
+      description: |-
+        사용자가 선택한 후기에 한해 본문을 표시합니다. 작성자의 삭제는 deletePost에 review.postId를 사용합니다.
+
+        접근 토큰 선택. 게스트 조회 가능.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                review:
+                  postId: 00000000-0000-4000-8000-000000000008
+                  author:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈첫날
+                    avatarUrl: https://example.org/avatar.png
+                  themeId: 00000000-0000-4000-8000-000000000003
+                  title: 사라진 열쇠를 찾았어요
+                  halfStars: 9
+                  createdAt: '2027-01-20T10:10:00Z'
+                  partyLinked: true
+                body: 단서가 자연스럽게 이어져서 즐거웠어요.
+                mine: true
+                partyId: 00000000-0000-4000-8000-000000000005
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      security:
+      - {}
+      - serviceToken: []
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+    put:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: editReview
+      summary: 내 후기 수정
+      description: |-
+        원본 제목, 본문과 별점을 함께 변경합니다. 파티와 테마는 바꿀 수 없습니다. 삭제는 deletePost로 요청합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                review:
+                  postId: 00000000-0000-4000-8000-000000000008
+                  author:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈첫날
+                    avatarUrl: https://example.org/avatar.png
+                  themeId: 00000000-0000-4000-8000-000000000003
+                  title: 사라진 열쇠를 찾았어요
+                  halfStars: 9
+                  createdAt: '2027-01-20T10:10:00Z'
+                  partyLinked: true
+                body: 단서가 자연스럽게 이어져서 즐거웠어요.
+                mine: true
+                partyId: 00000000-0000-4000-8000-000000000005
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewText'
+            example:
+              title: 사라진 열쇠를 찾았어요
+              body: 단서가 자연스럽게 이어져서 즐거웠어요.
+              halfStars: 9
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+  /api/v1/parties/{partyId}/booking/{revision}/reviews:
+    post:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: writePartyReview
+      summary: 파티 후기 작성
+      description: |-
+        화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 참여자만 작성합니다. 테마는 확정 예약에서 가져옵니다. 같은 요청 키와 같은 내용으로 재시도할 수 있습니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+              example:
+                review:
+                  postId: 00000000-0000-4000-8000-000000000008
+                  author:
+                    id: 00000000-0000-4000-8000-000000000001
+                    nickname: 방탈첫날
+                    avatarUrl: https://example.org/avatar.png
+                  themeId: 00000000-0000-4000-8000-000000000003
+                  title: 사라진 열쇠를 찾았어요
+                  halfStars: 9
+                  createdAt: '2027-01-20T10:10:00Z'
+                  partyLinked: true
+                body: 단서가 자연스럽게 이어져서 즐거웠어요.
+                mine: true
+                partyId: 00000000-0000-4000-8000-000000000005
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/reviews/00000000-0000-4000-8000-000000000008
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409ReviewExistsNotFinishedStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewInput'
+            example:
+              title: 사라진 열쇠를 찾았어요
+              body: 단서가 자연스럽게 이어져서 즐거웠어요.
+              halfStars: 9
+              requestId: 00000000-0000-4000-8000-000000000021
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+        description: 화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요.
+  /api/v1/members/me/reviews:
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: myReviews
+      summary: 내 후기 목록
+      description: |-
+        최근 작성 순으로 파티 후기와 직접 작성한 후기를 표시합니다. 내 글 중 테마와 별점, 파티 연결 여부가 필요한 화면에서 사용합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewCardPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - postId: 00000000-0000-4000-8000-000000000008
+                      author:
+                        id: 00000000-0000-4000-8000-000000000001
+                        nickname: 방탈첫날
+                        avatarUrl: https://example.org/avatar.png
+                      themeId: 00000000-0000-4000-8000-000000000003
+                      title: 사라진 열쇠를 찾았어요
+                      halfStars: 9
+                      createdAt: '2027-01-20T10:10:00Z'
+                      partyLinked: true
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/reviews/{postId}/frame:
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: reviewFrame
+      summary: 후기 공유 이미지용 정보
+      description: |-
+        본인이 작성한 공개 파티 후기만 지원합니다. 이미지는 앱에서 생성하며 다른 참여자 정보와 비공개 기록은 노출하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewFrame'
+              example:
+                title: 사라진 열쇠를 찾았어요
+                themeName: 사라진 열쇠
+                venueName: 열쇠방 홍대점
+                playedAt: '2027-01-20T09:00:00Z'
+                halfStars: 9
+                nickname: 방탈첫날
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: postId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+  /api/v1/parties/{partyId}/booking/{revision}/records:
+    post:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: writePartyRecord
+      summary: 파티 플레이 기록 저장
+      description: |-
+        화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 후기와 같은 시점에 열립니다. 예약 시점의 소요 시간을 기준으로 계산합니다. 힌트는 0 이상입니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayRecord'
+              examples:
+                case1:
+                  summary: 성공
+                  value:
+                    themeId: 00000000-0000-4000-8000-000000000003
+                    themeName: 사라진 열쇠
+                    venueName: 열쇠방 홍대점
+                    playedAt: '2027-01-20T09:00:00Z'
+                    headcount: 2
+                    durationSeconds: 3600
+                    performance:
+                      escaped: true
+                      hints: 1
+                      elapsedSeconds: 3400
+                      remainingSeconds: 200
+                    id: 00000000-0000-4000-8000-000000000009
+                    partyId: 00000000-0000-4000-8000-000000000005
+                case2:
+                  summary: 실패
+                  value:
+                    themeId: 00000000-0000-4000-8000-000000000003
+                    themeName: 사라진 열쇠
+                    venueName: 열쇠방 홍대점
+                    playedAt: '2027-01-20T09:00:00Z'
+                    headcount: 2
+                    durationSeconds: 3600
+                    performance:
+                      escaped: false
+                      hints: 2
+                    id: 00000000-0000-4000-8000-000000000009
+                    partyId: 00000000-0000-4000-8000-000000000005
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/members/me/records/00000000-0000-4000-8000-000000000009
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidPerformance'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409RecordExistsNotFinishedStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordInput'
+            examples:
+              case1:
+                summary: 성공
+                value:
+                  requestId: 00000000-0000-4000-8000-000000000022
+                  performance:
+                    escaped: true
+                    hints: 1
+                    elapsedSeconds: 3400
+                    remainingSeconds: 200
+              case2:
+                summary: 실패
+                value:
+                  requestId: 00000000-0000-4000-8000-000000000022
+                  performance:
+                    escaped: false
+                    hints: 2
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: revision
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+        description: 화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요.
+  /api/v1/members/me/records:
+    post:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: recordManual
+      summary: 내 기록 직접 등록
+      description: |-
+        미래 일시는 거부합니다. 유사 기록을 발견하면 확인창을 띄우고 duplicateConfirmed를 true로 다시 제출합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '201':
+          description: 생성 완료
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayRecord'
+              examples:
+                case1:
+                  summary: 직접 기록
+                  value:
+                    themeId: 00000000-0000-4000-8000-000000000003
+                    themeName: 사라진 열쇠
+                    venueName: 열쇠방 홍대점
+                    playedAt: '2027-01-20T09:00:00Z'
+                    headcount: 2
+                    durationSeconds: 3600
+                    performance:
+                      escaped: true
+                      hints: 1
+                      elapsedSeconds: 3400
+                      remainingSeconds: 200
+                    id: 00000000-0000-4000-8000-000000000009
+                    partyId: null
+          headers:
+            Location:
+              description: 생성된 리소스 경로
+              schema:
+                type: string
+                example: /api/v1/members/me/records/00000000-0000-4000-8000-000000000009
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidPerformanceFuturePlay'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '409':
+          $ref: '#/components/responses/E409PossibleDuplicateStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualRecordInput'
+            example:
+              themeId: 00000000-0000-4000-8000-000000000003
+              themeName: 사라진 열쇠
+              venueName: 열쇠방 홍대점
+              playedAt: '2027-01-20T09:00:00Z'
+              headcount: 2
+              durationSeconds: 3600
+              performance:
+                escaped: true
+                hints: 1
+                elapsedSeconds: 3400
+                remainingSeconds: 200
+              requestId: 00000000-0000-4000-8000-000000000010
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: myRecords
+      summary: 내 플레이 기록 목록
+      description: |-
+        플레이 일시 역순으로 조회합니다. 다른 회원의 기록은 조회할 수 없습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayRecordPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      themeName: 사라진 열쇠
+                      venueName: 열쇠방 홍대점
+                      playedAt: '2027-01-20T09:00:00Z'
+                      headcount: 2
+                      durationSeconds: 3600
+                      performance:
+                        escaped: true
+                        hints: 1
+                        elapsedSeconds: 3400
+                        remainingSeconds: 200
+                      id: 00000000-0000-4000-8000-000000000009
+                      partyId: 00000000-0000-4000-8000-000000000005
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: escaped
+        in: query
+        required: false
+        description: 성공 또는 실패. 생략하면 전체입니다.
+        schema:
+          type: boolean
+          example: true
+        style: form
+        explode: true
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/members/me/records/{recordId}:
+    get:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: getRecord
+      summary: 내 플레이 기록 상세
+      description: |-
+        파티 연결이 없으면 partyId가 null입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayRecord'
+              example:
+                themeId: 00000000-0000-4000-8000-000000000003
+                themeName: 사라진 열쇠
+                venueName: 열쇠방 홍대점
+                playedAt: '2027-01-20T09:00:00Z'
+                headcount: 2
+                durationSeconds: 3600
+                performance:
+                  escaped: true
+                  hints: 1
+                  elapsedSeconds: 3400
+                  remainingSeconds: 200
+                id: 00000000-0000-4000-8000-000000000009
+                partyId: 00000000-0000-4000-8000-000000000005
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000009
+          format: uuid
+    patch:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: editRecord
+      summary: 내 기록 수정
+      description: |-
+        파티에서 가져온 지점과 일시는 읽기 전용입니다. 직접 기록을 수정하다 409 POSSIBLE_DUPLICATE를 받으면 사용자 확인 후 같은 내용에 duplicateConfirmed=true를 추가해 제출합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayRecord'
+              example:
+                themeId: 00000000-0000-4000-8000-000000000003
+                themeName: 사라진 열쇠
+                venueName: 열쇠방 홍대점
+                playedAt: '2027-01-20T09:00:00Z'
+                headcount: 2
+                durationSeconds: 3600
+                performance:
+                  escaped: true
+                  hints: 1
+                  elapsedSeconds: 3400
+                  remainingSeconds: 200
+                id: 00000000-0000-4000-8000-000000000009
+                partyId: 00000000-0000-4000-8000-000000000005
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidPerformanceFuturePlay'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StateConflictPossibleDuplicate'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordEdit'
+            example:
+              performance:
+                escaped: true
+                hints: 1
+                elapsedSeconds: 3400
+                remainingSeconds: 200
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000009
+          format: uuid
+    delete:
+      tags:
+      - 08 후기와 개인 기록
+      operationId: deleteRecord
+      summary: 내 기록 삭제
+      description: |-
+        본인 통계만 다시 계산하고 공개 후기는 보존합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: recordId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000009
+          format: uuid
+components:
+  schemas:
+    ReviewText:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 사라진 열쇠를 찾았어요
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          example: 단서가 자연스럽게 이어져서 즐거웠어요.
+          minLength: 1
+          maxLength: 3000
+        halfStars:
+          type: integer
+          minimum: 1
+          example: 9
+          maximum: 10
+          description: 1~10 정수입니다. 2로 나누면 0.5~5점입니다.
+      required:
+      - title
+      - body
+      - halfStars
+    ReviewInput:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 사라진 열쇠를 찾았어요
+          minLength: 1
+          maxLength: 80
+        body:
+          type: string
+          example: 단서가 자연스럽게 이어져서 즐거웠어요.
+          minLength: 1
+          maxLength: 3000
+        halfStars:
+          type: integer
+          minimum: 1
+          example: 9
+          maximum: 10
+          description: 1~10 정수입니다. 2로 나누면 0.5~5점입니다.
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+      required:
+      - title
+      - body
+      - halfStars
+      - requestId
+    ReviewCard:
+      type: object
+      properties:
+        postId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          format: uuid
+        author:
+          $ref: '#/components/schemas/Person'
+        themeId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+        title:
+          type: string
+          example: 사라진 열쇠를 찾았어요
+          minLength: 1
+          maxLength: 80
+        halfStars:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 9
+            maximum: 10
+            description: 1~10 정수입니다. 2로 나누면 0.5~5점입니다.
+          - type: 'null'
+        createdAt:
+          type: string
+          example: '2027-01-20T10:10:00Z'
+          format: date-time
+        partyLinked:
+          type: boolean
+          example: true
+      required:
+      - postId
+      - author
+      - themeId
+      - title
+      - halfStars
+      - createdAt
+      - partyLinked
+      description: 본문과 파티 ID를 포함하지 않습니다. 본문은 후기 상세에서만 표시합니다.
+      additionalProperties: false
+    Review:
+      type: object
+      properties:
+        review:
+          $ref: '#/components/schemas/ReviewCard'
+        body:
+          type: string
+          example: 단서가 자연스럽게 이어져서 즐거웠어요.
+          minLength: 1
+          maxLength: 3000
+        mine:
+          type: boolean
+          example: true
+        partyId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000005
+            format: uuid
+          - type: 'null'
+      required:
+      - review
+      - body
+      - mine
+      - partyId
+      description: 비공개 파티의 ID는 당사자 외에는 null입니다. 기존 무평가 후기는 halfStars가 null입니다.
+    ReviewCardPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewCard'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    ReviewFrame:
+      type: object
+      properties:
+        title:
+          type: string
+          example: 사라진 열쇠를 찾았어요
+          minLength: 1
+          maxLength: 80
+        themeName:
+          type: string
+          example: 사라진 열쇠
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+        playedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        halfStars:
+          type: integer
+          minimum: 1
+          example: 9
+          maximum: 10
+          description: 1~10 정수입니다. 2로 나누면 0.5~5점입니다.
+        nickname:
+          type: string
+          example: 방탈첫날
+      required:
+      - title
+      - themeName
+      - venueName
+      - playedAt
+      - halfStars
+      - nickname
+    Success:
+      type: object
+      properties:
+        escaped:
+          type: boolean
+          const: true
+          example: true
+        hints:
+          type: integer
+          minimum: 0
+          example: 1
+        elapsedSeconds:
+          type: integer
+          minimum: 0
+          example: 3400
+        remainingSeconds:
+          type: integer
+          minimum: 0
+          example: 200
+      anyOf:
+      - required:
+        - elapsedSeconds
+      - required:
+        - remainingSeconds
+      additionalProperties: false
+      required:
+      - escaped
+      - hints
+      description: 총시간을 알면 한쪽만 보내도 됩니다. 모르면 두 값을 모두 보냅니다. 값의 합이 총시간과 같아야 합니다.
+      example:
+        escaped: true
+        hints: 1
+        elapsedSeconds: 3400
+        remainingSeconds: 200
+    Failure:
+      type: object
+      properties:
+        escaped:
+          type: boolean
+          const: false
+          example: false
+        hints:
+          type: integer
+          minimum: 0
+          example: 2
+      additionalProperties: false
+      required:
+      - escaped
+      - hints
+      description: 실패 시 두 시간 필드를 생략합니다.
+    Performance:
+      oneOf:
+      - $ref: '#/components/schemas/Success'
+      - $ref: '#/components/schemas/Failure'
+    RecordInput:
+      type: object
+      properties:
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+        performance:
+          $ref: '#/components/schemas/Performance'
+          description: 실패는 시간 생략, 성공은 초 단위입니다.
+      required:
+      - requestId
+      - performance
+    ManualRecordInput:
+      type: object
+      properties:
+        themeId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          - type: 'null'
+        themeName:
+          type: string
+          example: 사라진 열쇠
+          minLength: 1
+          maxLength: 100
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+          minLength: 1
+          maxLength: 100
+        playedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        headcount:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 2
+          - type: 'null'
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 3600
+          - type: 'null'
+        performance:
+          $ref: '#/components/schemas/Performance'
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+        duplicateConfirmed:
+          type: boolean
+          example: false
+      required:
+      - themeId
+      - themeName
+      - venueName
+      - playedAt
+      - headcount
+      - durationSeconds
+      - performance
+      - requestId
+      description: 미등록 테마면 themeId는 null입니다. 직접 입력한 테마로 공개 테마나 별점을 만들지 않습니다.
+    PlayRecord:
+      type: object
+      properties:
+        themeId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          - type: 'null'
+        themeName:
+          type: string
+          example: 사라진 열쇠
+          minLength: 1
+          maxLength: 100
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+          minLength: 1
+          maxLength: 100
+        playedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        headcount:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 2
+          - type: 'null'
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 3600
+          - type: 'null'
+        performance:
+          oneOf:
+          - $ref: '#/components/schemas/Success'
+          - $ref: '#/components/schemas/Failure'
+          - $ref: '#/components/schemas/LegacyPerformance'
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000009
+          format: uuid
+        partyId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000005
+            format: uuid
+          - type: 'null'
+      required:
+      - themeId
+      - themeName
+      - venueName
+      - playedAt
+      - headcount
+      - durationSeconds
+      - performance
+      - id
+      - partyId
+    ManualDetails:
+      type: object
+      properties:
+        themeId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          - type: 'null'
+        themeName:
+          type: string
+          example: 사라진 열쇠
+          minLength: 1
+          maxLength: 100
+        venueName:
+          type: string
+          example: 열쇠방 홍대점
+          minLength: 1
+          maxLength: 100
+        playedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        headcount:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 2
+          - type: 'null'
+        durationSeconds:
+          anyOf:
+          - type: integer
+            minimum: 1
+            example: 3600
+          - type: 'null'
+      required:
+      - themeId
+      - themeName
+      - venueName
+      - playedAt
+      - headcount
+      - durationSeconds
+    RecordEdit:
+      type: object
+      properties:
+        performance:
+          $ref: '#/components/schemas/Performance'
+        manualDetails:
+          $ref: '#/components/schemas/ManualDetails'
+        duplicateConfirmed:
+          type: boolean
+          default: false
+          description: 직접 입력한 기록의 중복 가능성을 사용자가 확인한 뒤에만 true입니다.
+      required:
+      - performance
+      description: 파티 기록은 performance만 변경할 수 있습니다. 직접 기록의 상세를 변경할 경우 전체 상세를 넣습니다.
+    PlayRecordPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlayRecord'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    LegacyPerformance:
+      type: object
+      properties:
+        escaped:
+          type: 'null'
+          example: null
+        hints:
+          type: integer
+          minimum: 0
+          example: 1
+        elapsedSeconds:
+          type: integer
+          minimum: 0
+          example: 3400
+        remainingSeconds:
+          type: integer
+          minimum: 0
+          example: 200
+      required:
+      - escaped
+      - hints
+      - elapsedSeconds
+      - remainingSeconds
+      description: 구버전 기록은 성공 여부를 추정하지 않습니다.
+  responses:
+    E409ReviewExistsNotFinishedStateConflict:
+      description: REVIEW_EXISTS, NOT_FINISHED, STATE_CONFLICT, STALE_BOOKING
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            REVIEW_EXISTS:
+              value:
+                status: 409
+                code: REVIEW_EXISTS
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            NOT_FINISHED:
+              value:
+                status: 409
+                code: NOT_FINISHED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STALE_BOOKING:
+              value:
+                status: 409
+                code: STALE_BOOKING
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidPerformance:
+      description: INVALID_REQUEST, INVALID_PERFORMANCE
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_PERFORMANCE:
+              value:
+                status: 400
+                code: INVALID_PERFORMANCE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409RecordExistsNotFinishedStateConflict:
+      description: RECORD_EXISTS, NOT_FINISHED, STATE_CONFLICT, STALE_BOOKING
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            RECORD_EXISTS:
+              value:
+                status: 409
+                code: RECORD_EXISTS
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            NOT_FINISHED:
+              value:
+                status: 409
+                code: NOT_FINISHED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STALE_BOOKING:
+              value:
+                status: 409
+                code: STALE_BOOKING
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidPerformanceFuturePlay:
+      description: INVALID_REQUEST, INVALID_PERFORMANCE, FUTURE_PLAY
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            INVALID_PERFORMANCE:
+              value:
+                status: 400
+                code: INVALID_PERFORMANCE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            FUTURE_PLAY:
+              value:
+                status: 400
+                code: FUTURE_PLAY
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409PossibleDuplicateStateConflict:
+      description: POSSIBLE_DUPLICATE, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            POSSIBLE_DUPLICATE:
+              value:
+                status: 409
+                code: POSSIBLE_DUPLICATE
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409StateConflictPossibleDuplicate:
+      description: STATE_CONFLICT, POSSIBLE_DUPLICATE
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            POSSIBLE_DUPLICATE:
+              value:
+                status: 409
+                code: POSSIBLE_DUPLICATE
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

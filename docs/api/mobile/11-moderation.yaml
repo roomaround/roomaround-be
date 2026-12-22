@@ -1,0 +1,260 @@
+tags:
+- name: 11 신고와 차단
+  description: COM · SET · 신고자 정보와 처리 내역을 다른 회원에게 공개하지 않습니다.
+paths:
+  /api/v1/reports:
+    post:
+      tags:
+      - 11 신고와 차단
+      operationId: report
+      summary: 신고 접수
+      description: |-
+        게시글, 댓글, 회원, 파티를 신고합니다. 같은 대상의 중복 접수는 합치며 운영자 통지 결과는 응답에 노출하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '202':
+          description: 처리 접수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Receipt'
+              example:
+                id: 00000000-0000-4000-8000-000000000031
+                status: RECEIVED
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '429':
+          $ref: '#/components/responses/E429RateLimited'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportInput'
+            example:
+              targetType: POST
+              targetId: 00000000-0000-4000-8000-000000000008
+              reason: 스포일러가 포함되어 있어요.
+              requestId: 00000000-0000-4000-8000-000000000010
+  /api/v1/members/me/blocks:
+    get:
+      tags:
+      - 11 신고와 차단
+      operationId: blockedMembers
+      summary: 차단 목록
+      description: |-
+        내가 차단한 회원만 반환합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonPage'
+              examples:
+                case1:
+                  summary: 차단 회원
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    nextCursor: null
+                case2:
+                  summary: 빈 목록
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/members/me/blocks/{memberId}:
+    put:
+      tags:
+      - 11 신고와 차단
+      operationId: blockMember
+      summary: 회원 차단
+      description: |-
+        본인은 차단할 수 없습니다. 상대방에게 알림을 보내지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestSelfBlock'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000002
+          format: uuid
+    delete:
+      tags:
+      - 11 신고와 차단
+      operationId: unblockMember
+      summary: 차단 해제
+      description: |-
+        이미 해제했어도 성공합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '204':
+          description: 완료, 본문 없음
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000002
+          format: uuid
+components:
+  schemas:
+    ReportInput:
+      type: object
+      properties:
+        targetType:
+          type: string
+          example: POST
+          enum:
+          - POST
+          - COMMENT
+          - MEMBER
+          - PARTY
+        targetId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000008
+          description: 댓글은 10진수 문자열, 나머지는 UUID입니다.
+        reason:
+          type: string
+          example: 스포일러가 포함되어 있어요.
+          minLength: 1
+          maxLength: 500
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+      required:
+      - targetType
+      - targetId
+      - reason
+      - requestId
+    Receipt:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000031
+          format: uuid
+        status:
+          type: string
+          example: RECEIVED
+          enum:
+          - RECEIVED
+      required:
+      - id
+      - status
+    PersonPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+  responses:
+    E400InvalidRequestSelfBlock:
+      description: INVALID_REQUEST, SELF_BLOCK
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            SELF_BLOCK:
+              value:
+                status: 400
+                code: SELF_BLOCK
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

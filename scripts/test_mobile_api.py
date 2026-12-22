@@ -2,6 +2,7 @@
 import io
 import json
 import tempfile
+import shutil
 import unittest
 from contextlib import redirect_stdout
 from copy import deepcopy
@@ -11,6 +12,7 @@ import yaml
 from jsonschema import Draft202012Validator
 
 from check_mobile_api import HTTP_METHODS, check
+from generate_mobile_api import SOURCE, build_spec, write_spec
 
 
 class ServerContract(unittest.TestCase):
@@ -191,10 +193,89 @@ class ServerContract(unittest.TestCase):
             self.compare()
 
 
+class FeatureAssembly(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.source = self.root / "source"
+        shutil.copytree(SOURCE, self.source)
+
+    def update(self, filename, change):
+        path = self.source / filename
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        change(document)
+        path.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
+
+    def test_output_reproducible_and_matches_check_input(self):
+        spec = build_spec(self.source)
+        first = self.root / "first.yaml"
+        second = self.root / "second.yaml"
+        for file in (first, second):
+            write_spec(build_spec(self.source), file)
+        self.assertEqual(first.read_bytes(), second.read_bytes())
+        self.assertEqual(yaml.safe_load(first.read_text(encoding="utf-8")), spec)
+        operations = [op for methods in spec["paths"].values() for method, op in methods.items()
+                      if method in HTTP_METHODS]
+        self.assertIn(f"총 {len(operations)}개", spec["info"]["description"])
+        self.assertIn(f"develop 구현 {sum(op['x-status'] == 'develop' for op in operations)}개", spec["info"]["description"])
+        with redirect_stdout(io.StringIO()) as output:
+            check(first, None)
+        self.assertIn(f"{len(operations)} operations", output.getvalue())
+
+    def test_status_change_updates_summary_and_counts(self):
+        before = build_spec(self.source)
+        operations = [op for methods in before["paths"].values() for method, op in methods.items()
+                      if method in HTTP_METHODS]
+        implemented = sum(op["x-status"] == "develop" for op in operations)
+        def change_status(document):
+            document["paths"]["/api/v1/auth/attempts"]["post"]["x-status"] = "design"
+        self.update("01-auth.yaml", change_status)
+        spec = build_spec(self.source)
+        self.assertIn(f"develop 구현 {implemented - 1}개", spec["info"]["description"])
+        self.assertIn(f"설계 {len(operations) - implemented + 1}개", spec["info"]["description"])
+        self.assertTrue(spec["paths"]["/api/v1/auth/attempts"]["post"]["summary"].startswith("[설계] "))
+
+    def test_duplicate_yaml_key_rejected(self):
+        path = self.source / "common.yaml"
+        with path.open("a", encoding="utf-8") as file:
+            file.write("components: {}\n")
+        with self.assertRaisesRegex(ValueError, "중복 YAML 키"):
+            build_spec(self.source)
+
+    def test_duplicate_component_rejected(self):
+        def duplicate(document):
+            document["components"]["schemas"]["ApiProblem"] = {}
+        self.update("01-auth.yaml", duplicate)
+        with self.assertRaisesRegex(ValueError, "components/schemas 중복 키 ApiProblem"):
+            build_spec(self.source)
+
+    def test_duplicate_path_rejected(self):
+        def duplicate(document):
+            document["paths"]["/api/v1/auth/attempts"] = {
+                "get": {"tags": ["02 회원과 취향"], "operationId": "other", "x-status": "design", "summary": "예시"},
+            }
+        self.update("02-member.yaml", duplicate)
+        with self.assertRaisesRegex(ValueError, "paths 중복 키 /api/v1/auth/attempts"):
+            build_spec(self.source)
+
+    def test_duplicate_operation_id_rejected(self):
+        def duplicate(document):
+            document["paths"]["/api/v1/members/me"]["get"]["operationId"] = "start"
+        self.update("02-member.yaml", duplicate)
+        with self.assertRaisesRegex(ValueError, "operationId 중복 start"):
+            build_spec(self.source)
+
+    def test_revision_metadata(self):
+        self.assertEqual(build_spec(self.source, "a" * 40)["x-source-revision"], "a" * 40)
+        with self.assertRaisesRegex(ValueError, "Git SHA"):
+            build_spec(self.source, "develop")
+
+
 class MobileFlows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.doc = yaml.safe_load(Path("docs/api/mobile.yaml").read_text())
+        cls.doc = build_spec()
         cls.paths = cls.doc["paths"]
         cls.ops = {
             op["operationId"]: op

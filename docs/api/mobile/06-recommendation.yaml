@@ -1,0 +1,1391 @@
+tags:
+- name: 06 추천과 투표
+  description: PTY · 후보 수 0 / 1 / 2~3에 따라 각각 조건 변경, 방장 확정, 비밀 투표로 분기합니다.
+paths:
+  /api/v1/parties/{partyId}/rounds:
+    post:
+      tags:
+      - 06 추천과 투표
+      operationId: recommendThemes
+      summary: 추천과 재추천
+      description: |-
+        방장만 가능합니다. 정원이 차야 합니다. 인원과 지역으로 거른 뒤 미경험, 파티 조건, 참여자 취향 순으로 정렬합니다. 예정 시각 전에만 추천할 수 있습니다. 재추천은 최신 회차가 RECOMMENDED, SELECTED, INVALID 중 하나이고 예약이 없을 때만 가능합니다. VOTING 중이거나 TIED 상태라면 먼저 투표 결과를 확정하세요. 결과가 없으면 이전 회차를 유지합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoundResponse'
+              examples:
+                case1:
+                  summary: 후보 2개
+                  value:
+                    round:
+                      id: 00000000-0000-4000-8000-000000000006
+                      candidates:
+                      - theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        reasons:
+                        - 선호 장르 일치
+                      - theme:
+                          id: 00000000-0000-4000-8000-000000000030
+                          name: 세 번째 문
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        reasons:
+                        - 선호 장르 일치
+                      status: RECOMMENDED
+                      deadline: null
+                      myVote: null
+                      totals: null
+                      leaders: []
+                      selectedThemeId: null
+                      voteProgress: null
+                    reason: null
+                case2:
+                  summary: 후보 1개
+                  value:
+                    round:
+                      id: 00000000-0000-4000-8000-000000000006
+                      candidates:
+                      - theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        reasons:
+                        - 선호 장르 일치
+                      status: RECOMMENDED
+                      deadline: null
+                      myVote: null
+                      totals: null
+                      leaders: []
+                      selectedThemeId: null
+                      voteProgress: null
+                    reason: null
+                case3:
+                  summary: 조건 불일치
+                  value:
+                    round: null
+                    reason: NO_MATCH
+                case4:
+                  summary: 남은 후보 없음
+                  value:
+                    round: null
+                    reason: EXHAUSTED
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoundRequest'
+            example:
+              requestId: 00000000-0000-4000-8000-000000000010
+              previousRoundId: null
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+    get:
+      tags:
+      - 06 추천과 투표
+      operationId: roundHistory
+      summary: 이전 추천 회차
+      description: |-
+        최신순으로 조회합니다. 투표가 진행 중인 회차의 집계는 공개하지 않습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoundPage'
+              examples:
+                case1:
+                  summary: 목록
+                  value:
+                    items:
+                    - id: 00000000-0000-4000-8000-000000000006
+                      candidates:
+                      - theme:
+                          id: 00000000-0000-4000-8000-000000000003
+                          name: 사라진 열쇠
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        reasons:
+                        - 선호 장르 일치
+                      - theme:
+                          id: 00000000-0000-4000-8000-000000000030
+                          name: 세 번째 문
+                          venueName: 열쇠방 홍대점
+                          regionCode: SEOUL-MAPO
+                          imageUrl: https://example.org/theme.png
+                          genres:
+                          - 추리
+                          difficulty: 보통
+                          fear: 낮음
+                          minPlayers: 2
+                          maxPlayers: 5
+                          durationSeconds: 3600
+                          averageStars: 4.5
+                          reviewCount: 8
+                          bookmarked: false
+                        reasons:
+                        - 선호 장르 일치
+                      status: RECOMMENDED
+                      deadline: null
+                      myVote: null
+                      totals: null
+                      leaders: []
+                      selectedThemeId: null
+                      voteProgress: null
+                    nextCursor: null
+                case2:
+                  summary: 결과 없음
+                  value:
+                    items: []
+                    nextCursor: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCursor'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        description: 첫 요청에는 생략합니다. 같은 조건과 정렬을 유지하세요.
+        schema:
+          type: string
+          example: cursor-demo-next
+          minLength: 1
+        style: form
+        explode: true
+      - name: limit
+        in: query
+        required: false
+        description: 한 페이지의 최대 개수입니다.
+        schema:
+          type: integer
+          minimum: 1
+          example: 20
+          maximum: 50
+          default: 20
+        style: form
+        explode: true
+  /api/v1/parties/{partyId}/rounds/{roundId}:
+    get:
+      tags:
+      - 06 추천과 투표
+      operationId: roundDetail
+      summary: 후보와 투표 결과
+      description: |-
+        voteProgress는 참여 수만 알려 줍니다. 진행 중 myVote는 내 선택만 표시하고 totals는 null, leaders는 빈 배열입니다. 마감 후에도 개인별 선택은 공개하지 않습니다. 투표 없이 단일 후보를 확정하면 voteProgress는 null입니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Round'
+              examples:
+                case1:
+                  summary: 진행 중
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: VOTING
+                    deadline: '2027-01-08T09:00:00Z'
+                    myVote: null
+                    totals: null
+                    leaders: []
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 1
+                      eligibleCount: 2
+                case2:
+                  summary: 동률
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: TIED
+                    deadline: null
+                    myVote: 00000000-0000-4000-8000-000000000003
+                    totals:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      votes: 1
+                    - themeId: 00000000-0000-4000-8000-000000000030
+                      votes: 1
+                    leaders:
+                    - 00000000-0000-4000-8000-000000000003
+                    - 00000000-0000-4000-8000-000000000030
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 2
+                      eligibleCount: 2
+                case3:
+                  summary: 무효
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: INVALID
+                    deadline: null
+                    myVote: null
+                    totals:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      votes: 0
+                    - themeId: 00000000-0000-4000-8000-000000000030
+                      votes: 0
+                    leaders: []
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 0
+                      eligibleCount: 2
+                case4:
+                  summary: 단독 확정
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: SELECTED
+                    deadline: null
+                    myVote: null
+                    totals: null
+                    leaders: []
+                    selectedThemeId: 00000000-0000-4000-8000-000000000003
+                    voteProgress: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: roundId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+  /api/v1/parties/{partyId}/rounds/{roundId}/selection:
+    post:
+      tags:
+      - 06 추천과 투표
+      operationId: selectTheme
+      summary: 단독 후보 또는 동률 후보 확정
+      description: |-
+        방장만 가능합니다. 단일 후보는 투표와 알림 없이 확정합니다. 동률에서는 공동 최다 득표 후보만 선택할 수 있습니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Round'
+              examples:
+                case1:
+                  summary: 단일 후보
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: SELECTED
+                    deadline: null
+                    myVote: null
+                    totals: null
+                    leaders: []
+                    selectedThemeId: 00000000-0000-4000-8000-000000000003
+                    voteProgress: null
+                case2:
+                  summary: 동률 결정
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: SELECTED
+                    deadline: null
+                    myVote: 00000000-0000-4000-8000-000000000003
+                    totals:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      votes: 1
+                    - themeId: 00000000-0000-4000-8000-000000000030
+                      votes: 1
+                    leaders:
+                    - 00000000-0000-4000-8000-000000000003
+                    - 00000000-0000-4000-8000-000000000030
+                    selectedThemeId: 00000000-0000-4000-8000-000000000003
+                    voteProgress:
+                      votedCount: 2
+                      eligibleCount: 2
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCandidate'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChooseTheme'
+            example:
+              themeId: 00000000-0000-4000-8000-000000000003
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: roundId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+  /api/v1/parties/{partyId}/rounds/{roundId}/poll:
+    post:
+      tags:
+      - 06 추천과 투표
+      operationId: startPoll
+      summary: 투표 시작
+      description: |-
+        방장만 가능합니다. 후보 2~3개일 때만 시작합니다. 참여자별로 회차당 알림 한 건을 생성합니다. 마감은 전원 참여, 5일 경과, 예정 시각 중 가장 이른 조건입니다. voteProgress로 제출 인원과 대상 인원을 확인합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Round'
+              examples:
+                case1:
+                  summary: 투표 시작
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: VOTING
+                    deadline: '2027-01-08T09:00:00Z'
+                    myVote: null
+                    totals: null
+                    leaders: []
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 0
+                      eligibleCount: 2
+        '400':
+          $ref: '#/components/responses/E400InvalidRequest'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: roundId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+  /api/v1/parties/{partyId}/rounds/{roundId}/ballots:
+    post:
+      tags:
+      - 06 추천과 투표
+      operationId: castVote
+      summary: 한 표 제출
+      description: |-
+        투표권이 있는 참여자만 한 표를 제출하며 변경할 수 없습니다. 성공하면 반환된 Round로 표시합니다. 응답 유실이나 409가 발생하면 roundDetail에서 myVote와 마감 여부를 먼저 확인합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Round'
+              examples:
+                case1:
+                  summary: 제출 후 대기
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: VOTING
+                    deadline: '2027-01-08T09:00:00Z'
+                    myVote: 00000000-0000-4000-8000-000000000003
+                    totals: null
+                    leaders: []
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 1
+                      eligibleCount: 2
+                case2:
+                  summary: 마지막 표로 동률
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: TIED
+                    deadline: null
+                    myVote: 00000000-0000-4000-8000-000000000003
+                    totals:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      votes: 1
+                    - themeId: 00000000-0000-4000-8000-000000000030
+                      votes: 1
+                    leaders:
+                    - 00000000-0000-4000-8000-000000000003
+                    - 00000000-0000-4000-8000-000000000030
+                    selectedThemeId: null
+                    voteProgress:
+                      votedCount: 2
+                      eligibleCount: 2
+                case3:
+                  summary: 마지막 표로 선정
+                  value:
+                    id: 00000000-0000-4000-8000-000000000006
+                    candidates:
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000003
+                        name: 사라진 열쇠
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    - theme:
+                        id: 00000000-0000-4000-8000-000000000030
+                        name: 세 번째 문
+                        venueName: 열쇠방 홍대점
+                        regionCode: SEOUL-MAPO
+                        imageUrl: https://example.org/theme.png
+                        genres:
+                        - 추리
+                        difficulty: 보통
+                        fear: 낮음
+                        minPlayers: 2
+                        maxPlayers: 5
+                        durationSeconds: 3600
+                        averageStars: 4.5
+                        reviewCount: 8
+                        bookmarked: false
+                      reasons:
+                      - 선호 장르 일치
+                    status: SELECTED
+                    deadline: null
+                    myVote: 00000000-0000-4000-8000-000000000003
+                    totals:
+                    - themeId: 00000000-0000-4000-8000-000000000003
+                      votes: 2
+                    - themeId: 00000000-0000-4000-8000-000000000030
+                      votes: 0
+                    leaders: []
+                    selectedThemeId: 00000000-0000-4000-8000-000000000003
+                    voteProgress:
+                      votedCount: 2
+                      eligibleCount: 2
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidCandidate'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409AlreadyVotedPollClosedStaleRound'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChooseTheme'
+            example:
+              themeId: 00000000-0000-4000-8000-000000000003
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+      - name: roundId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+  /api/v1/parties/{partyId}/reschedule:
+    put:
+      tags:
+      - 06 추천과 투표
+      operationId: reschedulePoll
+      summary: 투표 개시 전 일정 경과 또는 무효 투표 후 일정 재설정
+      description: |-
+        방장만 미래 일정으로 변경합니다. 첫 추천 전에는 roundId에 null을 보냅니다. 후보가 있으면 최신 회차 ID를 보냅니다. 개시 전 일정이 지났다면 기존 후보와 참여자를 유지합니다. 무효 투표 후에는 변경된 일정에서 새 추천을 요청하세요. 진행 중인 투표, 동률과 선정 상태에서는 거절합니다.
+
+        서비스 접근 토큰 필수.
+      x-status: design
+      responses:
+        '200':
+          description: 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartyDetail'
+              examples:
+                case1:
+                  summary: 일정 변경
+                  value:
+                    party:
+                      id: 00000000-0000-4000-8000-000000000005
+                      name: 평일 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 2
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: INVALID
+                      nextAction: RECOMMEND
+                      voteProgress:
+                        votedCount: 0
+                        eligibleCount: 2
+                    intro: 천천히 단서를 함께 찾아요.
+                    criteria:
+                      regions:
+                      - SEOUL-MAPO
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                    members:
+                    - id: 00000000-0000-4000-8000-000000000001
+                      nickname: 방탈첫날
+                      avatarUrl: https://example.org/avatar.png
+                    - id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    myRole: OWNER
+                    roundId: 00000000-0000-4000-8000-000000000006
+                    selectedThemeId: null
+                    votingDeadline: null
+                    needsVote: false
+                    canReview: false
+                    needsReview: false
+                    hasRecord: false
+                    canReschedule: true
+                    booking: null
+                case2:
+                  summary: 후보를 유지하고 일정 복구
+                  value:
+                    party:
+                      id: 00000000-0000-4000-8000-000000000005
+                      name: 평일 추리 모임
+                      ownerId: 00000000-0000-4000-8000-000000000001
+                      memberCount: 2
+                      capacity: 2
+                      expectedAt: '2027-01-20T09:00:00Z'
+                      stage: RECOMMENDED
+                      nextAction: CHECK_CANDIDATES
+                      voteProgress: null
+                    intro: 천천히 단서를 함께 찾아요.
+                    criteria:
+                      regions:
+                      - SEOUL-MAPO
+                      genres:
+                      - 추리
+                      difficulties:
+                      - 보통
+                    members:
+                    - id: 00000000-0000-4000-8000-000000000001
+                      nickname: 방탈첫날
+                      avatarUrl: https://example.org/avatar.png
+                    - id: 00000000-0000-4000-8000-000000000002
+                      nickname: 열쇠찾기
+                      avatarUrl: https://example.org/avatar.png
+                    myRole: OWNER
+                    roundId: 00000000-0000-4000-8000-000000000006
+                    selectedThemeId: null
+                    votingDeadline: null
+                    needsVote: false
+                    canReview: false
+                    needsReview: false
+                    hasRecord: false
+                    canReschedule: false
+                    booking: null
+        '400':
+          $ref: '#/components/responses/E400InvalidRequestInvalidSchedule'
+        '401':
+          $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
+        '403':
+          $ref: '#/components/responses/E403Forbidden'
+        '404':
+          $ref: '#/components/responses/E404NotFound'
+        '409':
+          $ref: '#/components/responses/E409StaleRoundStateConflict'
+        '500':
+          $ref: '#/components/responses/E500InternalError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reschedule'
+            example:
+              expectedAt: '2027-01-20T09:00:00Z'
+              roundId: 00000000-0000-4000-8000-000000000006
+      parameters:
+      - name: partyId
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 00000000-0000-4000-8000-000000000005
+          format: uuid
+components:
+  schemas:
+    RoundRequest:
+      type: object
+      properties:
+        requestId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000010
+          format: uuid
+          description: 작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.
+        previousRoundId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000006
+            format: uuid
+          - type: 'null'
+          description: 최초 추천은 null입니다. 재추천에는 보고 있는 최신 회차 ID가 필요합니다.
+      required:
+      - requestId
+      - previousRoundId
+    Tally:
+      type: object
+      properties:
+        themeId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+        votes:
+          type: integer
+          minimum: 0
+          example: 1
+      required:
+      - themeId
+      - votes
+    Round:
+      type: object
+      properties:
+        id:
+          type: string
+          example: 00000000-0000-4000-8000-000000000006
+          format: uuid
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThemePick'
+          minItems: 1
+          maxItems: 3
+        status:
+          type: string
+          example: RECOMMENDED
+          enum:
+          - RECOMMENDED
+          - VOTING
+          - INVALID
+          - TIED
+          - SELECTED
+        deadline:
+          anyOf:
+          - type: string
+            example: '2027-01-08T09:00:00Z'
+            format: date-time
+          - type: 'null'
+        myVote:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          - type: 'null'
+          description: 본인이 제출한 테마 ID입니다. 미제출이면 null입니다.
+        totals:
+          anyOf:
+          - type: array
+            items:
+              $ref: '#/components/schemas/Tally'
+          - type: 'null'
+          description: 진행 중이거나 투표가 없었던 회차는 null입니다. 마감 후에만 후보별 득표 수를 제공합니다.
+        leaders:
+          type: array
+          items:
+            type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          description: 공동 최다 득표 후보입니다. 투표 진행 중에는 빈 배열입니다.
+        selectedThemeId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000003
+            format: uuid
+          - type: 'null'
+        voteProgress:
+          anyOf:
+          - $ref: '#/components/schemas/VoteProgress'
+          - type: 'null'
+          description: 이 회차에서 투표를 시작한 적이 없으면 null입니다. 마감 후에도 참여 수는 유지합니다.
+      required:
+      - id
+      - candidates
+      - status
+      - deadline
+      - myVote
+      - totals
+      - leaders
+      - selectedThemeId
+      - voteProgress
+      example:
+        id: 00000000-0000-4000-8000-000000000006
+        candidates:
+        - theme:
+            id: 00000000-0000-4000-8000-000000000003
+            name: 사라진 열쇠
+            venueName: 열쇠방 홍대점
+            regionCode: SEOUL-MAPO
+            imageUrl: https://example.org/theme.png
+            genres:
+            - 추리
+            difficulty: 보통
+            fear: 낮음
+            minPlayers: 2
+            maxPlayers: 5
+            durationSeconds: 3600
+            averageStars: 4.5
+            reviewCount: 8
+            bookmarked: false
+          reasons:
+          - 선호 장르 일치
+        - theme:
+            id: 00000000-0000-4000-8000-000000000030
+            name: 세 번째 문
+            venueName: 열쇠방 홍대점
+            regionCode: SEOUL-MAPO
+            imageUrl: https://example.org/theme.png
+            genres:
+            - 추리
+            difficulty: 보통
+            fear: 낮음
+            minPlayers: 2
+            maxPlayers: 5
+            durationSeconds: 3600
+            averageStars: 4.5
+            reviewCount: 8
+            bookmarked: false
+          reasons:
+          - 선호 장르 일치
+        status: RECOMMENDED
+        deadline: null
+        myVote: null
+        totals: null
+        leaders: []
+        selectedThemeId: null
+        voteProgress: null
+    RoundResponse:
+      type: object
+      properties:
+        round:
+          anyOf:
+          - $ref: '#/components/schemas/Round'
+          - type: 'null'
+        reason:
+          anyOf:
+          - type: string
+            example: NO_MATCH
+            enum:
+            - NO_MATCH
+            - EXHAUSTED
+          - type: 'null'
+      required:
+      - round
+      - reason
+    ChooseTheme:
+      type: object
+      properties:
+        themeId:
+          type: string
+          example: 00000000-0000-4000-8000-000000000003
+          format: uuid
+      required:
+      - themeId
+    Reschedule:
+      type: object
+      properties:
+        expectedAt:
+          type: string
+          example: '2027-01-20T09:00:00Z'
+          format: date-time
+        roundId:
+          anyOf:
+          - type: string
+            example: 00000000-0000-4000-8000-000000000006
+            format: uuid
+          - type: 'null'
+      required:
+      - expectedAt
+      - roundId
+    RoundPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Round'
+          maxItems: 50
+        nextCursor:
+          anyOf:
+          - type: string
+            example: cursor-demo-next
+          - type: 'null'
+          description: 마지막 페이지와 빈 목록에서는 null. 다음 요청의 cursor에 전달합니다.
+      required:
+      - items
+      - nextCursor
+    VoteProgress:
+      type: object
+      properties:
+        votedCount:
+          type: integer
+          minimum: 0
+          example: 1
+          description: 유효하게 제출된 표 수입니다. 대상 인원을 넘지 않습니다.
+        eligibleCount:
+          type: integer
+          minimum: 0
+          example: 2
+          description: 해당 회차의 투표 대상 인원입니다. 파티 정원과 다를 수 있습니다.
+      required:
+      - votedCount
+      - eligibleCount
+      description: 투표 중 미제출자가 나가면 대상에서 제외하고 이미 투표한 사람의 표와 대상 수는 유지합니다. 마감 시점의 수치를 보존합니다. 개인별 참여자 목록은 포함하지 않습니다.
+      additionalProperties: false
+  responses:
+    E409StaleRoundStateConflict:
+      description: STALE_ROUND, STATE_CONFLICT
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            STALE_ROUND:
+              value:
+                status: 409
+                code: STALE_ROUND
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STATE_CONFLICT:
+              value:
+                status: 409
+                code: STATE_CONFLICT
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidCandidate:
+      description: INVALID_REQUEST, INVALID_CANDIDATE
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: themeId
+                  code: INVALID_VALUE
+            INVALID_CANDIDATE:
+              value:
+                status: 400
+                code: INVALID_CANDIDATE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E409AlreadyVotedPollClosedStaleRound:
+      description: ALREADY_VOTED, POLL_CLOSED, STALE_ROUND
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            ALREADY_VOTED:
+              value:
+                status: 409
+                code: ALREADY_VOTED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            POLL_CLOSED:
+              value:
+                status: 409
+                code: POLL_CLOSED
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+            STALE_ROUND:
+              value:
+                status: 409
+                code: STALE_ROUND
+                title: Conflict
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []
+    E400InvalidRequestInvalidSchedule:
+      description: INVALID_REQUEST, INVALID_SCHEDULE
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ApiProblem'
+          examples:
+            INVALID_REQUEST:
+              value:
+                status: 400
+                code: INVALID_REQUEST
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors:
+                - field: expectedAt
+                  code: INVALID_VALUE
+            INVALID_SCHEDULE:
+              value:
+                status: 400
+                code: INVALID_SCHEDULE
+                title: Bad Request
+                requestId: 00000000-0000-4000-8000-000000000099
+                errors: []

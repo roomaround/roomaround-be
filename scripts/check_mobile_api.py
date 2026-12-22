@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
 
-HTTP_METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
+from generate_mobile_api import HTTP_METHODS, build_spec
 
 
 def referenced_schemas(api, compared):
@@ -35,7 +35,7 @@ def referenced_schemas(api, compared):
 
 
 def check(path, actual):
-    spec = yaml.safe_load(path.read_text())
+    spec = build_spec() if path is None else yaml.safe_load(path.read_text(encoding="utf-8"))
     validate(spec)
     validator = Draft202012Validator(spec, format_checker=FormatChecker())
     seen = set()
@@ -164,7 +164,7 @@ def check(path, actual):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("spec", type=Path, nargs="?", default=Path("docs/api/mobile.yaml"))
+    parser.add_argument("spec", type=Path, nargs="?", help="통합 OpenAPI YAML (생략하면 기능별 원본 조립)")
     parser.add_argument("--actual", type=Path, help="비교할 서버의 springdoc JSON")
     options = parser.parse_args()
     check(options.spec, options.actual)

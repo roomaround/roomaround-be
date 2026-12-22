@@ -99,6 +99,21 @@ internal class PostgresCommunity(
             party.value,
         ) == true
 
+    @Transactional(readOnly = true)
+    override fun reviewedParties(
+        actor: MemberId,
+        parties: Set<PartyId>,
+    ): Set<PartyId> {
+        if (parties.isEmpty()) return emptySet()
+        return db
+            .query(
+                "select party_id from review where author_id=? and party_id=any(?::uuid[])",
+                { row, _ -> PartyId(row.getObject("party_id", UUID::class.java)) },
+                actor.value,
+                parties.map { it.value }.toTypedArray(),
+            ).toSet()
+    }
+
     override fun comment(
         actor: MemberId,
         postId: UUID,
