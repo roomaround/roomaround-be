@@ -11,6 +11,7 @@ import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.InvalidCandidate
 import com.roomaround.party.OwnerRequired
+import com.roomaround.party.PartyConflict
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyMissing
 import com.roomaround.party.PartyRounds
@@ -55,17 +56,10 @@ internal class RoundHttpApi(
         @RequestBody body: RoundRequestBody,
     ): RoundResponseBody {
         val actor = actor(principal)
-        val id = PartyId(partyId)
-        var context: RecommendationContext? = null
-        val outcome =
-            rounds.recommend(id, actor, body.requestId, body.previousRoundId) {
-                context = it
-                presenter.rank(it)
-            }
+        val outcome = rounds.recommend(PartyId(partyId), actor, body.requestId, body.previousRoundId, presenter::rank)
         return when (outcome) {
             is RecommendationOutcome.Created -> {
-                val current = context ?: rounds.context(id, actor)
-                RoundResponseBody(presenter.render(actor, current, listOf(outcome.round)).single(), null)
+                RoundResponseBody(presenter.render(actor, outcome.context, listOf(outcome.round)).single(), null)
             }
 
             is RecommendationOutcome.Empty -> {
@@ -87,18 +81,23 @@ internal class RoundHttpApi(
         val actor = actor(principal)
         val id = PartyId(partyId)
         val scope = CursorScope("rounds/$partyId", actor.value, emptyMap(), "revision-desc")
+        var context: RecommendationContext? = null
         val page =
             cursors.page(
                 CursorRequest(scope, cursor, limit),
-                authorize = {},
-                fetch = { after, size -> rounds.history(id, actor, after?.id?.let(UUID::fromString), size) },
+                authorize = { rounds.verifyMember(id, actor) },
+                fetch = { after, size ->
+                    val fetched = rounds.history(id, actor, after?.id?.let(UUID::fromString), size)
+                    context = fetched.context
+                    fetched.rounds
+                },
                 position = { CursorPosition(emptyList(), it.roundId.toString()) },
             )
         val items =
             if (page.items.isEmpty()) {
                 emptyList()
             } else {
-                presenter.render(actor, rounds.context(id, actor), page.items)
+                presenter.render(actor, checkNotNull(context), page.items)
             }
         return RoundPageBody(items, page.nextCursor)
     }
@@ -112,8 +111,8 @@ internal class RoundHttpApi(
         @PathVariable roundId: UUID,
     ): RoundBody {
         val actor = actor(principal)
-        val id = PartyId(partyId)
-        return presenter.render(actor, rounds.context(id, actor), listOf(rounds.round(id, actor, roundId))).single()
+        val detail = rounds.round(PartyId(partyId), actor, roundId)
+        return presenter.render(actor, detail.context, listOf(detail.round)).single()
     }
 
     @Operation(operationId = "selectTheme", summary = "단독 후보 또는 동률 후보 확정")
@@ -126,16 +125,16 @@ internal class RoundHttpApi(
         @RequestBody body: ChooseThemeBody,
     ): RoundBody {
         val actor = actor(principal)
-        val id = PartyId(partyId)
-        val view = rounds.select(id, actor, roundId, ThemeId(body.themeId))
-        return presenter.render(actor, rounds.context(id, actor), listOf(view)).single()
+        val detail = rounds.select(PartyId(partyId), actor, roundId, ThemeId(body.themeId))
+        return presenter.render(actor, detail.context, listOf(detail.round)).single()
     }
 
     @ExceptionHandler(
         PartyMissing::class,
         OwnerRequired::class,
         InvalidCandidate::class,
-        IllegalStateException::class,
+        StaleRound::class,
+        PartyConflict::class,
     )
     fun businessError(failure: Exception): ResponseEntity<ApiProblem> {
         val (status, code) =
@@ -144,7 +143,7 @@ internal class RoundHttpApi(
                 is OwnerRequired -> HttpStatus.FORBIDDEN to "FORBIDDEN"
                 is InvalidCandidate -> HttpStatus.BAD_REQUEST to "INVALID_CANDIDATE"
                 is StaleRound -> HttpStatus.CONFLICT to "STALE_ROUND"
-                is IllegalStateException -> HttpStatus.CONFLICT to "STATE_CONFLICT"
+                is PartyConflict -> HttpStatus.CONFLICT to "STATE_CONFLICT"
                 else -> throw failure
             }
         val body = ApiProblem(status.value(), code)

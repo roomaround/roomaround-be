@@ -330,6 +330,8 @@ internal class RoundHttpTest {
         assertTrue(next["nextCursor"].isNull)
         val outsider = sessions.accessToken(member().value)
         assertEquals("NOT_FOUND", call(HttpMethod.GET, f.path, outsider, 404)["code"].asString())
+        assertEquals("NOT_FOUND", error(HttpMethod.GET, f.path, outsider, 404, mapOf("limit" to "0")))
+        assertEquals("NOT_FOUND", error(HttpMethod.GET, f.path, outsider, 404, mapOf("cursor" to "bad")))
         assertEquals("NOT_FOUND", call(HttpMethod.GET, "${f.path}/$first", outsider, 404)["code"].asString())
         val cursor = mapOf("cursor" to "x")
         assertEquals("INVALID_CURSOR", error(HttpMethod.GET, f.path, f.guestToken, 400, cursor))
@@ -428,6 +430,14 @@ internal class RoundHttpTest {
             )
         bookings.confirm(f.party, f.owner, booking)
         assertEquals("STATE_CONFLICT", recommend(f, secondId, 409)["code"].asString())
+    }
+
+    @Test
+    fun `상관없음과 구체 조건이 함께 있으면 구체 조건을 우선 적용한다`() {
+        val f = fixture(mapOf("가" to "코미디", "나" to "추리", "다" to "추리", "라" to "코미디"), listOf("상관없음", "추리"))
+        val round = recommend(f, null)["round"]
+        val preferred = listOf("나", "다").map { f.idOf(it) }
+        assertEquals(preferred.toSet(), round.candidateIds().take(2).toSet())
     }
 
     private companion object {

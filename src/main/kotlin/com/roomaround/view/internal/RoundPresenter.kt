@@ -27,10 +27,7 @@ internal class RoundPresenter(
     private val members: Members,
 ) {
     fun rank(context: RecommendationContext): Ranking {
-        val regions =
-            context.criteria.regions
-                .takeIf { ANY !in it }
-                .orEmpty()
+        val regions = context.criteria.regions.filterNot { it == ANY }
         val options = options(ThemeSearch(regions = regions, players = context.size))
         val criteria = criteria(context)
         val picked = ThemeRanking.party(options, criteria, context.shown)
@@ -107,7 +104,7 @@ internal class RoundPresenter(
         difficulties: Set<String>,
     ) = Affinity(only(genres), only(difficulties))
 
-    private fun only(values: Set<String>) = if (ANY in values) setOf(ANY) else values
+    private fun only(values: Set<String>) = if (values.size > 1) values - ANY else values
 }
 
 private fun ThemeCard.option() =

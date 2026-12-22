@@ -6,6 +6,7 @@ import com.roomaround.member.MemberId
 import com.roomaround.party.InvalidCandidate
 import com.roomaround.party.OwnerRequired
 import com.roomaround.party.Party
+import com.roomaround.party.PartyConflict
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyMissing
 import com.roomaround.party.PartyRounds
@@ -14,6 +15,8 @@ import com.roomaround.party.Ranking
 import com.roomaround.party.Recommendation
 import com.roomaround.party.RecommendationContext
 import com.roomaround.party.RecommendationOutcome
+import com.roomaround.party.RoundDetail
+import com.roomaround.party.RoundHistory
 import com.roomaround.party.RoundStatus
 import com.roomaround.party.RoundTally
 import com.roomaround.party.RoundView
@@ -32,10 +35,12 @@ internal class PostgresPartyRounds(
     private val polls: PollStore,
     private val rounds: RoundStore,
 ) : PartyRounds {
-    override fun context(
+    override fun verifyMember(
         id: PartyId,
         actor: MemberId,
-    ): RecommendationContext = context(member(id, actor))
+    ) {
+        if (!rounds.isMember(id, actor)) throw PartyMissing()
+    }
 
     override fun recommend(
         id: PartyId,
@@ -47,8 +52,8 @@ internal class PostgresPartyRounds(
         val party = owner(id, actor)
         val replay = rounds.byRequest(id, requestId)
         return if (replay != null) {
-            check(!replay.invalidated && replay.previousRoundId == previousRound)
-            RecommendationOutcome.Created(view(party, replay.round, actor))
+            if (replay.invalidated || replay.previousRoundId != previousRound) throw PartyConflict()
+            RecommendationOutcome.Created(view(party, replay.round, actor), context(party))
         } else {
             open(party, actor, requestId, previousRound, ranker)
         }
@@ -65,21 +70,19 @@ internal class PostgresPartyRounds(
         val current = polls.latest(id)
         if (previousRound != current?.roundId) throw StaleRound()
         val now = parties.now()
-        party.requireUpcoming(now)
-        check(party.full)
         val poll = current?.let { polls.load(it, party.expectedAt) }
         val result = poll?.resultAt(now)
-        if (poll != null) {
-            check((result is PollResult.Selected || result == PollResult.Invalid) && parties.booking(id) == null)
-        }
-        val ranking = ranker(context(party))
+        val booked = poll != null && parties.booking(id) != null
+        if (party.expired(now) || !party.full || !canRecommend(poll, result, booked)) throw PartyConflict()
+        val currentContext = context(party)
+        val ranking = ranker(currentContext)
         if (ranking.themes.isEmpty()) return RecommendationOutcome.Empty(ranking.exhausted)
         if (poll != null) {
             polls.finish(poll.round, checkNotNull(result))
             db.update("delete from selection where party_id=?", id.value)
         }
         val created = polls.createRound(id, Recommendation(UUID.randomUUID(), ranking.themes), requestId, previousRound)
-        return RecommendationOutcome.Created(view(party, created, actor))
+        return RecommendationOutcome.Created(view(party, created, actor), currentContext)
     }
 
     override fun history(
@@ -87,18 +90,19 @@ internal class PostgresPartyRounds(
         actor: MemberId,
         after: UUID?,
         size: Int,
-    ): List<RoundView> {
+    ): RoundHistory {
         val party = member(id, actor)
-        return rounds.page(id, after, size).map { view(party, it, actor) }
+        return RoundHistory(rounds.page(id, after, size).map { view(party, it, actor) }, context(party))
     }
 
     override fun round(
         id: PartyId,
         actor: MemberId,
         roundId: UUID,
-    ): RoundView {
+    ): RoundDetail {
         val party = member(id, actor)
-        return view(party, rounds.find(id, roundId) ?: throw PartyMissing(), actor)
+        val target = rounds.find(id, roundId) ?: throw PartyMissing()
+        return RoundDetail(view(party, target, actor), context(party))
     }
 
     override fun select(
@@ -106,7 +110,7 @@ internal class PostgresPartyRounds(
         actor: MemberId,
         roundId: UUID,
         theme: ThemeId,
-    ): RoundView {
+    ): RoundDetail {
         val party = owner(id, actor)
         val current = polls.latest(id)
         if (current?.roundId != roundId) throw StaleRound()
@@ -115,8 +119,7 @@ internal class PostgresPartyRounds(
         val poll = polls.load(current, party.expectedAt)
         when (val result = poll?.resultAt(now)) {
             null -> {
-                party.requireUpcoming(now)
-                check(party.full && current.candidates.size == 1)
+                if (party.expired(now) || !party.full || current.candidates.size != 1) throw PartyConflict()
                 polls.start(id, roundId, true)
                 polls.finish(current, PollResult.Selected(theme))
             }
@@ -127,14 +130,14 @@ internal class PostgresPartyRounds(
             }
 
             is PollResult.Selected -> {
-                check(result.themeId == theme)
+                if (result.themeId != theme) throw PartyConflict()
             }
 
             else -> {
-                error("선택할 수 없는 회차 상태")
+                throw PartyConflict()
             }
         }
-        return view(party, current, actor)
+        return RoundDetail(view(party, current, actor), context(party))
     }
 
     private fun member(
@@ -193,6 +196,12 @@ internal class PostgresPartyRounds(
         )
     }
 }
+
+private fun canRecommend(
+    poll: Any?,
+    result: PollResult?,
+    booked: Boolean,
+): Boolean = poll == null || (!booked && (result is PollResult.Selected || result == PollResult.Invalid))
 
 private fun statusOf(result: PollResult?): RoundStatus =
     when (result) {

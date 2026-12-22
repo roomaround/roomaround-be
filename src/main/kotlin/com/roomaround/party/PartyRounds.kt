@@ -48,9 +48,20 @@ data class Ranking(
     val exhausted: Boolean,
 )
 
+data class RoundDetail(
+    val round: RoundView,
+    val context: RecommendationContext,
+)
+
+data class RoundHistory(
+    val rounds: List<RoundView>,
+    val context: RecommendationContext,
+)
+
 sealed interface RecommendationOutcome {
     data class Created(
         val round: RoundView,
+        val context: RecommendationContext,
     ) : RecommendationOutcome
 
     data class Empty(
@@ -63,10 +74,10 @@ class StaleRound : IllegalStateException()
 class InvalidCandidate : IllegalArgumentException()
 
 interface PartyRounds {
-    fun context(
+    fun verifyMember(
         id: PartyId,
         actor: MemberId,
-    ): RecommendationContext
+    )
 
     fun recommend(
         id: PartyId,
@@ -81,18 +92,18 @@ interface PartyRounds {
         actor: MemberId,
         after: UUID?,
         size: Int,
-    ): List<RoundView>
+    ): RoundHistory
 
     fun round(
         id: PartyId,
         actor: MemberId,
         roundId: UUID,
-    ): RoundView
+    ): RoundDetail
 
     fun select(
         id: PartyId,
         actor: MemberId,
         roundId: UUID,
         theme: ThemeId,
-    ): RoundView
+    ): RoundDetail
 }

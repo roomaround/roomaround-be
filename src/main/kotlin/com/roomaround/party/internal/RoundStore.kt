@@ -22,6 +22,18 @@ internal data class StoredRequest(
 internal class RoundStore(
     private val db: JdbcTemplate,
 ) {
+    fun isMember(
+        id: PartyId,
+        actor: MemberId,
+    ): Boolean =
+        db
+            .queryForList(
+                "select 1 from participant where party_id=? and member_id=?",
+                Int::class.java,
+                id.value,
+                actor.value,
+            ).isNotEmpty()
+
     fun byRequest(
         id: PartyId,
         request: UUID,
@@ -31,7 +43,7 @@ internal class RoundStore(
                 "select id,previous_round_id,invalidated from recommendation where party_id=? and request_id=?",
                 { row, _ ->
                     StoredRequest(
-                        load(row.uuid("id")),
+                        db.loadRound(row.uuid("id")),
                         row.getObject("previous_round_id", UUID::class.java),
                         row.getBoolean("invalidated"),
                     )
@@ -51,7 +63,7 @@ internal class RoundStore(
                 id.value,
                 round,
             ).singleOrNull()
-            ?.let { load(checkNotNull(it)) }
+            ?.let { db.loadRound(checkNotNull(it)) }
 
     fun page(
         id: PartyId,
@@ -78,7 +90,7 @@ internal class RoundStore(
                     size,
                 )
             }
-        return ids.map { load(checkNotNull(it)) }
+        return ids.map { db.loadRound(checkNotNull(it)) }
     }
 
     fun shown(id: PartyId): Set<ThemeId> =
@@ -139,15 +151,14 @@ internal class RoundStore(
 
     fun electors(round: UUID): Int =
         checkNotNull(db.queryForObject("select count(*) from elector where round_id=?", Int::class.java, round))
-
-    private fun load(round: UUID): Recommendation =
-        Recommendation(
-            round,
-            db
-                .queryForList(
-                    "select theme_id from candidate where round_id=? order by position,theme_id",
-                    UUID::class.java,
-                    round,
-                ).map { ThemeId(checkNotNull(it)) },
-        )
 }
+
+private fun JdbcTemplate.loadRound(round: UUID): Recommendation =
+    Recommendation(
+        round,
+        queryForList(
+            "select theme_id from candidate where round_id=? order by position,theme_id",
+            UUID::class.java,
+            round,
+        ).map { ThemeId(checkNotNull(it)) },
+    )
