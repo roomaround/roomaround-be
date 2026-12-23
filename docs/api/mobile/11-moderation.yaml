@@ -56,7 +56,7 @@ paths:
         내가 차단한 회원만 반환합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -119,7 +119,7 @@ paths:
         본인은 차단할 수 없습니다. 상대방에게 알림을 보내지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -147,10 +147,10 @@ paths:
       operationId: unblockMember
       summary: 차단 해제
       description: |-
-        이미 해제했어도 성공합니다.
+        이미 해제했거나 대상 회원이 없거나 탈퇴한 경우에도 204로 성공합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -160,8 +160,6 @@ paths:
           $ref: '#/components/responses/E401AuthRequiredAccessExpiredInvalidToken'
         '403':
           $ref: '#/components/responses/E403Forbidden'
-        '404':
-          $ref: '#/components/responses/E404NotFound'
         '500':
           $ref: '#/components/responses/E500InternalError'
       parameters:
