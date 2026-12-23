@@ -57,6 +57,25 @@ class MigrationRunner(unittest.TestCase):
             self.invoke()
         self.process.assert_not_called()
 
+    def test_branch_jar_must_match_develop_before_migration(self):
+        candidate = migrate_dev.ROOT / "candidate.jar"
+        with zipfile.ZipFile(candidate, "w") as archive:
+            archive.write(self.sql, "BOOT-INF/classes/db/migration/" + self.sql.name)
+            archive.writestr("BOOT-INF/classes/db/migration/V2__branch.sql", "select 2;")
+        with self.assertRaisesRegex(ValueError, "migration source mismatch"):
+            migrate_dev.check_jar(migrate_dev.ROOT, candidate)
+        self.process.assert_not_called()
+
+    def test_reject_duplicate_migration_even_when_last_entry_matches(self):
+        candidate = migrate_dev.ROOT / "candidate.jar"
+        name = "BOOT-INF/classes/db/migration/" + self.sql.name
+        with zipfile.ZipFile(candidate, "w") as archive:
+            archive.writestr(name, "select 2;")
+            with self.assertWarns(UserWarning):
+                archive.write(self.sql, name)
+        with self.assertRaisesRegex(ValueError, "migration source mismatch"):
+            migrate_dev.check_jar(migrate_dev.ROOT, candidate)
+
     def test_reject_unapproved(self):
         with patch.dict(os.environ, {"DEV_AUTO_MIGRATE": ""}):
             with self.assertRaises(ValueError):

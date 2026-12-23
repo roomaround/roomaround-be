@@ -2,6 +2,10 @@ name: Dev publish
 
 on:
   workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
     outputs:
       digest:
         value: ${{ jobs.publish.outputs.digest }}
@@ -15,7 +19,7 @@ permissions:
 
 jobs:
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     outputs:
@@ -26,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: api-${{ github.sha }}
+          name: api-${{ inputs.revision }}
           path: build/libs
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -38,14 +42,16 @@ jobs:
       - name: Publish one immutable ARM64 image
         id: image
         env:
+          REVISION: ${{ inputs.revision }}
           ACCOUNT: ${{ secrets.account }}
         run: |
           set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
           test "$(uname -m)" = aarch64
           registry="$ACCOUNT.dkr.ecr.ap-northeast-2.amazonaws.com"
-          tag="$registry/roomaround-dev-api:$GITHUB_SHA"
+          tag="$registry/roomaround-dev-api:$REVISION"
           lookup() {
-            aws ecr batch-get-image --repository-name roomaround-dev-api --image-ids "imageTag=$GITHUB_SHA" --output json
+            aws ecr batch-get-image --repository-name roomaround-dev-api --image-ids "imageTag=$REVISION" --output json
           }
           result=$(lookup)
           if jq -e '.failures[0].failureCode == "ImageNotFound"' <<<"$result" >/dev/null; then
@@ -53,7 +59,7 @@ jobs:
             trap 'docker logout "$registry" >/dev/null' EXIT
             schema=$(find src/main/resources/db/migration -name 'V*__*.sql' | wc -l | tr -d ' ')
             [[ "$schema" =~ ^[1-9][0-9]*$ ]]
-            docker build --platform linux/arm64 --build-arg "REVISION=$GITHUB_SHA" --build-arg "SCHEMA=$schema" -t "$tag" .
+            docker build --platform linux/arm64 --build-arg "REVISION=$REVISION" --build-arg "SCHEMA=$schema" -t "$tag" .
             docker push "$tag"
             result=$(lookup)
           fi

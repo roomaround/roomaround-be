@@ -29,7 +29,7 @@ curl -sS -D - -o /dev/null -H 'Cache-Control: no-cache' \
 ```
 
 - HTTP 401은 인증 없는 요청의 정상 응답입니다. 응답의 `X-Roomaround-Revision`이 공개 YAML의 `x-source-revision`과 일치하는지, `X-Roomaround-Schema`가 해당 커밋의 이행 결과(최신 Flyway SQL 버전)와 일치하는지 확인합니다. `X-Roomaround-Completed`는 배포 완료 시각(밀리초)입니다.
-- [Verify 실행 기록](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)에서 해당 develop 커밋의 verify, migrate, publish, deploy와 명세 게시 결과를 확인합니다. 개발 자동 전달 설정이 활성인 develop에서는 검증, 스키마 이행, 이미지 게시와 배포가 순서대로 진행됩니다. 배포와 명세의 revision이 일치하지 않거나 헤더가 없으면 실제 연동을 보류하고 일치하는 계약을 확보하거나 모의 응답으로 진행하세요.
+- [Verify](https://github.com/roomaround/roomaround-be/actions/workflows/verify.yml)에서 develop의 명세 게시 결과를, [Deploy dev](https://github.com/roomaround/roomaround-be/actions/workflows/manual-dev.yml)에서 수동 배포의 대상 커밋과 성공 여부를 확인합니다. 다른 브랜치를 배포할 수 있으므로 실행 요약의 대상 커밋을 기준으로 확인하세요. 배포와 명세의 revision이 일치하지 않거나 헤더가 없으면 실제 연동을 보류하고 일치하는 계약을 확보하거나 모의 응답으로 진행하세요.
 - 공개 개발 서버의 `/v3/api-docs`와 `/actuator/health`는 프록시에서 404입니다. 공개 YAML과 위 API 응답 헤더로 확인하세요. 로컬 서버를 구동한 경우에는 [README](../../README.md)의 springdoc 및 health 주소를 이용할 수 있습니다.
 
 ### 브라우저 연동과 CORS
