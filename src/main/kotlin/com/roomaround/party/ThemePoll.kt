@@ -50,12 +50,16 @@ internal data class PollClosure(
 internal class ThemePoll(
     val round: Recommendation,
     private val electors: Set<MemberId>,
-    private val startedAt: Instant,
+    internal val startedAt: Instant,
     private val votes: Map<MemberId, ThemeId>,
     private val closure: PollClosure = PollClosure(false, null),
     expectedAt: Instant? = null,
 ) {
     val deadline = minOf(startedAt.plus(Duration.ofDays(VOTING_DAYS)), expectedAt ?: Instant.MAX)
+
+    fun isElector(member: MemberId): Boolean = member in electors
+
+    fun hasVoted(member: MemberId): Boolean = member in votes
 
     fun submit(
         member: MemberId,
