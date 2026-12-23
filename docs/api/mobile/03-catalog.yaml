@@ -462,7 +462,7 @@ paths:
         최근 저장 순으로 표시합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -537,7 +537,7 @@ paths:
         이미 저장한 경우에도 성공합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -568,7 +568,7 @@ paths:
         이미 해제했어도 성공합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음

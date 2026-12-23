@@ -1,7 +1,13 @@
 // 회원 정보를 원자적으로 저장하고 개인 보관함의 중복을 방지한다.
 package com.roomaround.member.internal
 
+import com.roomaround.api.CursorPage
+import com.roomaround.api.CursorPages
+import com.roomaround.api.CursorPosition
+import com.roomaround.api.CursorRequest
+import com.roomaround.api.CursorScope
 import com.roomaround.catalog.ThemeId
+import com.roomaround.member.BookmarkEntry
 import com.roomaround.member.Consent
 import com.roomaround.member.Identity
 import com.roomaround.member.Member
@@ -13,12 +19,16 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.sql.ResultSet
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Service
 @Transactional
 internal class PostgresMembers(
     private val db: JdbcTemplate,
+    private val pages: CursorPages,
 ) : Members {
     override fun register(
         identity: Identity,
@@ -127,4 +137,55 @@ internal class PostgresMembers(
             .queryForList("select theme_id from bookmark where member_id=?", UUID::class.java, member.value)
             .map { ThemeId(checkNotNull(it)) }
             .toSet()
+
+    @Transactional(readOnly = true)
+    override fun bookmarkPage(
+        member: MemberId,
+        cursor: String?,
+        limit: Int?,
+    ): CursorPage<BookmarkEntry> {
+        val scope = CursorScope("bookmarks", member.value, emptyMap(), "savedAt desc,themeId desc")
+        return pages.page(
+            CursorRequest(scope, cursor, limit),
+            authorize = {},
+            fetch = { after, size -> fetchBookmarks(member, after, size) },
+            position = { CursorPosition(listOf(it.savedAt.toString()), it.themeId.value.toString()) },
+        )
+    }
+
+    private fun fetchBookmarks(
+        member: MemberId,
+        after: CursorPosition?,
+        size: Int,
+    ): List<BookmarkEntry> {
+        val mapper: (ResultSet, Int) -> BookmarkEntry = { row, _ ->
+            BookmarkEntry(
+                ThemeId(row.getObject("theme_id", UUID::class.java)),
+                row.getObject("saved_at", OffsetDateTime::class.java).toInstant(),
+            )
+        }
+        return if (after != null) {
+            val savedAt = OffsetDateTime.ofInstant(Instant.parse(after.values.single()), ZoneOffset.UTC)
+            val themeId = UUID.fromString(after.id)
+            db.query(
+                """select theme_id, saved_at from bookmark
+                   where member_id=? and (saved_at, theme_id) < (?, ?)
+                   order by saved_at desc, theme_id desc limit ?""",
+                mapper,
+                member.value,
+                savedAt,
+                themeId,
+                size,
+            )
+        } else {
+            db.query(
+                """select theme_id, saved_at from bookmark
+                   where member_id=?
+                   order by saved_at desc, theme_id desc limit ?""",
+                mapper,
+                member.value,
+                size,
+            )
+        }
+    }
 }
