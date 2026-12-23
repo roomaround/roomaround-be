@@ -182,7 +182,8 @@ internal class PostgresPartyRounds(
         val counts = rounds.tally(round.roundId)
         val totals = tally(round, result, eligible, counts)
         val top = totals?.maxOfOrNull { it.votes } ?: 0
-        val leaders = if (top > 0) totals?.filter { it.votes == top }?.map { it.themeId }.orEmpty() else emptyList()
+        val topThemes = if (top > 0) totals?.filter { it.votes == top }?.map { it.themeId }.orEmpty() else emptyList()
+        val leaders = if (topThemes.size > 1) topThemes else emptyList()
         return RoundView(
             round.roundId,
             round.candidates.toList(),
