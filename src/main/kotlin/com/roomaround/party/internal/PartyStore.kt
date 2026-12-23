@@ -19,20 +19,28 @@ import java.util.UUID
 
 internal fun ResultSet.uuid(column: String): UUID = getObject(column, UUID::class.java)
 
+private data class PartyHeader(
+    val owner: MemberId,
+    val capacity: Int,
+    val expectedAt: Instant?,
+    val disbandedAt: Instant?,
+)
+
 @Repository
 internal class PartyStore(
     private val db: JdbcTemplate,
 ) {
     fun lock(id: PartyId): Party {
-        val (owner, capacity, expected) =
+        val header =
             db
                 .query(
-                    "select owner_id,capacity,expected_at from party where id=? for update",
+                    "select owner_id,capacity,expected_at,disbanded_at from party where id=? for update",
                     { row, _ ->
-                        Triple(
+                        PartyHeader(
                             MemberId(row.uuid("owner_id")),
                             row.getInt("capacity"),
                             row.getTimestamp("expected_at")?.toInstant(),
+                            row.getTimestamp("disbanded_at")?.toInstant(),
                         )
                     },
                     id.value,
@@ -40,12 +48,12 @@ internal class PartyStore(
         val members =
             db
                 .queryForList(
-                    "select member_id from participant where party_id=?",
+                    "select member_id from participant where party_id=? and left_at is null",
                     UUID::class.java,
                     id.value,
                 ).map { MemberId(checkNotNull(it)) }
                 .toSet()
-        return Party(id, owner, capacity, members, expected)
+        return Party(id, header.owner, header.capacity, members, header.expectedAt, header.disbandedAt)
     }
 
     fun now(): Instant = checkNotNull(db.queryForObject("select clock_timestamp()", Timestamp::class.java)).toInstant()
@@ -64,6 +72,17 @@ internal class PartyStore(
                 id,
                 party.id.value,
             ).single()
+
+    fun invitationExpired(
+        partyId: PartyId,
+        id: UUID,
+    ): Boolean =
+        db.queryForObject(
+            "select expired_at is not null from invitation where id=? and party_id=?",
+            Boolean::class.java,
+            id,
+            partyId.value,
+        ) == true
 
     fun booking(id: PartyId): Booking? =
         db

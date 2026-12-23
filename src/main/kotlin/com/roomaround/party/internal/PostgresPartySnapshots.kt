@@ -33,10 +33,10 @@ internal class PostgresPartySnapshots(
                       v.started_at,v.status,v.selected_theme_id,
                       b.revision,b.scheduled_at,b.duration_seconds,b.venue_name,b.headcount,s.theme_id,
                       c.member_id is not null as completed,
-                      array(select member_id from participant where party_id=p.id
+                      array(select member_id from participant where party_id=p.id and left_at is null
                             order by member_id=p.owner_id desc,member_id) as members,
                       array(select theme_id from candidate where round_id=r.id order by position,theme_id) as themes,
-                      array(select member_id from elector where round_id=r.id) as eligible,
+                      array(select member_id from elector where round_id=r.id and excluded_at is null) as eligible,
                       array(select member_id from ballot where round_id=r.id order by member_id) as voters,
                       array(select theme_id from ballot where round_id=r.id order by member_id) as votes
                from participant me join party p on p.id=me.party_id
@@ -46,7 +46,7 @@ internal class PostgresPartySnapshots(
                left join selection s on s.party_id=p.id
                left join booking b on b.party_id=p.id
                left join play_completion c on c.party_id=p.id and c.member_id=me.member_id
-               where me.member_id=? and (?::uuid is null or p.id=?)""",
+               where me.member_id=? and me.left_at is null and (?::uuid is null or p.id=?)""",
             { row, _ -> SnapshotRow(row, actor).snapshot() },
             actor.value,
             id?.value,
@@ -63,6 +63,7 @@ private class SnapshotRow(
     private val members = ids("members").map(::MemberId)
     private val now = row.getTimestamp("as_of").toInstant()
     private val expected = row.getTimestamp("expected_at")?.toInstant()
+    private val disbanded = row.getTimestamp("disbanded_at") != null
     private val capacity = row.getInt("capacity")
     private val eligible = ids("eligible").map(::MemberId).toSet()
     private val votes = ids("voters").map(::MemberId).zip(ids("votes").map(::ThemeId)).toMap()
@@ -106,13 +107,16 @@ private class SnapshotRow(
             members.size == capacity,
             round,
             result,
-            poll?.needsVote(actor, now) == true,
+            !disbanded && poll?.needsVote(actor, now) == true,
             booking,
             played || (started && row.getBoolean("completed")),
             played,
             expected,
-            owner == actor && (result == PollResult.Invalid || (poll == null && expected != null && expected <= now)),
-            poll?.deadline?.takeIf { result == PollResult.Voting },
+            !disbanded &&
+                owner == actor &&
+                (result == PollResult.Invalid || (poll == null && expected != null && expected <= now)),
+            poll?.deadline?.takeIf { !disbanded && result == PollResult.Voting },
+            disbanded,
         )
 
     fun snapshot() =
@@ -127,6 +131,6 @@ private class SnapshotRow(
             row.getTimestamp("created_at").toInstant(),
             status(),
             VoteProgress(votes.size, eligible.size).takeIf { eligible.isNotEmpty() },
-            started && !row.getBoolean("completed"),
+            !disbanded && started && !row.getBoolean("completed"),
         )
 }

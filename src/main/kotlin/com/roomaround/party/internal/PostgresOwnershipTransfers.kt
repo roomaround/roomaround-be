@@ -30,6 +30,7 @@ internal class PostgresOwnershipTransfers(
         val party = parties.lock(partyId)
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
         require(target != party.owner)
         if (target !in party.members) throw PartyConflict()
         if (findPending(partyId) != null) throw PartyConflict()
@@ -53,7 +54,7 @@ internal class PostgresOwnershipTransfers(
     ): OwnershipTransfer {
         val isMember =
             db.queryForObject(
-                "select exists(select 1 from participant where party_id=? and member_id=?)",
+                "select exists(select 1 from participant where party_id=? and member_id=? and left_at is null)",
                 Boolean::class.java,
                 partyId.value,
                 actor.value,
@@ -72,6 +73,7 @@ internal class PostgresOwnershipTransfers(
     ): OwnershipTransfer {
         val party = parties.lock(partyId)
         if (actor !in party.members) throw PartyMissing()
+        party.requireActive()
         val transfer = findById(partyId, transferId) ?: throw PartyMissing()
         val updated = transfer.answeredBy(actor, reply)
         if (reply == Reply.ACCEPTED && (party.owner != transfer.fromMember || transfer.toMember !in party.members)) {
@@ -100,6 +102,7 @@ internal class PostgresOwnershipTransfers(
         val party = parties.lock(partyId)
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
         val transfer = findById(partyId, transferId) ?: throw PartyMissing()
         val updated = transfer.cancelledBy(actor)
         val rows =

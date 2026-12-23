@@ -68,35 +68,40 @@ data class PartyStatus(
     val expectedAt: Instant?,
     val canReschedule: Boolean,
     val votingDeadline: Instant?,
+    val disbanded: Boolean = false,
 ) {
     val stage: PartyStage
         get() =
-            when (result) {
-                null -> {
-                    when {
-                        !full -> PartyStage.RECRUITING
-                        recommendation == null -> PartyStage.READY
-                        else -> PartyStage.RECOMMENDED
+            if (disbanded) {
+                PartyStage.DISBANDED
+            } else {
+                when (result) {
+                    null -> {
+                        when {
+                            !full -> PartyStage.RECRUITING
+                            recommendation == null -> PartyStage.READY
+                            else -> PartyStage.RECOMMENDED
+                        }
                     }
-                }
 
-                PollResult.Voting -> {
-                    PartyStage.VOTING
-                }
+                    PollResult.Voting -> {
+                        PartyStage.VOTING
+                    }
 
-                PollResult.Invalid -> {
-                    PartyStage.INVALID
-                }
+                    PollResult.Invalid -> {
+                        PartyStage.INVALID
+                    }
 
-                is PollResult.Tie -> {
-                    PartyStage.TIED
-                }
+                    is PollResult.Tie -> {
+                        PartyStage.TIED
+                    }
 
-                is PollResult.Selected -> {
-                    when {
-                        booking == null -> PartyStage.SELECTED
-                        played -> PartyStage.PLAYED
-                        else -> PartyStage.BOOKED
+                    is PollResult.Selected -> {
+                        when {
+                            booking == null -> PartyStage.SELECTED
+                            played -> PartyStage.PLAYED
+                            else -> PartyStage.BOOKED
+                        }
                     }
                 }
             }

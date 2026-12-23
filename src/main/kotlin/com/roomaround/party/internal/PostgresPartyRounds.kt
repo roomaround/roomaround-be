@@ -50,6 +50,7 @@ internal class PostgresPartyRounds(
         ranker: (RecommendationContext) -> Ranking,
     ): RecommendationOutcome {
         val party = owner(id, actor)
+        party.requireActive()
         val replay = rounds.byRequest(id, requestId)
         return if (replay != null) {
             if (replay.invalidated || replay.previousRoundId != previousRound) throw PartyConflict()
@@ -112,6 +113,7 @@ internal class PostgresPartyRounds(
         theme: ThemeId,
     ): RoundDetail {
         val party = owner(id, actor)
+        party.requireActive()
         val current = polls.latest(id)
         if (current?.roundId != roundId) throw StaleRound()
         if (theme !in current.candidates) throw InvalidCandidate()

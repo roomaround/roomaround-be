@@ -26,6 +26,7 @@ internal class PostgresBookings(
     ): Booking {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
         check(poll.round.roundId == request.roundId)
         val result = poll.resultAt(parties.now())
@@ -42,6 +43,7 @@ internal class PostgresBookings(
     ): Booking {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val booking = checkNotNull(parties.booking(id))
         check(booking.revision == revision && polls.latest(id)?.roundId == request.roundId)
         bookings.cancel(id, revision)
@@ -53,7 +55,9 @@ internal class PostgresBookings(
         actor: MemberId,
         revision: UUID,
     ) {
-        parties.lock(id).requireOwner(actor)
+        val party = parties.lock(id)
+        party.requireOwner(actor)
+        party.requireActive()
         bookings.cancel(id, revision)
     }
 

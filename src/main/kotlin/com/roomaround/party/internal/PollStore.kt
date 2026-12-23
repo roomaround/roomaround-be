@@ -75,7 +75,7 @@ internal class PollStore(
         if (direct) return
         db.update(
             """insert into elector(party_id,round_id,member_id)
-               select party_id,?,member_id from participant where party_id=?""",
+               select party_id,?,member_id from participant where party_id=? and left_at is null""",
             roundId,
             id.value,
         )
@@ -103,7 +103,7 @@ internal class PollStore(
             db
                 .query(
                     """select e.member_id,b.theme_id from elector e left join ballot b using (round_id,member_id)
-               where e.round_id=?""",
+               where e.round_id=? and e.excluded_at is null""",
                     { row, _ ->
                         val theme = row.getObject("theme_id", UUID::class.java)?.let(::ThemeId)
                         MemberId(row.uuid("member_id")) to theme

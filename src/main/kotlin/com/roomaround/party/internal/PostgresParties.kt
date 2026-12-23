@@ -52,6 +52,7 @@ internal class PostgresParties(
     ) {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val round = polls.latest(id)
         check(round?.roundId == roundId)
         val poll = round?.let { polls.load(it, party.expectedAt) }
@@ -74,6 +75,7 @@ internal class PostgresParties(
     ): Recommendation {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val round = Recommendation(UUID.randomUUID(), themes)
         val current = polls.latest(id)
         party.requireUpcoming(parties.now())
@@ -108,6 +110,7 @@ internal class PostgresParties(
     ) {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val round = checkNotNull(polls.latest(id))
         party.requireUpcoming(parties.now())
         check(party.full && round.roundId == roundId && polls.load(round, party.expectedAt) == null)
@@ -128,6 +131,7 @@ internal class PostgresParties(
     ): PollResult {
         val party = parties.lock(id)
         party.requireMember(actor)
+        party.requireActive()
         val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
         val result = poll.submit(actor, roundId, theme, parties.now())
         db.update(
@@ -148,6 +152,7 @@ internal class PostgresParties(
     ) {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
         check(poll.round.roundId == roundId)
         polls.finish(poll.round, poll.breakTie(theme, parties.now()))
@@ -163,20 +168,23 @@ internal class PostgresParties(
         val poll = round?.let { polls.load(it, party.expectedAt) }
         val now = parties.now()
         val result = poll?.resultAt(now)
-        if (poll != null) polls.finish(poll.round, checkNotNull(result))
+        if (poll != null && !party.disbanded) polls.finish(poll.round, checkNotNull(result))
         val booking = parties.booking(id)
         return PartyStatus(
             party.members.size,
             party.full,
             round,
             result,
-            poll?.needsVote(actor, now) == true,
+            !party.disbanded && poll?.needsVote(actor, now) == true,
             booking,
             booking != null && bookings.canReview(booking, actor, now),
             booking?.details?.endsAt?.let { now >= it } == true,
             party.expectedAt,
-            party.owner == actor && (result == PollResult.Invalid || (poll == null && party.expired(now))),
-            poll?.deadline?.takeIf { result == PollResult.Voting },
+            !party.disbanded &&
+                party.owner == actor &&
+                (result == PollResult.Invalid || (poll == null && party.expired(now))),
+            poll?.deadline?.takeIf { !party.disbanded && result == PollResult.Voting },
+            party.disbanded,
         )
     }
 }

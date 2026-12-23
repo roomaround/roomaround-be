@@ -28,7 +28,7 @@ internal class PostgresBookingPreviews(
                 .query(
                     """
                     select p.owner_id,
-                           exists(select 1 from participant m where m.party_id = p.id and m.member_id = ?) as member
+                           exists(select 1 from participant m where m.party_id = p.id and m.member_id = ? and m.left_at is null) as member
                     from party p
                     where p.id = ?
                     """.trimIndent(),
