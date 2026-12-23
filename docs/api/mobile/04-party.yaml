@@ -801,7 +801,7 @@ paths:
         방장만 가능합니다. 진행을 종료하고 초대 링크를 만료시킵니다. 개인 기록을 유지합니다. 외부 예약은 직접 취소해야 합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -835,7 +835,7 @@ paths:
         방장은 위임 수락 또는 해산을 먼저 마쳐야 합니다. 이미 낸 표는 익명 합산하고 미투표자는 남은 인원에서 제외합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
