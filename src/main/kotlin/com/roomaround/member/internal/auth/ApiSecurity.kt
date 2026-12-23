@@ -49,6 +49,9 @@ internal class ApiSecurity(
                     .requestMatchers(HttpMethod.GET, "/api/v1/policies", "/api/v1/policies/{policy}/versions/{version}")
                     .permitAll()
                 it
+                    .requestMatchers(HttpMethod.GET, "/api/v1/notices", "/api/v1/notices/{noticeId}")
+                    .permitAll()
+                it
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/attempts",
