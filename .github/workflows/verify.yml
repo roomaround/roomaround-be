@@ -1,6 +1,11 @@
 name: Verify
 
 on:
+  workflow_call:
+    inputs:
+      revision:
+        type: string
+        required: true
   pull_request:
   push:
     branches: [develop, main]
@@ -9,47 +14,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.ref }}
+  group: verify-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  migrate:
-    needs: verify
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/migrate-dev.yml
-    secrets:
-      account: ${{ secrets.DEV_AWS_ACCOUNT }}
-      db_user: ${{ secrets.DEV_MIGRATION_USER }}
-      db_ca: ${{ secrets.DEV_DB_CA_BASE64 }}
-
-  publish:
-    needs: migrate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/publish-dev.yml
-    secrets:
-      account: ${{ secrets.DEV_AWS_ACCOUNT }}
-
-  deploy:
-    needs: [migrate, publish]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
-    permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy-dev.yml
-    with:
-      digest: ${{ needs.publish.outputs.digest }}
-      schema: ${{ needs.migrate.outputs.schema }}
-    secrets:
-      account: ${{ secrets.DEV_AWS_ACCOUNT }}
-      instance: ${{ secrets.DEV_INSTANCE_ID }}
-      host: ${{ secrets.DEV_API_HOST }}
-
   publish-mobile-api:
     needs: verify
     if: github.repository == 'roomaround/roomaround-be' && github.event_name == 'push' && github.ref == 'refs/heads/develop'
@@ -60,13 +28,18 @@ jobs:
       revision: ${{ github.sha }}
 
   verify:
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      REVISION: ${{ inputs.revision || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          ref: ${{ inputs.revision || github.sha }}
       - name: Check actual verification revision and migrations
         id: scope
         env:
@@ -74,7 +47,13 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           python3 -B scripts/ci/test_verification_scope.py
+          python3 -B scripts/ci/test_dev_target.py
           full=$(python3 -B scripts/ci/verification_scope.py "$GITHUB_EVENT_NAME" "$BASE" "$GITHUB_SHA" "$PR_HEAD")
           python3 -B scripts/parallel/test_migrations.py
           python3 -B scripts/parallel/migrations.py "$BASE" "$GITHUB_SHA"
@@ -109,7 +88,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/mobile-api-env"
           "$RUNNER_TEMP/mobile-api-env/bin/python" -m pip install --only-binary=:all: openapi-spec-validator==0.8.5 PyYAML==6.0.3 jsonschema==4.25.1
-          "$RUNNER_TEMP/mobile-api-env/bin/python" -B scripts/generate_mobile_api.py --output build/mobile-api/mobile.yaml --revision "$GITHUB_SHA"
+          "$RUNNER_TEMP/mobile-api-env/bin/python" -B scripts/generate_mobile_api.py --output build/mobile-api/mobile.yaml --revision "$REVISION"
           "$RUNNER_TEMP/mobile-api-env/bin/python" -B scripts/check_mobile_api.py build/mobile-api/mobile.yaml --actual build/test-results/test/mobile-api.json
           "$RUNNER_TEMP/mobile-api-env/bin/python" -B scripts/test_mobile_api.py
       - if: steps.scope.outputs.full == 'true'
@@ -117,9 +96,9 @@ jobs:
       - if: steps.scope.outputs.full == 'true'
         run: scripts/test_dev_db.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && vars.DEV_DELIVERY == 'enabled'
         with:
-          name: api-${{ github.sha }}
+          name: api-${{ env.REVISION }}
           path: build/libs/roomaround.jar
           if-no-files-found: error
           retention-days: 1
