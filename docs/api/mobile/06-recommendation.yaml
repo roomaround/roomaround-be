@@ -639,7 +639,7 @@ paths:
         방장만 가능합니다. 후보 2~3개일 때만 시작합니다. 참여자별로 회차당 알림 한 건을 생성합니다. 마감은 전원 참여, 5일 경과, 예정 시각 중 가장 이른 조건입니다. voteProgress로 제출 인원과 대상 인원을 확인합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -735,7 +735,7 @@ paths:
         투표권이 있는 참여자만 한 표를 제출하며 변경할 수 없습니다. 성공하면 반환된 Round로 표시합니다. 응답 유실이나 409가 발생하면 roundDetail에서 myVote와 마감 여부를 먼저 확인합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -949,7 +949,7 @@ paths:
         방장만 미래 일정으로 변경합니다. 첫 추천 전에는 roundId에 null을 보냅니다. 후보가 있으면 최신 회차 ID를 보냅니다. 개시 전 일정이 지났다면 기존 후보와 참여자를 유지합니다. 무효 투표 후에는 변경된 일정에서 새 추천을 요청하세요. 진행 중인 투표, 동률과 선정 상태에서는 거절합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -969,7 +969,7 @@ paths:
                       capacity: 2
                       expectedAt: '2027-01-20T09:00:00Z'
                       stage: INVALID
-                      nextAction: RECOMMEND
+                      nextAction: RESCHEDULE
                       voteProgress:
                         votedCount: 0
                         eligibleCount: 2
