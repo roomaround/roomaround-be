@@ -14,7 +14,9 @@ import com.roomaround.member.Members
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecords
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -36,6 +38,8 @@ class PartyMembershipTest {
     @Autowired private lateinit var catalog: Catalog
 
     @Autowired private lateinit var parties: Parties
+
+    @Autowired private lateinit var rounds: PartyRounds
 
     @Autowired private lateinit var invitations: Invitations
 
@@ -237,5 +241,76 @@ class PartyMembershipTest {
                 pool.shutdownNow()
             }
         }
+    }
+
+    @Test
+    fun `해산된 파티의 투표 회차 조회는 마감 경과 후에도 투표 상태와 선택을 변경하지 않는다`() {
+        val owner = member()
+        val guest = member()
+        val partyId = partyWith(owner, listOf(guest))
+        val (_, candidates) = themes(2)
+        val round = parties.recommend(partyId, owner, candidates).roundId
+        parties.startVote(partyId, owner, round)
+        parties.vote(partyId, owner, round, candidates.first())
+
+        membership.disband(partyId, owner)
+
+        val beforeDeadline = rounds.round(partyId, owner, round)
+        assertNull(beforeDeadline.round.deadline)
+
+        // 해산 시점은 마감 전이고 현재 시각은 마감 후인 상황을 재현해도 poll/selection이 변경되지 않는다.
+        db.update("update poll set started_at = now() - interval '10 days' where round_id=?", round)
+        db.update("update party set disbanded_at = now() - interval '9 days' where id=?", partyId.value)
+        val afterDeadline = rounds.round(partyId, owner, round)
+        assertNull(afterDeadline.round.deadline)
+        assertNull(afterDeadline.round.selectedThemeId)
+        assertEquals("VOTING", db.queryForObject("select status from poll where round_id=?", String::class.java, round))
+        val selectionCount =
+            db.queryForObject("select count(*) from selection where party_id=?", Int::class.java, partyId.value)
+        assertEquals(0, selectionCount)
+    }
+
+    @Test
+    fun `종료 시각 전 이탈이나 해산은 경험 테마로 오분류되지 않고 해산 후 완료 확인과 미진행 후기를 차단한다`() {
+        val owner = member()
+        val leaver = member()
+        val partyId = partyWith(owner, listOf(leaver))
+        val region = "R-${UUID.randomUUID().toString().take(8)}"
+        db.update("insert into region(code) values (?)", region)
+        val venue = Venue(VenueId(UUID.randomUUID()), "시간 지점", region)
+        catalog.register(venue)
+        val theme = ThemeId(UUID.randomUUID())
+        catalog.register(Theme(theme, venue.id, "시간 테마", durationSeconds = 3600))
+        val round = parties.recommend(partyId, owner, listOf(theme)).roundId
+        parties.selectOnly(partyId, owner, round)
+        val booking =
+            bookings.confirm(
+                partyId,
+                owner,
+                BookingRequest(round, venue.id, Instant.now().plusSeconds(3600), 2, UUID.randomUUID()),
+            )
+
+        // 종료 시각 전 이탈 및 해산 후, 예약 시각을 과거로 이동해 endsAt 경과를 재현한다.
+        membership.leave(partyId, leaver)
+        membership.disband(partyId, owner)
+        db.update(
+            "update booking set scheduled_at = now() - interval '3 hours', duration_seconds = 3600 where party_id=?",
+            partyId.value,
+        )
+        db.update(
+            "update participant set left_at = now() - interval '4 hours' where party_id=? and member_id=?",
+            partyId.value,
+            leaver.value,
+        )
+        db.update("update party set disbanded_at = now() - interval '4 hours' where id=?", partyId.value)
+
+        assertFalse(theme in records.playedThemes(leaver))
+        assertFalse(theme in records.playedThemes(owner))
+        assertFalse(theme in rounds.round(partyId, owner, round).context.played)
+        assertThrows<IllegalStateException> { bookings.reviewBooking(booking.ref, owner) }
+
+        // 해산된 파티에서 종료 시간 미상 예약의 신규 confirmCompletion 쓰기도 차단된다.
+        db.update("update booking set duration_seconds = null where party_id=?", partyId.value)
+        assertThrows<PartyConflict> { bookings.confirmCompletion(booking.ref, owner) }
     }
 }

@@ -65,25 +65,28 @@ internal class PostgresBookings(
         ref: BookingRef,
         actor: MemberId,
     ) {
-        bookings.complete(currentBooking(ref, actor), actor)
+        val (party, booking) = currentBooking(ref, actor)
+        party.requireActive()
+        bookings.complete(booking, actor)
     }
 
     override fun reviewBooking(
         ref: BookingRef,
         actor: MemberId,
     ): Booking {
-        val booking = currentBooking(ref, actor)
-        check(bookings.canReview(booking, actor, parties.now()))
+        val (party, booking) = currentBooking(ref, actor)
+        check(bookings.canReview(booking, actor, party.disbandedAt ?: parties.now()))
         return booking
     }
 
     private fun currentBooking(
         ref: BookingRef,
         actor: MemberId,
-    ): Booking {
-        parties.lock(ref.partyId).requireMember(actor)
+    ): Pair<com.roomaround.party.Party, Booking> {
+        val party = parties.lock(ref.partyId)
+        party.requireMember(actor)
         val booking = checkNotNull(parties.booking(ref.partyId))
         check(booking.revision == ref.revision)
-        return booking
+        return party to booking
     }
 }

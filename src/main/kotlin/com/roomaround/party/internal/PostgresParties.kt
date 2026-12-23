@@ -167,7 +167,8 @@ internal class PostgresParties(
         val round = polls.latest(id)
         val poll = round?.let { polls.load(it, party.expectedAt) }
         val now = parties.now()
-        val result = poll?.resultAt(now)
+        val asOf = party.disbandedAt ?: now
+        val result = poll?.resultAt(asOf)
         if (poll != null && !party.disbanded) polls.finish(poll.round, checkNotNull(result))
         val booking = parties.booking(id)
         return PartyStatus(
@@ -175,10 +176,10 @@ internal class PostgresParties(
             party.full,
             round,
             result,
-            !party.disbanded && poll?.needsVote(actor, now) == true,
+            !party.disbanded && poll?.needsVote(actor, asOf) == true,
             booking,
-            booking != null && bookings.canReview(booking, actor, now),
-            booking?.details?.endsAt?.let { now >= it } == true,
+            booking != null && bookings.canReview(booking, actor, asOf),
+            booking?.details?.endsAt?.let { asOf >= it } == true,
             party.expectedAt,
             !party.disbanded &&
                 party.owner == actor &&

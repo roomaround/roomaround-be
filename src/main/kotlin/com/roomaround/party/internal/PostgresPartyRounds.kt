@@ -178,8 +178,9 @@ internal class PostgresPartyRounds(
         actor: MemberId,
     ): RoundView {
         val poll = polls.load(round, party.expectedAt)
-        val result = poll?.resultAt(parties.now())
-        if (poll != null && result != null) polls.finish(round, result)
+        val asOf = party.disbandedAt ?: parties.now()
+        val result = poll?.resultAt(asOf)
+        if (poll != null && result != null && !party.disbanded) polls.finish(round, result)
         val eligible = rounds.electors(round.roundId)
         val counts = rounds.tally(round.roundId)
         val totals = tally(round, result, eligible, counts)
@@ -189,7 +190,7 @@ internal class PostgresPartyRounds(
             round.roundId,
             round.candidates.toList(),
             statusOf(result),
-            if (result == PollResult.Voting) poll?.deadline else null,
+            if (!party.disbanded && result == PollResult.Voting) poll?.deadline else null,
             rounds.vote(round.roundId, actor),
             totals,
             leaders,

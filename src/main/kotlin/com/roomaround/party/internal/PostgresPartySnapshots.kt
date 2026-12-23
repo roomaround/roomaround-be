@@ -63,18 +63,20 @@ private class SnapshotRow(
     private val members = ids("members").map(::MemberId)
     private val now = row.getTimestamp("as_of").toInstant()
     private val expected = row.getTimestamp("expected_at")?.toInstant()
-    private val disbanded = row.getTimestamp("disbanded_at") != null
+    private val disbandedAt = row.getTimestamp("disbanded_at")?.toInstant()
+    private val disbanded = disbandedAt != null
+    private val asOf = disbandedAt ?: now
     private val capacity = row.getInt("capacity")
     private val eligible = ids("eligible").map(::MemberId).toSet()
     private val votes = ids("voters").map(::MemberId).zip(ids("votes").map(::ThemeId)).toMap()
     private val round =
         row.getObject("round_id", UUID::class.java)?.let { Recommendation(it, ids("themes").map(::ThemeId)) }
     private val poll = row.getTimestamp("started_at")?.let { poll(it.toInstant()) }
-    private val result = poll?.resultAt(now)
+    private val result = poll?.resultAt(asOf)
     private val booking = row.getObject("revision", UUID::class.java)?.let { booking(it) }
     private val details = booking?.details
-    private val played = details?.endsAt?.let { now >= it } == true
-    private val started = details != null && details.endsAt == null && now > details.scheduledAt
+    private val played = details?.endsAt?.let { asOf >= it } == true
+    private val started = details != null && details.endsAt == null && asOf > details.scheduledAt
 
     private fun ids(key: String) = (row.getArray(key).array as Array<*>).map { it as UUID }
 
