@@ -10,6 +10,14 @@
 
 [API 컨테이너 실행과 진단](docs/container.md)에서 ARM64와 x86-64의 검증 절차를 확인하세요.
 
+## 개발 서버 수동 배포
+
+1. [Actions → Deploy dev](https://github.com/roomaround/roomaround-be/actions/workflows/manual-dev.yml)에서 **Run workflow**를 엽니다.
+2. **Use workflow from**은 `develop`으로 두고, **배포할 브랜치 이름**에 같은 저장소의 브랜치를 입력합니다. 기본값은 `develop`입니다. 배포한 코드에는 개발 서버의 앱 DB 권한과 인증 설정이 제공되므로 신뢰하는 브랜치만 지정하세요.
+3. 대기 후 검증을 시작할 때 선택한 브랜치의 최신 커밋을 고정합니다. 실행 요약의 대상 커밋과 [개발 서버 응답](docs/api/mobile.md#개발-서버-배포-확인)을 대조합니다. 실행 중 브랜치가 변경되면 최신 커밋으로 새로 실행하세요.
+
+머지 시 검증과 모바일 명세 게시는 계속됩니다. 공유 DB 보호를 위해 대상 JAR의 Flyway 파일이 `develop`과 다르면 배포를 중단합니다. [실행 조건과 복구 방법](docs/tasks/26/design.md)을 참고하세요.
+
 ## 로컬 실행
 
 JDK 21과 Docker Compose v2 이상이 필요합니다. 프로젝트의 Gradle Wrapper를 사용합니다.
