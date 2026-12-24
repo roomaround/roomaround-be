@@ -455,6 +455,51 @@ internal class DirectInvitationHttpTest {
     }
 
     @Test
+    fun `회차 무효화 후 정원을 늘려 모집으로 돌아온 파티에서는 초대 발송과 수락이 다시 가능하다`() {
+        val (owner, _) = member()
+        val (guest1, _) = member()
+        val (guest2, _) = member()
+        val ownerToken = sessions.accessToken(owner.value)
+        val guest1Token = sessions.accessToken(guest1.value)
+        val guest2Token = sessions.accessToken(guest2.value)
+
+        val partyId = createParty(owner, capacity = 2)
+        val firstId = sendInvite(partyId, ownerToken, guest1)
+        call(HttpMethod.PUT, "/api/v1/invitations/$firstId/reply", guest1Token, 200, mapOf("reply" to "ACCEPTED"))
+        val round = parties.recommend(partyId, owner, listOf(themeId))
+        parties.selectOnly(partyId, owner, round.roundId)
+
+        val criteria =
+            mapOf(
+                "regions" to listOf("SEOUL-MAPO"),
+                "genres" to listOf("추리"),
+                "difficulties" to emptyList<String>(),
+            )
+        val editBody =
+            mapOf(
+                "name" to "평일 추리 모임",
+                "intro" to "함께 추리해요",
+                "capacity" to 3,
+                "expectedAt" to "2100-01-01T00:00:00Z",
+                "criteria" to criteria,
+                "invalidateCandidates" to true,
+                "confirmedRoundId" to round.roundId,
+            )
+        call(HttpMethod.PUT, "/api/v1/parties/${partyId.value}", ownerToken, 200, editBody)
+
+        val invitePath = "/api/v1/parties/${partyId.value}/invitations"
+        val reopened = call(HttpMethod.POST, invitePath, ownerToken, 200, mapOf("memberId" to guest2.value))
+        assertEquals("PENDING", reopened["status"].asString())
+        assertTrue(reopened["expiresReason"].isNull)
+        assertEquals(1, reopened["vacancies"].asInt())
+
+        val replyPath = "/api/v1/invitations/${reopened["id"].asString()}/reply"
+        val accepted = call(HttpMethod.PUT, replyPath, guest2Token, 200, mapOf("reply" to "ACCEPTED"))
+        assertEquals("ACCEPTED", accepted["status"].asString())
+        assertEquals(0, accepted["vacancies"].asInt())
+    }
+
+    @Test
     fun `지명 초대 OpenAPI 문서는 계약된 경로, 응답 코드와 스키마를 노출한다`() {
         val docs = call(HttpMethod.GET, "/v3/api-docs", null, 200)
         val paths = docs["paths"]

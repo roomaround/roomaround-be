@@ -291,7 +291,11 @@ internal class PostgresDirectInvitations(
         db
             .query(
                 """select p.name,
-                          (exists(select 1 from poll where party_id = p.id)
+                          (exists(
+                               select 1 from poll v
+                               join recommendation r on r.id = v.round_id
+                               where r.party_id = p.id and not r.invalidated
+                           )
                            or exists(select 1 from selection where party_id = p.id)
                            or exists(select 1 from booking where party_id = p.id)) as started
                    from party p where p.id = ?""",
@@ -307,7 +311,11 @@ internal class PostgresDirectInvitations(
                           p.name,
                           p.expected_at,
                           clock_timestamp() as now_ts,
-                          (exists(select 1 from poll where party_id = p.id)
+                          (exists(
+                               select 1 from poll v
+                               join recommendation r on r.id = v.round_id
+                               where r.party_id = p.id and not r.invalidated
+                           )
                            or exists(select 1 from selection where party_id = p.id)
                            or exists(select 1 from booking where party_id = p.id)) as started,
                           array(select member_id from participant where party_id = p.id) as members
