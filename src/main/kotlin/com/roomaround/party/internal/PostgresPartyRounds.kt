@@ -50,6 +50,7 @@ internal class PostgresPartyRounds(
         ranker: (RecommendationContext) -> Ranking,
     ): RecommendationOutcome {
         val party = owner(id, actor)
+        party.requireActive()
         val replay = rounds.byRequest(id, requestId)
         return if (replay != null) {
             if (replay.invalidated || replay.previousRoundId != previousRound) throw PartyConflict()
@@ -112,6 +113,7 @@ internal class PostgresPartyRounds(
         theme: ThemeId,
     ): RoundDetail {
         val party = owner(id, actor)
+        party.requireActive()
         val current = polls.latest(id)
         if (current?.roundId != roundId) throw StaleRound()
         if (theme !in current.candidates) throw InvalidCandidate()
@@ -176,8 +178,9 @@ internal class PostgresPartyRounds(
         actor: MemberId,
     ): RoundView {
         val poll = polls.load(round, party.expectedAt)
-        val result = poll?.resultAt(parties.now())
-        if (poll != null && result != null) polls.finish(round, result)
+        val asOf = party.disbandedAt ?: parties.now()
+        val result = poll?.resultAt(asOf)
+        if (poll != null && result != null && !party.disbanded) polls.finish(round, result)
         val eligible = rounds.electors(round.roundId)
         val counts = rounds.tally(round.roundId)
         val totals = tally(round, result, eligible, counts)
@@ -188,7 +191,7 @@ internal class PostgresPartyRounds(
             round.roundId,
             round.candidates.toList(),
             statusOf(result),
-            if (result == PollResult.Voting) poll?.deadline else null,
+            if (!party.disbanded && result == PollResult.Voting) poll?.deadline else null,
             rounds.vote(round.roundId, actor),
             totals,
             leaders,

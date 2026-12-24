@@ -48,6 +48,7 @@ internal class PostgresPollOperations(
         roundId: UUID,
     ): RoundDetail {
         val party = owner(id, actor)
+        party.requireActive()
         val current = polls.latest(id)
         if (current?.roundId != roundId) throw StaleRound()
         val now = parties.now()
@@ -67,6 +68,7 @@ internal class PostgresPollOperations(
         theme: ThemeId,
     ): RoundDetail {
         val party = member(id, actor)
+        party.requireActive()
         val current = polls.latest(id)
         if (current?.roundId != roundId) throw StaleRound()
         val poll = polls.load(current, party.expectedAt) ?: throw PollClosed()
@@ -93,6 +95,7 @@ internal class PostgresPollOperations(
         expectedAt: Instant,
     ) {
         val party = owner(id, actor)
+        party.requireActive()
         val normalized = expectedAt.truncatedTo(ChronoUnit.MICROS)
         val now = parties.now()
         if (normalized <= now || normalized > MAX_EXPECTED_AT) throw InvalidSchedule()

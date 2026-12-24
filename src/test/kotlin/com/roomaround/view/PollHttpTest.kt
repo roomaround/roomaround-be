@@ -514,6 +514,19 @@ internal class PollHttpTest {
         assertEquals("RECOMMENDED", nextRound["status"].asString())
     }
 
+    @Test
+    fun `해산된 파티는 투표 시작과 투표 제출 및 일정 재설정을 STATE_CONFLICT로 거부한다`() {
+        val future = Instant.parse("2101-01-01T00:00:00Z").toString()
+        val f = fixture(listOf("가", "나"))
+        val roundId = recommend(f)["id"].asString()
+        val candidates = call(HttpMethod.GET, "${f.roundsPath}/$roundId", f.ownerToken, 200).candidateIds()
+        db.update("update party set disbanded_at = clock_timestamp() where id = ?", f.party.value)
+
+        assertEquals("STATE_CONFLICT", startPoll(f, roundId, 409)["code"].asString())
+        assertEquals("STATE_CONFLICT", castVote(f, roundId, candidates[0], 409, f.ownerToken)["code"].asString())
+        assertEquals("STATE_CONFLICT", reschedule(f, roundId, future, 409)["code"].asString())
+    }
+
     private companion object {
         const val CAPACITY = 2
         const val REGION_LENGTH = 40

@@ -10,6 +10,7 @@ internal class Party(
     private val capacity: Int,
     val members: Set<MemberId>,
     val expectedAt: Instant?,
+    val disbandedAt: Instant? = null,
 ) {
     init {
         require(owner in members && members.size <= capacity)
@@ -17,7 +18,13 @@ internal class Party(
 
     val full: Boolean get() = members.size == capacity
 
+    val disbanded: Boolean get() = disbandedAt != null
+
     val vacancies: Int get() = (capacity - members.size).coerceAtLeast(0)
+
+    fun requireActive() {
+        if (disbanded) throw PartyConflict()
+    }
 
     fun expired(now: Instant): Boolean = expectedAt != null && expectedAt <= now
 

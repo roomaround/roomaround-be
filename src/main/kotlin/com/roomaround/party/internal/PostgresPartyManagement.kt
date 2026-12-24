@@ -84,6 +84,7 @@ internal class PostgresPartyManagement(
         val party = parties.lock(id)
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
         val conditions = input.normalized()
         val now = parties.now()
         conditions.validate(filters, now, party.members.size)

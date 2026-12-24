@@ -28,7 +28,7 @@ internal class RoundStore(
     ): Boolean =
         db
             .queryForList(
-                "select 1 from participant where party_id=? and member_id=?",
+                "select 1 from participant where party_id=? and member_id=? and left_at is null",
                 Int::class.java,
                 id.value,
                 actor.value,
@@ -115,12 +115,22 @@ internal class RoundStore(
         return db
             .query(
                 """select distinct s.theme_id from selection s
+                   join party pt on pt.id=s.party_id
                    join booking b on b.party_id=s.party_id
                    join participant p on p.party_id=s.party_id
                    where p.member_id in ($marks) and (
                      exists (select 1 from play_completion c where c.party_id=s.party_id and c.member_id=p.member_id)
                      or (b.duration_seconds is not null
-                         and b.scheduled_at + b.duration_seconds * interval '1 second' <= clock_timestamp()))""",
+                         and b.scheduled_at + b.duration_seconds * interval '1 second' <= clock_timestamp()
+                         and (p.left_at is null
+                              or p.left_at >= b.scheduled_at + b.duration_seconds * interval '1 second')
+                         and not exists (
+                              select 1 from booking_exclusion e
+                              where e.party_id=s.party_id
+                                and e.revision=b.revision
+                                and e.member_id=p.member_id)
+                         and (pt.disbanded_at is null
+                              or pt.disbanded_at >= b.scheduled_at + b.duration_seconds * interval '1 second')))""",
                 PreparedStatementSetter { ps ->
                     members.forEachIndexed { index, member -> ps.setObject(index + 1, member.value) }
                 },
@@ -150,7 +160,13 @@ internal class RoundStore(
             ?.let(::ThemeId)
 
     fun electors(round: UUID): Int =
-        checkNotNull(db.queryForObject("select count(*) from elector where round_id=?", Int::class.java, round))
+        checkNotNull(
+            db.queryForObject(
+                "select count(*) from elector where round_id=? and excluded_at is null",
+                Int::class.java,
+                round,
+            ),
+        )
 }
 
 private fun JdbcTemplate.loadRound(round: UUID): Recommendation =

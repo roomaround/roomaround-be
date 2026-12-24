@@ -68,6 +68,7 @@ internal class PostgresBookings(
     ) {
         val party = parties.lock(ref.partyId)
         if (actor !in party.members) throw PartyMissing()
+        party.requireActive()
         val booking = parties.booking(ref.partyId) ?: throw StaleBooking()
         if (booking.revision != ref.revision) throw StaleBooking()
         bookings.complete(booking, actor)
@@ -77,8 +78,8 @@ internal class PostgresBookings(
         ref: BookingRef,
         actor: MemberId,
     ): Booking {
-        val booking = currentBooking(ref, actor)
-        if (!bookings.canReview(booking, actor, parties.now())) throw PartyConflict()
+        val (party, booking) = currentBooking(ref, actor)
+        if (!bookings.canReview(booking, actor, party.disbandedAt ?: parties.now())) throw PartyConflict()
         return booking
     }
 
@@ -89,16 +90,18 @@ internal class PostgresBookings(
         val party = parties.lock(id)
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
         return party
     }
 
     private fun currentBooking(
         ref: BookingRef,
         actor: MemberId,
-    ): Booking {
-        parties.lock(ref.partyId).requireMember(actor)
+    ): Pair<Party, Booking> {
+        val party = parties.lock(ref.partyId)
+        party.requireMember(actor)
         val booking = parties.booking(ref.partyId) ?: throw StaleBooking()
         if (booking.revision != ref.revision) throw StaleBooking()
-        return booking
+        return party to booking
     }
 }

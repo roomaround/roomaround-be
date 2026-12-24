@@ -500,6 +500,80 @@ internal class DirectInvitationHttpTest {
     }
 
     @Test
+    fun `해산된 파티는 지명 초대를 거부하고 기존 대기 초대를 DISBANDED 만료로 노출한다`() {
+        val (owner, _) = member("해산방장")
+        val (guest, _) = member("해산게스트")
+        val (other, _) = member("해산후보")
+        val ownerToken = sessions.accessToken(owner.value)
+        val guestToken = sessions.accessToken(guest.value)
+        val partyId = createParty(owner, capacity = 3)
+        val invId = sendInvite(partyId, ownerToken, guest)
+
+        db.update("update party set disbanded_at = clock_timestamp() where id = ?", partyId.value)
+
+        val inviteErr =
+            call(
+                HttpMethod.POST,
+                "/api/v1/parties/${partyId.value}/invitations",
+                ownerToken,
+                409,
+                mapOf("memberId" to other.value),
+            )
+        assertEquals("STATE_CONFLICT", inviteErr["code"].asString())
+
+        val detail = call(HttpMethod.GET, "/api/v1/invitations/$invId", guestToken, 200)
+        assertEquals("EXPIRED", detail["status"].asString())
+        assertEquals("DISBANDED", detail["expiresReason"].asString())
+
+        val replyErr =
+            call(
+                HttpMethod.PUT,
+                "/api/v1/invitations/$invId/reply",
+                guestToken,
+                409,
+                mapOf("reply" to "ACCEPTED"),
+            )
+        assertEquals("INVITE_EXPIRED", replyErr["code"].asString())
+    }
+
+    @Test
+    fun `이탈한 회원은 재초대를 수락해 파티에 다시 참여할 수 있다`() {
+        val (owner, _) = member("재참여방장")
+        val (guest, _) = member("재참여게스트")
+        val ownerToken = sessions.accessToken(owner.value)
+        val guestToken = sessions.accessToken(guest.value)
+        val partyId = createParty(owner, capacity = 2)
+
+        val firstInvId = sendInvite(partyId, ownerToken, guest)
+        call(HttpMethod.PUT, "/api/v1/invitations/$firstInvId/reply", guestToken, 200, mapOf("reply" to "ACCEPTED"))
+        db.update(
+            "update participant set left_at = clock_timestamp() where party_id = ? and member_id = ?",
+            partyId.value,
+            guest.value,
+        )
+
+        val secondInvId = sendInvite(partyId, ownerToken, guest)
+        val rejoined =
+            call(
+                HttpMethod.PUT,
+                "/api/v1/invitations/$secondInvId/reply",
+                guestToken,
+                200,
+                mapOf("reply" to "ACCEPTED"),
+            )
+        assertEquals("ACCEPTED", rejoined["status"].asString())
+        assertEquals(0, rejoined["vacancies"].asInt())
+        val activeCount =
+            db.queryForObject(
+                "select count(*) from participant where party_id = ? and member_id = ? and left_at is null",
+                Int::class.java,
+                partyId.value,
+                guest.value,
+            )
+        assertEquals(1, activeCount)
+    }
+
+    @Test
     fun `지명 초대 OpenAPI 문서는 계약된 경로, 응답 코드와 스키마를 노출한다`() {
         val docs = call(HttpMethod.GET, "/v3/api-docs", null, 200)
         val paths = docs["paths"]

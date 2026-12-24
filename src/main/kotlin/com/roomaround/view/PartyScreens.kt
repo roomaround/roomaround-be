@@ -172,6 +172,7 @@ class PartyScreens(
         reviewed: Boolean,
     ): NextAction {
         val status = party.status
+        if (status.stage == PartyStage.DISBANDED) return NextAction.NONE
         return when {
             status.needsVote -> NextAction.VOTE
             party.needsCompletion -> NextAction.CONFIRM_COMPLETION

@@ -7,6 +7,7 @@ import com.roomaround.party.Booking
 import com.roomaround.party.BookingDetails
 import com.roomaround.party.Invitation
 import com.roomaround.party.Invitations
+import com.roomaround.party.PartyConflict
 import com.roomaround.party.PartyId
 import com.roomaround.party.PartyStatus
 import com.roomaround.party.PollResult
@@ -33,6 +34,7 @@ internal class PostgresInvitations(
     ): Invitation {
         val party = parties.lock(id)
         party.requireOwner(actor)
+        party.requireActive()
         party.requireUpcoming(parties.now())
         party.requireVacancy(recipient)
         val invitation = Invitation(UUID.randomUUID(), id, actor, recipient)
@@ -56,10 +58,16 @@ internal class PostgresInvitations(
         val original = parties.invitation(party, invitationId)
         val answer = original.answeredBy(actor, reply)
         if (original.reply == null) {
+            if (party.disbanded || parties.invitationExpired(party.id, invitationId)) throw PartyConflict()
             if (reply == Reply.ACCEPTED) {
                 party.requireUpcoming(parties.now())
                 party.requireVacancy(actor)
-                db.update("insert into participant(party_id,member_id) values (?,?)", id, actor.value)
+                db.update(
+                    """insert into participant(party_id,member_id,left_at) values (?,?,null)
+                       on conflict (party_id,member_id) do update set left_at=null""",
+                    id,
+                    actor.value,
+                )
             }
             db.update("update invitation set reply=? where id=?", reply.name, invitationId)
             events.publishEvent(answer)

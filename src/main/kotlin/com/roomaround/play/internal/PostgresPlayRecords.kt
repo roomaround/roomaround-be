@@ -113,12 +113,22 @@ internal class PostgresPlayRecords(
                    where r.member_id=?
                    union
                    select distinct s.theme_id from selection s
+                   join party pt on pt.id=s.party_id
                    join booking b on b.party_id=s.party_id
                    join participant p on p.party_id=s.party_id
                    where p.member_id=? and (
                      exists (select 1 from play_completion c where c.party_id=s.party_id and c.member_id=p.member_id)
                      or (b.duration_seconds is not null
-                         and b.scheduled_at + b.duration_seconds * interval '1 second' <= clock_timestamp()))""",
+                         and b.scheduled_at + b.duration_seconds * interval '1 second' <= clock_timestamp()
+                         and (p.left_at is null
+                              or p.left_at >= b.scheduled_at + b.duration_seconds * interval '1 second')
+                         and not exists (
+                              select 1 from booking_exclusion e
+                              where e.party_id=s.party_id
+                                and e.revision=b.revision
+                                and e.member_id=p.member_id)
+                         and (pt.disbanded_at is null
+                              or pt.disbanded_at >= b.scheduled_at + b.duration_seconds * interval '1 second')))""",
                 UUID::class.java,
                 actor.value,
                 actor.value,
