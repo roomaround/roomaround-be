@@ -1,0 +1,94 @@
+name: Deploy dev
+run-name: Deploy dev · ${{ inputs.branch }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 배포할 브랜치 이름 (Use workflow from은 develop으로 유지)
+        type: string
+        required: true
+        default: develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-delivery
+  cancel-in-progress: false
+
+jobs:
+  target:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      revision: ${{ steps.target.outputs.revision }}
+    steps:
+      - name: Check workflow branch and delivery settings
+        env:
+          DELIVERY: ${{ vars.DEV_DELIVERY }}
+          MIGRATION: ${{ vars.DEV_AUTO_MIGRATE }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/develop && "$DELIVERY" == enabled && "$MIGRATION" == approved ]] || {
+            echo "::error::develop에서 실행하고 DEV_DELIVERY 및 DEV_AUTO_MIGRATE 설정을 확인하세요."
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the deployment branch
+        id: target
+        env:
+          BRANCH: ${{ inputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          revision=$(python3 -I scripts/ci/dev_target.py)
+          echo "$revision" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    needs: target
+    # 재사용 워크플로의 push 전용 명세 게시가 요구하는 권한 상한이다. 검증 작업은 읽기만 허용한다.
+    permissions:
+      contents: write
+    uses: ./.github/workflows/verify.yml
+    with:
+      revision: ${{ needs.target.outputs.revision }}
+
+  migrate:
+    needs: [target, verify]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/migrate-dev.yml
+    with:
+      revision: ${{ needs.target.outputs.revision }}
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+      db_user: ${{ secrets.DEV_MIGRATION_USER }}
+      db_ca: ${{ secrets.DEV_DB_CA_BASE64 }}
+
+  publish:
+    needs: [target, migrate]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-dev.yml
+    with:
+      revision: ${{ needs.target.outputs.revision }}
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+
+  deploy:
+    needs: [target, migrate, publish]
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy-dev.yml
+    with:
+      revision: ${{ needs.target.outputs.revision }}
+      digest: ${{ needs.publish.outputs.digest }}
+      schema: ${{ needs.migrate.outputs.schema }}
+    secrets:
+      account: ${{ secrets.DEV_AWS_ACCOUNT }}
+      instance: ${{ secrets.DEV_INSTANCE_ID }}
+      host: ${{ secrets.DEV_API_HOST }}

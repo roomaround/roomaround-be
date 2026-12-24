@@ -49,6 +49,6 @@ Kotlin과 Spring Boot MVC로 만든 하나의 서버가 PostgreSQL을 사용합�
 
 ## 개발 서버 인증 경로
 
-개발 API의 기본 주소는 [https://roomaround-dev.kro.kr](https://roomaround-dev.kro.kr)입니다. develop 반영 후 검증에 성공한 커밋을 자동 배포합니다. [첫 배포 실행](https://github.com/roomaround/roomaround-be/actions/runs/50652429360)과 [배포 기록](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/26/plan.md)을 참고하세요.
+개발 API의 기본 주소는 [https://roomaround-dev.kro.kr](https://roomaround-dev.kro.kr)입니다. [Deploy dev](https://github.com/roomaround/roomaround-be/actions/workflows/manual-dev.yml)에서 배포할 브랜치(기본 develop)를 지정해 수동으로 배포합니다. [실행 방법](https://github.com/roomaround/roomaround-be/blob/develop/README.md#개발-서버-수동-배포)을 확인하세요. [첫 배포 실행](https://github.com/roomaround/roomaround-be/actions/runs/50652429360)과 [배포 기록](https://github.com/roomaround/roomaround-be/blob/develop/docs/tasks/26/plan.md)을 참고하세요.
 
 프록시 뒤에서 로그인 요청을 구분하려면 [개발 인증 설정](https://github.com/roomaround/roomaround-be/blob/develop/docs/api/auth.md)과 [ADR 0006](https://github.com/roomaround/roomaround-be/wiki/ADR-0006)을 확인하세요.

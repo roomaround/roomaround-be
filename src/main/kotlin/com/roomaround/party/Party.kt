@@ -20,6 +20,8 @@ internal class Party(
 
     val disbanded: Boolean get() = disbandedAt != null
 
+    val vacancies: Int get() = (capacity - members.size).coerceAtLeast(0)
+
     fun requireActive() {
         if (disbanded) throw PartyConflict()
     }

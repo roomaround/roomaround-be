@@ -1,7 +1,14 @@
 // 소셜 식별자, 공개 프로필, 약관 이력과 개인 취향의 계약을 정의한다.
 package com.roomaround.member
 
+import com.roomaround.api.CursorPage
 import com.roomaround.catalog.ThemeId
+import java.time.Instant
+
+data class BookmarkEntry(
+    val themeId: ThemeId,
+    val savedAt: Instant,
+)
 
 data class Identity(
     val provider: String,
@@ -89,4 +96,10 @@ interface Members {
     )
 
     fun bookmarks(member: MemberId): Set<ThemeId>
+
+    fun bookmarkPage(
+        member: MemberId,
+        cursor: String? = null,
+        limit: Int? = null,
+    ): CursorPage<BookmarkEntry>
 }

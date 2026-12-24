@@ -6,8 +6,14 @@ import com.roomaround.party.Booking
 import com.roomaround.party.BookingRef
 import com.roomaround.party.BookingRequest
 import com.roomaround.party.Bookings
+import com.roomaround.party.OwnerRequired
+import com.roomaround.party.Party
+import com.roomaround.party.PartyConflict
 import com.roomaround.party.PartyId
+import com.roomaround.party.PartyMissing
 import com.roomaround.party.PollResult
+import com.roomaround.party.StaleBooking
+import com.roomaround.party.StaleRound
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
@@ -24,13 +30,12 @@ internal class PostgresBookings(
         actor: MemberId,
         request: BookingRequest,
     ): Booking {
-        val party = parties.lock(id)
-        party.requireOwner(actor)
-        party.requireActive()
-        val poll = checkNotNull(polls.latest(id)?.let { polls.load(it, party.expectedAt) })
-        check(poll.round.roundId == request.roundId)
+        val party = owner(id, actor)
+        val latest = polls.latest(id) ?: throw PartyConflict()
+        if (latest.roundId != request.roundId) throw StaleRound()
+        val poll = polls.load(latest, party.expectedAt) ?: throw PartyConflict()
         val result = poll.resultAt(parties.now())
-        check(result is PollResult.Selected)
+        if (result !is PollResult.Selected) throw PartyConflict()
         polls.finish(poll.round, result)
         return bookings.confirm(party, result.themeId, request)
     }
@@ -41,13 +46,11 @@ internal class PostgresBookings(
         revision: UUID,
         request: BookingRequest,
     ): Booking {
-        val party = parties.lock(id)
-        party.requireOwner(actor)
-        party.requireActive()
-        val booking = checkNotNull(parties.booking(id))
-        check(booking.revision == revision && polls.latest(id)?.roundId == request.roundId)
-        bookings.cancel(id, revision)
-        return bookings.confirm(party, booking.themeId, request)
+        val party = owner(id, actor)
+        val booking = parties.booking(id) ?: throw StaleBooking()
+        if (booking.revision != revision) throw StaleBooking()
+        if (polls.latest(id)?.roundId != request.roundId) throw StaleRound()
+        return bookings.revise(party, booking, request)
     }
 
     override fun cancelBooking(
@@ -55,9 +58,7 @@ internal class PostgresBookings(
         actor: MemberId,
         revision: UUID,
     ) {
-        val party = parties.lock(id)
-        party.requireOwner(actor)
-        party.requireActive()
+        owner(id, actor)
         bookings.cancel(id, revision)
     }
 
@@ -65,8 +66,11 @@ internal class PostgresBookings(
         ref: BookingRef,
         actor: MemberId,
     ) {
-        val (party, booking) = currentBooking(ref, actor)
+        val party = parties.lock(ref.partyId)
+        if (actor !in party.members) throw PartyMissing()
         party.requireActive()
+        val booking = parties.booking(ref.partyId) ?: throw StaleBooking()
+        if (booking.revision != ref.revision) throw StaleBooking()
         bookings.complete(booking, actor)
     }
 
@@ -75,18 +79,29 @@ internal class PostgresBookings(
         actor: MemberId,
     ): Booking {
         val (party, booking) = currentBooking(ref, actor)
-        check(bookings.canReview(booking, actor, party.disbandedAt ?: parties.now()))
+        if (!bookings.canReview(booking, actor, party.disbandedAt ?: parties.now())) throw PartyConflict()
         return booking
+    }
+
+    private fun owner(
+        id: PartyId,
+        actor: MemberId,
+    ): Party {
+        val party = parties.lock(id)
+        if (actor !in party.members) throw PartyMissing()
+        if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
+        return party
     }
 
     private fun currentBooking(
         ref: BookingRef,
         actor: MemberId,
-    ): Pair<com.roomaround.party.Party, Booking> {
+    ): Pair<Party, Booking> {
         val party = parties.lock(ref.partyId)
         party.requireMember(actor)
-        val booking = checkNotNull(parties.booking(ref.partyId))
-        check(booking.revision == ref.revision)
+        val booking = parties.booking(ref.partyId) ?: throw StaleBooking()
+        if (booking.revision != ref.revision) throw StaleBooking()
         return party to booking
     }
 }

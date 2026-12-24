@@ -9,10 +9,10 @@ paths:
       operationId: serviceNotices
       summary: 서비스 공지 목록
       description: |-
-        최근 공지부터 표시합니다. 개인 알림과 구분합니다.
+        최근 공지부터 표시합니다. 개인 알림과 구분합니다. 설정(`roomaround.notices.items`)에 `published: true`로 등록한 공지만 최신순(`publishedAt` 내림차순, `id` 내림차순)으로 반환합니다.
 
         서비스 접근 토큰 불필요.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -69,10 +69,10 @@ paths:
       operationId: noticeDetail
       summary: 공지 본문
       description: |-
-        앱에서 선택한 공지 한 건입니다.
+        앱에서 선택한 공지 한 건입니다. 미공개이거나 존재하지 않는 공지는 404입니다.
 
         서비스 접근 토큰 불필요.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
