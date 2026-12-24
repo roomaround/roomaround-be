@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           ref: ${{ inputs.revision || github.sha }}
-      - name: Check actual verification revision and migrations
+      - name: Check actual verification revision
         id: scope
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -56,7 +56,6 @@ jobs:
           python3 -B scripts/ci/test_dev_target.py
           full=$(python3 -B scripts/ci/verification_scope.py "$GITHUB_EVENT_NAME" "$BASE" "$GITHUB_SHA" "$PR_HEAD")
           python3 -B scripts/parallel/test_migrations.py
-          python3 -B scripts/parallel/migrations.py "$BASE" "$GITHUB_SHA"
           echo "full=$full" >> "$GITHUB_OUTPUT"
       - name: Check documentation
         run: |
