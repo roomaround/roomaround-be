@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 48개   ·   설계 43개**
+    **총 91개   ·   develop 구현 53개   ·   설계 38개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -2311,12 +2311,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: findInvitee
-      summary: '[설계] 닉네임으로 초대 대상 확인'
+      summary: '[구현] 닉네임으로 초대 대상 확인'
       description: |-
         방장만 가능합니다. 영문 대소문자를 무시한 완전 일치 검색입니다. 일치하지 않으면 404이며 차단 여부는 노출하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2367,12 +2367,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: inviteMember
-      summary: '[설계] 회원 지명 초대'
+      summary: '[구현] 회원 지명 초대'
       description: |-
         방장만 가능합니다. 모집 중에만 초대합니다. 대기 중인 중복 초대는 새 알림을 만들지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2428,12 +2428,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: partyInvitations
-      summary: '[설계] 발송한 초대 목록'
+      summary: '[구현] 발송한 초대 목록'
       description: |-
         방장만 가능합니다. 응답과 만료 상태를 표시합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2512,12 +2512,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: invitation
-      summary: '[설계] 초대 상태 조회'
+      summary: '[구현] 초대 상태 조회'
       description: |-
         발신자 또는 수신자가 조회합니다. 알림을 읽어도 수락되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2564,12 +2564,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: replyInvitation
-      summary: '[설계] 지명 초대 수락 또는 거절'
+      summary: '[구현] 지명 초대 수락 또는 거절'
       description: |-
         수신자만 응답합니다. 같은 응답은 재요청할 수 있습니다. 마지막 자리 경합에서 실패하면 최신 상태를 조회합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10395,4 +10395,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: c85fc5fa7bdf0c10396114905835936d4308b33b
+x-source-revision: bbc8ab4d37e1c8fc89cfeacb370b09de64db49e2
