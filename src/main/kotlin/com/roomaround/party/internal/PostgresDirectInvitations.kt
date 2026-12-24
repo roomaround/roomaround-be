@@ -84,6 +84,7 @@ internal class PostgresDirectInvitations(
         val party = parties.lock(partyId)
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
+        party.requireActive()
         val activeRecipient =
             db.queryForObject(
                 "select exists(select 1 from member_account where id = ? and auth_status = 'ACTIVE')",
@@ -201,11 +202,18 @@ internal class PostgresDirectInvitations(
             }
             throw PartyConflict()
         }
-        val expiresReason = resolveExpiresReason(party, meta.started, original.recipient, now)
+        val expiresReason =
+            resolveExpiresReason(
+                party,
+                parties.invitationExpired(partyId, invitationId),
+                meta.started,
+                original.recipient,
+                now,
+            )
         if (expiresReason != null) throw expiresReason.toFailure()
         if (reply == Reply.ACCEPTED) {
             if (blocks.isBlockedBetween(party.owner, actor)) throw PartyConflict()
-            db.update("insert into participant(party_id, member_id) values (?, ?)", partyId.value, actor.value)
+            upsertParticipant(partyId, actor)
         }
         db.update("update invitation set reply = ? where id = ?", reply.name, invitationId)
         val updated = original.copy(reply = reply)
@@ -232,7 +240,7 @@ internal class PostgresDirectInvitations(
         val rows =
             if (after == null) {
                 db.query(
-                    """select id, party_id, recipient_id, reply
+                    """select id, party_id, recipient_id, reply, expired_at is not null as expired
                        from invitation
                        where party_id = ?
                        order by id desc
@@ -243,6 +251,7 @@ internal class PostgresDirectInvitations(
                             partyId = PartyId(row.uuid("party_id")),
                             recipient = MemberId(row.uuid("recipient_id")),
                             reply = row.getString("reply")?.let(Reply::valueOf),
+                            expired = row.getBoolean("expired"),
                         )
                     },
                     context.id.value,
@@ -251,7 +260,7 @@ internal class PostgresDirectInvitations(
             } else {
                 val afterId = parseCursorUuid(after.id)
                 db.query(
-                    """select id, party_id, recipient_id, reply
+                    """select id, party_id, recipient_id, reply, expired_at is not null as expired
                        from invitation
                        where party_id = ? and id < ?
                        order by id desc
@@ -262,6 +271,7 @@ internal class PostgresDirectInvitations(
                             partyId = PartyId(row.uuid("party_id")),
                             recipient = MemberId(row.uuid("recipient_id")),
                             reply = row.getString("reply")?.let(Reply::valueOf),
+                            expired = row.getBoolean("expired"),
                         )
                     },
                     context.id.value,
@@ -275,17 +285,31 @@ internal class PostgresDirectInvitations(
     private fun findInvitationRow(invitationId: UUID): InvitationRow? =
         db
             .query(
-                "select id, party_id, recipient_id, reply from invitation where id = ?",
+                """select id, party_id, recipient_id, reply, expired_at is not null as expired
+                   from invitation where id = ?""",
                 { row, _ ->
                     InvitationRow(
                         id = row.uuid("id"),
                         partyId = PartyId(row.uuid("party_id")),
                         recipient = MemberId(row.uuid("recipient_id")),
                         reply = row.getString("reply")?.let(Reply::valueOf),
+                        expired = row.getBoolean("expired"),
                     )
                 },
                 invitationId,
             ).singleOrNull()
+
+    private fun upsertParticipant(
+        partyId: PartyId,
+        actor: MemberId,
+    ) {
+        db.update(
+            """insert into participant(party_id, member_id, left_at) values (?, ?, null)
+               on conflict (party_id, member_id) do update set left_at = null""",
+            partyId.value,
+            actor.value,
+        )
+    }
 
     private fun loadPartyMeta(partyId: PartyId): PartyMeta =
         db
@@ -310,6 +334,7 @@ internal class PostgresDirectInvitations(
                           p.capacity,
                           p.name,
                           p.expected_at,
+                          p.disbanded_at is not null as disbanded,
                           clock_timestamp() as now_ts,
                           (exists(
                                select 1 from poll v
@@ -318,7 +343,7 @@ internal class PostgresDirectInvitations(
                            )
                            or exists(select 1 from selection where party_id = p.id)
                            or exists(select 1 from booking where party_id = p.id)) as started,
-                          array(select member_id from participant where party_id = p.id) as members
+                          array(select member_id from participant where party_id = p.id and left_at is null) as members
                    from party p where p.id = ?""",
                 { row, _ ->
                     val members =
@@ -331,6 +356,7 @@ internal class PostgresDirectInvitations(
                         capacity = row.getInt("capacity"),
                         name = row.getString("name"),
                         expectedAt = row.getTimestamp("expected_at")?.toInstant(),
+                        disbanded = row.getBoolean("disbanded"),
                         now = row.getTimestamp("now_ts").toInstant(),
                         started = row.getBoolean("started"),
                         members = members,
@@ -357,6 +383,7 @@ private data class PartyContext(
     val capacity: Int,
     val name: String,
     val expectedAt: Instant?,
+    val disbanded: Boolean,
     val now: Instant,
     val started: Boolean,
     val members: Set<MemberId>,
@@ -371,15 +398,19 @@ private data class InvitationRow(
     val partyId: PartyId,
     val recipient: MemberId,
     val reply: Reply?,
+    val expired: Boolean,
 )
 
 private fun resolveExpiresReason(
     party: Party,
+    expired: Boolean,
     started: Boolean,
     recipient: MemberId,
     now: Instant,
 ): InvitationExpiresReason? =
     when {
+        party.disbanded -> InvitationExpiresReason.DISBANDED
+        expired -> InvitationExpiresReason.EXPIRED
         recipient in party.members -> InvitationExpiresReason.ALREADY_JOINED
         started -> InvitationExpiresReason.STARTED
         party.full -> InvitationExpiresReason.FULL
@@ -403,6 +434,8 @@ private fun InvitationRow.toView(context: PartyContext): InvitationView {
     }
     val reason =
         when {
+            context.disbanded -> InvitationExpiresReason.DISBANDED
+            expired -> InvitationExpiresReason.EXPIRED
             recipient in context.members -> InvitationExpiresReason.ALREADY_JOINED
             context.started -> InvitationExpiresReason.STARTED
             context.full -> InvitationExpiresReason.FULL
