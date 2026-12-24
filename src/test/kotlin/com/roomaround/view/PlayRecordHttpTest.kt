@@ -295,6 +295,20 @@ internal class PlayRecordHttpTest {
         val nullRes = callRaw(HttpMethod.POST, finished.recordPath(), finished.ownerToken, 400, failureWithNull)
         assertEquals("INVALID_PERFORMANCE", checkNotNull(nullRes.body)["code"].asString())
 
+        val successWithNullElapsed =
+            """{"requestId":"${UUID.randomUUID()}","performance":""" +
+                """{"escaped":true,"hints":1,"elapsedSeconds":null,"remainingSeconds":200}}"""
+        val nullElapsedRes =
+            callRaw(HttpMethod.POST, finished.recordPath(), finished.ownerToken, 400, successWithNullElapsed)
+        assertEquals("INVALID_PERFORMANCE", checkNotNull(nullElapsedRes.body)["code"].asString())
+
+        val successWithNullRemaining =
+            """{"requestId":"${UUID.randomUUID()}","performance":""" +
+                """{"escaped":true,"hints":1,"elapsedSeconds":3400,"remainingSeconds":null}}"""
+        val nullRemainingRes =
+            callRaw(HttpMethod.POST, finished.recordPath(), finished.ownerToken, 400, successWithNullRemaining)
+        assertEquals("INVALID_PERFORMANCE", checkNotNull(nullRemainingRes.body)["code"].asString())
+
         val unknown = partyFixture(durationSeconds = null, confirmOwnerCompletion = true)
         val guestUnfinished = errorCode(HttpMethod.POST, unknown.recordPath(), unknown.guestToken, 409, validBody)
         assertEquals("NOT_FINISHED", guestUnfinished)
@@ -596,6 +610,66 @@ internal class PlayRecordHttpTest {
 
         assertEquals(review, community.find(review.id))
         assertEquals(1, community.reviews(f.themeId).size)
+    }
+
+    @Test
+    fun `직접 기록의 동일 키 동시 재시도는 같은 201을 반환하고 다른 키 동시 중복은 한 건만 저장한다`() {
+        val actor = member()
+        val token = sessions.accessToken(actor.value)
+        val sameKey = UUID.randomUUID()
+        val retryOutcomes =
+            runConcurrently(2) {
+                val payload = ManualSpec(requestId = sameKey, playedAt = "2026-01-15T09:00:00Z").toMap()
+                postManualRaw(token, payload)
+            }
+        assertTrue(retryOutcomes.all { it.first == 201 })
+        val retryIds = retryOutcomes.map { mapper.readTree(it.second)["id"].asString() }.distinct()
+        assertEquals(1, retryIds.size)
+
+        val dupOutcomes =
+            runConcurrently(2) {
+                val payload = ManualSpec(requestId = UUID.randomUUID(), playedAt = "2026-01-16T09:00:00Z").toMap()
+                postManualRaw(token, payload)
+            }
+        assertEquals(1, dupOutcomes.count { it.first == 201 })
+        val conflict = dupOutcomes.single { it.first == 409 }
+        assertEquals("POSSIBLE_DUPLICATE", mapper.readTree(conflict.second)["code"].asString())
+    }
+
+    private fun runConcurrently(
+        count: Int,
+        action: () -> Pair<Int, String>,
+    ): List<Pair<Int, String>> {
+        val barrier = CyclicBarrier(count)
+        val pool = Executors.newFixedThreadPool(count)
+        try {
+            val tasks =
+                List(count) {
+                    pool.submit<Pair<Int, String>> {
+                        barrier.await(10, TimeUnit.SECONDS)
+                        action()
+                    }
+                }
+            return tasks.map { it.get(10, TimeUnit.SECONDS) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    private fun postManualRaw(
+        token: String,
+        payload: Map<String, Any?>,
+    ): Pair<Int, String> {
+        val res =
+            mvc
+                .perform(
+                    request(HttpMethod.POST, "/api/v1/members/me/records")
+                        .header("Authorization", "Bearer $token")
+                        .contentType("application/json")
+                        .content(mapper.writeValueAsString(payload)),
+                ).andReturn()
+                .response
+        return res.status to res.contentAsString
     }
 
     @Test

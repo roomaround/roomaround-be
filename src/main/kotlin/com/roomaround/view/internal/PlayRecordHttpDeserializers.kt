@@ -118,12 +118,16 @@ private object PlayRecordJson {
         require(escapedNode != null && escapedNode.isBoolean)
         val hasElapsed = node.has("elapsedSeconds")
         val hasRemaining = node.has("remainingSeconds")
+        val elapsed = if (hasElapsed) nullableInt(node["elapsedSeconds"]) else null
+        val remaining = if (hasRemaining) nullableInt(node["remainingSeconds"]) else null
+        val hasNullTime = (hasElapsed && elapsed == null) || (hasRemaining && remaining == null)
         return PerformanceInput(
             escaped = escapedNode.asBoolean(),
             hints = int(node["hints"]),
-            elapsedSeconds = if (hasElapsed) nullableInt(node["elapsedSeconds"]) else null,
-            remainingSeconds = if (hasRemaining) nullableInt(node["remainingSeconds"]) else null,
+            elapsedSeconds = elapsed,
+            remainingSeconds = remaining,
             hasTimeField = hasElapsed || hasRemaining,
+            hasNullTimeField = hasNullTime,
         )
     }
 

@@ -110,13 +110,37 @@ internal class PlayRecordStore(
         recordId: UUID,
     ): Int = db.update("delete from play_record where id=? and member_id=?", recordId, actor.value)
 
+    fun lockMember(actor: MemberId) {
+        db.query(
+            "select pg_advisory_xact_lock(hashtextextended('play_record:' || ?::text, 0))",
+            { _, _ -> },
+            actor.value.toString(),
+        )
+    }
+
     fun findById(
         actor: MemberId,
         recordId: UUID,
-    ): PlayRecord? =
-        db
-            .query("$SELECT_RECORD where r.id=? and r.member_id=?", ::mapPlayRecord, recordId, actor.value)
-            .singleOrNull()
+        forUpdate: Boolean = false,
+    ): PlayRecord? {
+        val targetId =
+            if (forUpdate) {
+                db
+                    .query(
+                        "select id from play_record where id=? and member_id=? for update",
+                        { row, _ -> row.getObject("id", UUID::class.java) },
+                        recordId,
+                        actor.value,
+                    ).singleOrNull()
+            } else {
+                recordId
+            }
+        return targetId?.let {
+            db
+                .query("$SELECT_RECORD where r.id=? and r.member_id=?", ::mapPlayRecord, it, actor.value)
+                .singleOrNull()
+        }
+    }
 
     fun findByRequest(
         actor: MemberId,
@@ -125,21 +149,6 @@ internal class PlayRecordStore(
         db
             .query("$SELECT_RECORD where r.member_id=? and r.request_id=?", ::mapPlayRecord, actor.value, requestId)
             .singleOrNull()
-
-    fun lockForEdit(
-        actor: MemberId,
-        recordId: UUID,
-    ): PlayRecord? {
-        val locked =
-            db
-                .query(
-                    "select id from play_record where id=? and member_id=? for update",
-                    { row, _ -> row.getObject("id", UUID::class.java) },
-                    recordId,
-                    actor.value,
-                ).singleOrNull() ?: return null
-        return findById(actor, locked)
-    }
 
     fun hasSimilarRecord(
         actor: MemberId,

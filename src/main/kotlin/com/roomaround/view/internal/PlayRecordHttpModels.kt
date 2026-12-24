@@ -26,9 +26,10 @@ internal data class PerformanceInput(
     val elapsedSeconds: Int?,
     val remainingSeconds: Int?,
     val hasTimeField: Boolean = elapsedSeconds != null || remainingSeconds != null,
+    val hasNullTimeField: Boolean = false,
 ) {
     fun toPerformance(): Performance {
-        if (!escaped && hasTimeField) throw InvalidPerformance()
+        if (hasNullTimeField || (!escaped && hasTimeField)) throw InvalidPerformance()
         return Performance(
             elapsedSeconds = elapsedSeconds,
             remainingSeconds = remainingSeconds,

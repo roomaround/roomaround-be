@@ -49,6 +49,7 @@ internal class PostgresPlayRecordManagement(
         performance: Performance,
     ): PlayRecord {
         val booking = loadReviewableBooking(ref, actor)
+        store.lockMember(actor)
         val resolved = performance.resolve(booking.details.durationSeconds)
         val themeName = catalog.theme(booking.themeId)?.name ?: booking.details.venueName
         val id = UUID.randomUUID()
@@ -84,6 +85,7 @@ internal class PostgresPlayRecordManagement(
         val playedAt = details.playedAt.truncatedTo(ChronoUnit.MICROS)
         if (playedAt > store.now()) throw FuturePlayTime()
 
+        store.lockMember(actor)
         val existing = store.findByRequest(actor, command.requestId)
         val result =
             if (existing != null) {
@@ -122,7 +124,8 @@ internal class PostgresPlayRecordManagement(
         recordId: UUID,
         command: RecordEditCommand,
     ): PlayRecord {
-        val existing = store.lockForEdit(actor, recordId) ?: throw PlayRecordMissing()
+        store.lockMember(actor)
+        val existing = store.findById(actor, recordId, forUpdate = true) ?: throw PlayRecordMissing()
         if (existing.party != null && command.manualDetails != null) throw PlayRecordConflict()
         val manual = command.manualDetails
         if (manual == null) {
