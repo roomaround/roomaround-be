@@ -1,6 +1,7 @@
 // 확정된 예약 정보 또는 직접 입력한 매장과 일정을 기록 작성자에게만 제공한다.
 package com.roomaround.play.internal
 
+import com.roomaround.catalog.Catalog
 import com.roomaround.catalog.ThemeId
 import com.roomaround.member.MemberId
 import com.roomaround.party.BookingDetails
@@ -13,7 +14,6 @@ import com.roomaround.play.PlayRecords
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import java.sql.Timestamp
 import java.util.UUID
 
 @Service
@@ -21,45 +21,50 @@ import java.util.UUID
 internal class PostgresPlayRecords(
     private val db: JdbcTemplate,
     private val bookings: Bookings,
+    private val catalog: Catalog,
+    private val store: PlayRecordStore,
 ) : PlayRecords {
     override fun record(
         actor: MemberId,
         ref: BookingRef,
         performance: Performance,
-    ): UUID = save(actor, ref.partyId, bookings.reviewBooking(ref, actor).details, performance)
+    ): UUID {
+        val booking = bookings.reviewBooking(ref, actor)
+        val themeName = catalog.theme(booking.themeId)?.name ?: booking.details.venueName
+        val id = UUID.randomUUID()
+        store.insert(
+            NewPlayRecordRow(
+                id = id,
+                actor = actor,
+                party = ref.partyId,
+                themeId = booking.themeId,
+                themeName = themeName,
+                details = booking.details,
+                performance = performance.resolve(booking.details.durationSeconds),
+                requestId = null,
+            ),
+        )
+        return id
+    }
 
     override fun recordManual(
         actor: MemberId,
         details: BookingDetails,
         performance: Performance,
     ): UUID {
-        val now = checkNotNull(db.queryForObject("select clock_timestamp()", Timestamp::class.java)).toInstant()
-        require(details.scheduledAt <= now)
-        return save(actor, null, details, performance)
-    }
-
-    private fun save(
-        actor: MemberId,
-        party: PartyId?,
-        details: BookingDetails,
-        performance: Performance,
-    ): UUID {
-        val result = performance.resolve(details.durationSeconds)
+        require(details.scheduledAt <= store.now())
         val id = UUID.randomUUID()
-        db.update(
-            """insert into play_record(id,member_id,party_id,venue_name,played_at,headcount,
-               elapsed_seconds,remaining_seconds,hints,escaped,duration_seconds) values (?,?,?,?,?,?,?,?,?,?,?)""",
-            id,
-            actor.value,
-            party?.value,
-            details.venueName,
-            Timestamp.from(details.scheduledAt),
-            details.headcount,
-            result.elapsedSeconds,
-            result.remainingSeconds,
-            result.hints,
-            result.escaped,
-            details.durationSeconds,
+        store.insert(
+            NewPlayRecordRow(
+                id = id,
+                actor = actor,
+                party = null,
+                themeId = null,
+                themeName = null,
+                details = details,
+                performance = performance.resolve(details.durationSeconds),
+                requestId = null,
+            ),
         )
         return id
     }
@@ -76,33 +81,8 @@ internal class PostgresPlayRecords(
             party.value,
         ) == true
 
-    override fun list(actor: MemberId): List<PlayRecord> =
-        db.query(
-            "select * from play_record where member_id=? order by played_at desc,id",
-            { row, _ ->
-                val details =
-                    BookingDetails(
-                        row.getString("venue_name"),
-                        row.getTimestamp("played_at").toInstant(),
-                        row.getObject("headcount", Int::class.javaObjectType),
-                        row.getObject("duration_seconds", Int::class.javaObjectType),
-                    )
-                val performance =
-                    Performance(
-                        row.getObject("elapsed_seconds", Int::class.javaObjectType),
-                        row.getObject("remaining_seconds", Int::class.javaObjectType),
-                        row.getInt("hints"),
-                        row.getObject("escaped", Boolean::class.javaObjectType),
-                    )
-                PlayRecord(
-                    row.getObject("id", UUID::class.java),
-                    row.getObject("party_id", UUID::class.java)?.let(::PartyId),
-                    details,
-                    performance,
-                )
-            },
-            actor.value,
-        )
+    @Transactional(readOnly = true)
+    override fun list(actor: MemberId): List<PlayRecord> = store.fetchPage(actor, null, null, Int.MAX_VALUE)
 
     @Transactional(readOnly = true)
     override fun playedThemes(actor: MemberId): Set<ThemeId> =
@@ -111,6 +91,9 @@ internal class PostgresPlayRecords(
                 """select distinct s.theme_id from selection s
                    join play_record r on r.party_id=s.party_id
                    where r.member_id=?
+                   union
+                   select distinct r.theme_id from play_record r
+                   where r.member_id=? and r.theme_id is not null
                    union
                    select distinct s.theme_id from selection s
                    join party pt on pt.id=s.party_id
@@ -130,6 +113,7 @@ internal class PostgresPlayRecords(
                          and (pt.disbanded_at is null
                               or pt.disbanded_at >= b.scheduled_at + b.duration_seconds * interval '1 second')))""",
                 UUID::class.java,
+                actor.value,
                 actor.value,
                 actor.value,
             ).map { ThemeId(checkNotNull(it)) }

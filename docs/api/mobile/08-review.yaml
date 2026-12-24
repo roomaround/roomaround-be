@@ -486,7 +486,7 @@ paths:
         화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 후기와 같은 시점에 열립니다. 예약 시점의 소요 시간을 기준으로 계산합니다. 힌트는 0 이상입니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -592,7 +592,7 @@ paths:
         미래 일시는 거부합니다. 유사 기록을 발견하면 확인창을 띄우고 duplicateConfirmed를 true로 다시 제출합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -661,7 +661,7 @@ paths:
         플레이 일시 역순으로 조회합니다. 다른 회원의 기록은 조회할 수 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -743,7 +743,7 @@ paths:
         파티 연결이 없으면 partyId가 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -792,7 +792,7 @@ paths:
         파티에서 가져온 지점과 일시는 읽기 전용입니다. 직접 기록을 수정하다 409 POSSIBLE_DUPLICATE를 받으면 사용자 확인 후 같은 내용에 duplicateConfirmed=true를 추가해 제출합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -855,7 +855,7 @@ paths:
         본인 통계만 다시 계산하고 공개 후기는 보존합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
