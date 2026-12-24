@@ -17,6 +17,8 @@ internal class Party(
 
     val full: Boolean get() = members.size == capacity
 
+    val vacancies: Int get() = (capacity - members.size).coerceAtLeast(0)
+
     fun expired(now: Instant): Boolean = expectedAt != null && expectedAt <= now
 
     fun requireUpcoming(now: Instant) = check(!expired(now))
