@@ -313,4 +313,42 @@ class PartyMembershipTest {
         db.update("update booking set duration_seconds = null where party_id=?", partyId.value)
         assertThrows<PartyConflict> { bookings.confirmCompletion(booking.ref, owner) }
     }
+
+    @Test
+    fun `종료 전 이탈 후 재참여해도 놓친 예약은 경험 테마로 포함되지 않는다`() {
+        val owner = member()
+        val leaver = member()
+        val partyId = partyWith(owner, listOf(leaver))
+        val region = "R-${UUID.randomUUID().toString().take(8)}"
+        db.update("insert into region(code) values (?)", region)
+        val venue = Venue(VenueId(UUID.randomUUID()), "재참여 지점", region)
+        catalog.register(venue)
+        val theme = ThemeId(UUID.randomUUID())
+        catalog.register(Theme(theme, venue.id, "재참여 테마", durationSeconds = 3600))
+        val round = parties.recommend(partyId, owner, listOf(theme)).roundId
+        parties.selectOnly(partyId, owner, round)
+        bookings.confirm(
+            partyId,
+            owner,
+            BookingRequest(round, venue.id, Instant.now().plusSeconds(3600), 2, UUID.randomUUID()),
+        )
+
+        // 종료 전 이탈 -> 예약 종료 경과 -> 재초대 수락으로 left_at이 null로 초기화된다.
+        membership.leave(partyId, leaver)
+        db.update(
+            "update booking set scheduled_at = now() - interval '3 hours', duration_seconds = 3600 where party_id=?",
+            partyId.value,
+        )
+        val rejoin = invitations.invite(partyId, owner, leaver)
+        invitations.answer(leaver, rejoin.id, Reply.ACCEPTED)
+
+        assertEquals(2, parties.status(partyId, owner).memberCount)
+        assertFalse(theme in records.playedThemes(leaver))
+        assertTrue(theme in records.playedThemes(owner))
+        assertTrue(theme in rounds.round(partyId, owner, round).context.played)
+
+        val leaverParty = partyWith(leaver, emptyList(), capacity = 1)
+        val leaverRound = parties.recommend(leaverParty, leaver, listOf(theme)).roundId
+        assertFalse(theme in rounds.round(leaverParty, leaver, leaverRound).context.played)
+    }
 }

@@ -34,6 +34,18 @@ internal class PostgresPartyMembership(
             actor.value,
         )
         db.update(
+            """insert into booking_exclusion(party_id,revision,member_id)
+               select b.party_id,b.revision,p.member_id
+               from booking b
+               join participant p on p.party_id=b.party_id and p.member_id=?
+               where b.party_id=?
+                 and b.duration_seconds is not null
+                 and p.left_at < b.scheduled_at + b.duration_seconds * interval '1 second'
+               on conflict do nothing""",
+            actor.value,
+            partyId.value,
+        )
+        db.update(
             """update ownership_transfer set status='CANCELLED',decided_at=clock_timestamp()
                where party_id=? and to_member_id=? and status='PENDING'""",
             partyId.value,
