@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 53개   ·   설계 38개**
+    **총 91개   ·   develop 구현 67개   ·   설계 24개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -2038,12 +2038,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: disbandParty
-      summary: '[설계] 파티 해산'
+      summary: '[구현] 파티 해산'
       description: |-
         방장만 가능합니다. 진행을 종료하고 초대 링크를 만료시킵니다. 개인 기록을 유지합니다. 외부 예약은 직접 취소해야 합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -2072,12 +2072,12 @@ paths:
       tags:
       - 04 파티와 멤버
       operationId: leaveParty
-      summary: '[설계] 파티 나가기'
+      summary: '[구현] 파티 나가기'
       description: |-
         방장은 위임 수락 또는 해산을 먼저 마쳐야 합니다. 이미 낸 표는 익명 합산하고 미투표자는 남은 인원에서 제외합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -4620,12 +4620,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: writePartyRecord
-      summary: '[설계] 파티 플레이 기록 저장'
+      summary: '[구현] 파티 플레이 기록 저장'
       description: |-
         화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 후기와 같은 시점에 열립니다. 예약 시점의 소요 시간을 기준으로 계산합니다. 힌트는 0 이상입니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -4726,12 +4726,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: recordManual
-      summary: '[설계] 내 기록 직접 등록'
+      summary: '[구현] 내 기록 직접 등록'
       description: |-
         미래 일시는 거부합니다. 유사 기록을 발견하면 확인창을 띄우고 duplicateConfirmed를 true로 다시 제출합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -4795,12 +4795,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: myRecords
-      summary: '[설계] 내 플레이 기록 목록'
+      summary: '[구현] 내 플레이 기록 목록'
       description: |-
         플레이 일시 역순으로 조회합니다. 다른 회원의 기록은 조회할 수 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4877,12 +4877,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: getRecord
-      summary: '[설계] 내 플레이 기록 상세'
+      summary: '[구현] 내 플레이 기록 상세'
       description: |-
         파티 연결이 없으면 partyId가 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4926,12 +4926,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: editRecord
-      summary: '[설계] 내 기록 수정'
+      summary: '[구현] 내 기록 수정'
       description: |-
         파티에서 가져온 지점과 일시는 읽기 전용입니다. 직접 기록을 수정하다 409 POSSIBLE_DUPLICATE를 받으면 사용자 확인 후 같은 내용에 duplicateConfirmed=true를 추가해 제출합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4989,12 +4989,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: deleteRecord
-      summary: '[설계] 내 기록 삭제'
+      summary: '[구현] 내 기록 삭제'
       description: |-
         본인 통계만 다시 계산하고 공개 후기는 보존합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -5021,12 +5021,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: listPosts
-      summary: '[설계] 게시판, 내 글과 모집 탐색'
+      summary: '[구현] 게시판, 내 글과 모집 탐색'
       description: |-
         작성 시각과 ID 내림차순입니다. mine=true이면 본인이 작성한 일반 글, 모집글과 후기를 조회합니다. category와 openOnly를 함께 적용한 뒤 페이지를 나눕니다. openOnly=true는 마감 또는 예정 시각이 지난 모집을 제외한 모집글만 반환하며 다른 분류와 조합하면 빈 목록입니다. 회원, 필터 또는 정렬이 달라진 커서는 400 INVALID_CURSOR입니다. 후기의 id는 postId입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5182,12 +5182,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: publishPost
-      summary: '[설계] 일반글 또는 모집글 작성'
+      summary: '[구현] 일반글 또는 모집글 작성'
       description: |-
         제목과 본문은 양끝 공백 제거 후 검사합니다. 같은 작성자와 요청 키에 다른 내용을 재사용할 수 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -5293,12 +5293,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: getPost
-      summary: '[설계] 게시글과 모집 상태'
+      summary: '[구현] 게시글과 모집 상태'
       description: |-
         후기 글의 별점과 테마는 review에서 확인합니다. 후기 수정은 editReview, 일반 글과 모집글 수정은 editPost를 사용합니다. 삭제는 모두 deletePost를 사용합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5343,12 +5343,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: editPost
-      summary: '[설계] 일반글 또는 모집글 수정'
+      summary: '[구현] 일반글 또는 모집글 수정'
       description: |-
         작성자만 가능합니다. 기존 유형은 유지하며 모집글에는 조건도 함께 보냅니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5404,12 +5404,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: deletePost
-      summary: '[설계] 내 일반 글, 모집글 또는 후기 삭제'
+      summary: '[구현] 내 일반 글, 모집글 또는 후기 삭제'
       description: |-
         작성자만 삭제합니다. 요청 본문 없이 postId를 보내면 서버가 저장된 유형을 확인합니다. 후기라면 공개 원문과 목록에서 제거하고 테마의 후기 수와 별점 평균을 함께 갱신합니다. 남은 평가가 없으면 평균은 null입니다. 개인 플레이 기록은 보존합니다. 성공하면 204이며 본문이 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -5438,12 +5438,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: closeRecruitment
-      summary: '[설계] 모집 마감'
+      summary: '[구현] 모집 마감'
       description: |-
         작성자만 가능합니다. 실제 참여 여부는 파티 초대 수락 시 결정합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -10395,4 +10395,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: bbc8ab4d37e1c8fc89cfeacb370b09de64db49e2
+x-source-revision: 4d7ff42c28beb4bf47a6ad36ad5a8a54692c9439
