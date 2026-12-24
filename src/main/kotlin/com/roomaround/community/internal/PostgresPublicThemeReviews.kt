@@ -39,8 +39,10 @@ internal class PostgresPublicThemeReviews(
             .query(
                 """
                 select r.theme_id, count(*) as total, round(avg(r.half_stars))/2.0 as stars
-                from review r join public_member_profile a on a.id=r.author_id
-                where r.theme_id in (:ids) group by r.theme_id
+                from review r
+                join post p on p.id=r.post_id
+                join public_member_profile a on a.id=r.author_id
+                where r.theme_id in (:ids) and p.deleted_at is null group by r.theme_id
                 """.trimIndent(),
                 mapOf("ids" to ids.map { it.value }),
             ) { row, _ ->
@@ -101,7 +103,7 @@ internal class PostgresPublicThemeReviews(
             """
             select p.id,p.author_id,p.title,p.created_at,r.half_stars,(r.party_id is not null) as party_linked
             from review r join post p on p.id=r.post_id join public_member_profile a on a.id=r.author_id
-            where r.theme_id=:theme and p.created_at is not null $boundary
+            where r.theme_id=:theme and p.deleted_at is null and p.created_at is not null $boundary
             order by p.created_at desc,p.id desc limit :size
             """.trimIndent(),
             params,

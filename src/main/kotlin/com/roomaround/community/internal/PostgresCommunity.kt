@@ -69,14 +69,14 @@ internal class PostgresCommunity(
     override fun find(id: UUID): Post? =
         db
             .query(
-                "$POST_QUERY where p.id=?",
+                "$POST_QUERY where p.id=? and p.deleted_at is null",
                 { row, _ -> row.post() },
                 id,
             ).singleOrNull()
 
     override fun reviews(theme: ThemeId): List<Post> =
         db.query(
-            "$POST_QUERY where r.theme_id=?",
+            "$POST_QUERY where r.theme_id=? and p.deleted_at is null",
             { row, _ -> row.post() },
             theme.value,
         )
