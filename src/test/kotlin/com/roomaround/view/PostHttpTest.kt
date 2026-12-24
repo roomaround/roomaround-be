@@ -419,6 +419,64 @@ internal class PostHttpTest {
             }
     }
 
+    @Test
+    fun `구버전 created_at 누락 게시글의 requestId 재사용과 차단 관계 쓰기 요청을 안전하게 거부한다`() {
+        val alice = member()
+        val bob = member()
+        val aliceToken = bearer(alice)
+        val bobToken = bearer(bob)
+        val themeId = verifiedTheme(maxPlayers = 4)
+
+        // V7 이전 레거시 게시글(created_at IS NULL)의 requestId 재사용 -> 409 STATE_CONFLICT (500 아님)
+        val legacyReqId = UUID.randomUUID()
+        db.update(
+            "insert into post(id, author_id, request_id, title, body, created_at) values (?,?,?,?,?,null)",
+            UUID.randomUUID(),
+            alice,
+            legacyReqId,
+            "레거시 글",
+            "레거시 본문",
+        )
+        mvc
+            .post(basePath) {
+                header("Authorization", aliceToken)
+                contentType = MediaType.APPLICATION_JSON
+                content = json(mapOf("title" to "레거시 글", "body" to "레거시 본문", "requestId" to "$legacyReqId"))
+            }.andExpect {
+                status { isConflict() }
+                jsonPath("$.code") { value("STATE_CONFLICT") }
+            }
+
+        // 차단 관계의 상대 게시글에 대한 edit / delete / closure -> 존재 여부 비노출 404 NOT_FOUND
+        val aliceRec = createRecruitment(aliceToken, themeId, title = "앨리스 모집글")
+        blocks.block(MemberId(alice), MemberId(bob))
+
+        mvc
+            .put("$basePath/$aliceRec") {
+                header("Authorization", bobToken)
+                contentType = MediaType.APPLICATION_JSON
+                content =
+                    json(
+                        mapOf(
+                            "title" to "수정 시도",
+                            "body" to "본문",
+                            "recruitment" to recruitmentBody(themeId, future(24), 1, null),
+                        ),
+                    )
+            }.andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("NOT_FOUND") }
+            }
+        mvc.delete("$basePath/$aliceRec") { header("Authorization", bobToken) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("NOT_FOUND") }
+        }
+        mvc.put("$basePath/$aliceRec/closure") { header("Authorization", bobToken) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("NOT_FOUND") }
+        }
+    }
+
     private fun postExpectBadRequest(
         token: String,
         code: String,

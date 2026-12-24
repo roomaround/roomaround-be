@@ -159,7 +159,7 @@ internal data class PostRow(
     val author: MemberId,
     val title: String,
     val body: String,
-    val createdAt: Instant,
+    val createdAt: Instant?,
     val deletedAt: Instant?,
     val reviewPostId: UUID?,
     val reviewPartyId: UUID?,
@@ -213,7 +213,7 @@ internal data class PostRow(
             } else {
                 null
             }
-        return PostSummary(id, author, category, title, createdAt, commentCount, recruitment)
+        return PostSummary(id, author, category, title, checkNotNull(createdAt), commentCount, recruitment)
     }
 
     fun toArticle(
@@ -241,7 +241,7 @@ internal fun ResultSet.toPostRow(): PostRow =
         author = MemberId(getObject("author_id", UUID::class.java)),
         title = getString("title"),
         body = getString("body"),
-        createdAt = getObject("created_at", OffsetDateTime::class.java).toInstant(),
+        createdAt = getObject("created_at", OffsetDateTime::class.java)?.toInstant(),
         deletedAt = getObject("deleted_at", OffsetDateTime::class.java)?.toInstant(),
         reviewPostId = getObject("review_post_id", UUID::class.java),
         reviewPartyId = getObject("review_party_id", UUID::class.java),

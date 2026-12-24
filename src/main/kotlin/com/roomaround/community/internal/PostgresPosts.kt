@@ -70,7 +70,7 @@ internal class PostgresPosts(
                 CursorRequest(scope, cursor, limit),
                 authorize = {},
                 fetch = { after, size -> fetchPage(actor, query, after, size, now) },
-                position = { CursorPosition(listOf(it.createdAt.toString()), it.id.toString()) },
+                position = { CursorPosition(listOf(checkNotNull(it.createdAt).toString()), it.id.toString()) },
             )
         val counts = db.postCommentCounts(page.items.map { it.id }.toSet())
         return CursorPage(page.items.map { it.toSummary(counts[it.id] ?: 0, now) }, page.nextCursor)
@@ -129,8 +129,7 @@ internal class PostgresPosts(
         postId: UUID,
         input: PostEditInput,
     ): PostArticle {
-        val existing = db.loadPost(postId, activeOnly = true, lock = true) ?: throw PostMissing()
-        if (existing.author != actor) throw PostAuthorRequired()
+        val existing = loadOwnedActive(actor, postId)
         val title = normalizePostText(input.title, MAX_TITLE)
         val body = normalizePostText(input.body, MAX_BODY)
         val spec = validateEditType(existing, input.recruitment)
@@ -152,8 +151,7 @@ internal class PostgresPosts(
         actor: MemberId,
         postId: UUID,
     ) {
-        val existing = db.loadPost(postId, activeOnly = true, lock = true) ?: throw PostMissing()
-        if (existing.author != actor) throw PostAuthorRequired()
+        val existing = loadOwnedActive(actor, postId)
         db.update(
             "update post set deleted_at = clock_timestamp() where id = :id and deleted_at is null",
             mapOf("id" to postId),
@@ -167,8 +165,7 @@ internal class PostgresPosts(
         actor: MemberId,
         postId: UUID,
     ) {
-        val existing = db.loadPost(postId, activeOnly = true, lock = true) ?: throw PostMissing()
-        if (existing.author != actor) throw PostAuthorRequired()
+        val existing = loadOwnedActive(actor, postId)
         if (existing.category != PostCategory.RECRUITMENT) throw PostStateConflict()
         db.update(
             "update post_recruitment set closed_at = coalesce(closed_at, clock_timestamp()) where post_id = :id",
@@ -235,6 +232,7 @@ internal class PostgresPosts(
                 .singleOrNull()
         val conflict =
             existing == null ||
+                existing.createdAt == null ||
                 existing.deletedAt != null ||
                 existing.category == PostCategory.REVIEW ||
                 existing.title != title ||
@@ -246,36 +244,44 @@ internal class PostgresPosts(
         return matched.toArticle(counts[matched.id] ?: 0, db.clockNow())
     }
 
+    private fun loadOwnedActive(
+        actor: MemberId,
+        postId: UUID,
+    ): PostRow {
+        val existing = db.loadPost(postId, activeOnly = true, lock = true) ?: throw PostMissing()
+        if (existing.author != actor) {
+            throw if (blocks.isBlockedBetween(actor, existing.author)) PostMissing() else PostAuthorRequired()
+        }
+        return existing
+    }
+
     private fun validateRecruitment(
         actor: MemberId,
         spec: RecruitmentSpec,
         now: Instant,
     ) {
         val failure =
-            when {
-                spec.expectedAt <= now || spec.expectedAt > MAX_EXPECTED_AT -> InvalidRecruitmentSchedule()
-                spec.additionalPlayers < 1 -> InvalidRecruitmentCapacity()
-                else -> validateThemeAndCapacity(actor, spec)
+            if (spec.expectedAt <= now || spec.expectedAt > MAX_EXPECTED_AT) {
+                InvalidRecruitmentSchedule()
+            } else if (spec.additionalPlayers < 1) {
+                InvalidRecruitmentCapacity()
+            } else {
+                val theme = discovery.detail(spec.themeId)
+                if (theme == null) {
+                    InvalidPostRequest()
+                } else if (spec.partyId != null) {
+                    val party = parties.participating(actor, spec.partyId).singleOrNull()
+                    when {
+                        party == null -> PostAuthorRequired()
+                        spec.additionalPlayers > party.capacity - party.members.size -> InvalidRecruitmentCapacity()
+                        else -> null
+                    }
+                } else if (spec.additionalPlayers > theme.card.data.players.last) {
+                    InvalidRecruitmentCapacity()
+                } else {
+                    null
+                }
             }
         if (failure != null) throw failure
-    }
-
-    private fun validateThemeAndCapacity(
-        actor: MemberId,
-        spec: RecruitmentSpec,
-    ): RuntimeException? {
-        val theme = discovery.detail(spec.themeId) ?: return InvalidPostRequest()
-        return if (spec.partyId != null) {
-            val party = parties.participating(actor, spec.partyId).singleOrNull()
-            when {
-                party == null -> PostAuthorRequired()
-                spec.additionalPlayers > party.capacity - party.members.size -> InvalidRecruitmentCapacity()
-                else -> null
-            }
-        } else if (spec.additionalPlayers > theme.card.data.players.last) {
-            InvalidRecruitmentCapacity()
-        } else {
-            null
-        }
     }
 }
