@@ -55,7 +55,9 @@ internal class AuthSettings(
 }
 
 internal class AppleSettings(
-    val secrets: Map<String, String> = emptyMap(),
+    val teamId: String = "",
+    val keyId: String = "",
+    val privateKey: String = "",
     val key: String = "",
 )
 

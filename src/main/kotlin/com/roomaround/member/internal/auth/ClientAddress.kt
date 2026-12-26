@@ -70,7 +70,12 @@ internal class ClientAddress(
         }
         if (!settings.clients["apple-ios"].isNullOrBlank()) {
             val size = runCatching { Base64.getDecoder().decode(settings.apple.key).size }.getOrNull()
-            require(!settings.apple.secrets["ios"].isNullOrBlank() && size == APPLE_KEY_BYTES) {
+            val validApple =
+                settings.apple.teamId.isNotBlank() &&
+                    settings.apple.keyId.isNotBlank() &&
+                    AppleClientSecret.signer(settings.apple.privateKey) != null &&
+                    size == APPLE_KEY_BYTES
+            require(validApple) {
                 "Apple 인증 설정을 확인하세요."
             }
         }
