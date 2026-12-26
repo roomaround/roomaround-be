@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test
 import org.springframework.core.env.MapPropertySource
 import org.springframework.mock.env.MockEnvironment
 import org.springframework.mock.web.MockHttpServletRequest
+import java.security.KeyPairGenerator
+import java.security.spec.ECGenParameterSpec
+import java.util.Base64
 
 internal class ClientAddressTest {
     private val env =
@@ -83,6 +86,64 @@ internal class ClientAddressTest {
         env.propertySources.remove("override")
         env.setProperty("$key.exclude", "*")
         assertThrows(IllegalArgumentException::class.java) { ClientAddress(env, settings) }
+    }
+
+    @Test
+    fun `apple-ios 설정은 유효한 P-256 개인키와 32바이트 저장 키가 모두 있어야 시작한다`() {
+        val validPrivateKey =
+            KeyPairGenerator
+                .getInstance("EC")
+                .apply { initialize(ECGenParameterSpec("secp256r1")) }
+                .generateKeyPair()
+                .private
+                .encoded
+                .let(Base64.getEncoder()::encodeToString)
+        val validKey = Base64.getEncoder().encodeToString(ByteArray(32) { 1 })
+        val appleClients = mapOf("apple-ios" to "com.example.roomaround")
+        val validApple =
+            AppleSettings(
+                teamId = "TEAMID1234",
+                keyId = "KEYID12345",
+                privateKey = validPrivateKey,
+                key = validKey,
+            )
+
+        assertEquals(
+            "192.0.2.1",
+            ClientAddress(
+                env,
+                AuthSettings(appleClients, apple = validApple, termsVersion = "1", privacyVersion = "1"),
+            ).resolve(request("192.0.2.1")),
+        )
+
+        val rsaKey =
+            KeyPairGenerator
+                .getInstance("RSA")
+                .apply { initialize(2048) }
+                .generateKeyPair()
+                .private
+                .encoded
+                .let(Base64.getEncoder()::encodeToString)
+        val shortKey = Base64.getEncoder().encodeToString(ByteArray(16) { 1 })
+
+        listOf(
+            AppleSettings(teamId = "", keyId = "KEYID12345", privateKey = validPrivateKey, key = validKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "", privateKey = validPrivateKey, key = validKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "KEYID12345", privateKey = "", key = validKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "KEYID12345", privateKey = "invalid!!!", key = validKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "KEYID12345", privateKey = rsaKey, key = validKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "KEYID12345", privateKey = validPrivateKey, key = shortKey),
+            AppleSettings(teamId = "TEAMID1234", keyId = "KEYID12345", privateKey = validPrivateKey, key = ""),
+        ).forEach { invalidApple ->
+            val failure =
+                assertThrows(IllegalArgumentException::class.java) {
+                    ClientAddress(
+                        env,
+                        AuthSettings(appleClients, apple = invalidApple, termsVersion = "1", privacyVersion = "1"),
+                    )
+                }
+            assertEquals("Apple 인증 설정을 확인하세요.", failure.message)
+        }
     }
 
     private companion object {

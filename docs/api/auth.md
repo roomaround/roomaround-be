@@ -67,7 +67,7 @@
 인증 정보와 운영 게시본 설정은 저장소 밖에서 주입한다. 개발 프로필은 [개발 테스트용 게시본](../policies/README.md)을 기본값으로 제공한다. 미등록 앱과 정책이 없는 가입은 허용하지 않는다.
 
 - `roomaround.auth.clients.<제공자>-<플랫폼>`에 해당 토큰의 수신자를 매핑한다. 키는 `google-android`, `kakao-ios`, `apple-ios`처럼 소문자를 사용한다. 구글에서 별도 앱 ID가 있으면 `roomaround.auth.google-presenters.android`와 `.ios`에 각각 허용할 azp 목록을 설정한다. 카카오는 OIDC를 사용한다.
-- 애플은 iOS에서만 지원한다. `roomaround.auth.apple.secrets.ios`에 유효한 클라이언트 시크릿을 공급한다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
+- 애플은 iOS에서만 지원한다. `roomaround.auth.apple.team-id`, `roomaround.auth.apple.key-id`, `roomaround.auth.apple.private-key`(PEM 헤더·줄바꿈 없는 단일 행 Base64 PKCS#8 DER)를 공급해 요청마다 ES256 `client_secret` JWT를 동적으로 생성한다. [인가 코드 교환](https://developer.apple.com/documentation/SigninwithAppleRESTAPI/Generate-and-validate-tokens) 후 받은 갱신 토큰은 별도 32바이트 키를 Base64로 주입한 `roomaround.auth.apple.key`로 암호화한다. 기존 데이터를 복호화할 수 있도록 키를 보관한다.
 - `roomaround.auth.terms-version`, `roomaround.auth.privacy-version`에 현행 게시본의 버전을 지정한다. `roomaround.auth.policy-publications` 목록에 정책별 게시본을 구성한다. 각 항목에는 `policy`(TERMS, PRIVACY 또는 MARKETING), `version`(1~64자의 영문, 숫자, `.`, `_`, `~`, `-`, 단독 `.` 및 `..` 제외), `effective-at`(UTC 시각), `url`(공개 HTTPS 주소)을 지정한다. 예를 들어 합성 게시본을 외부 YAML 설정에 다음과 같이 구성할 수 있다. 실제 게시 전에는 아래 값을 사용하지 않는다.
 
 ```yaml
