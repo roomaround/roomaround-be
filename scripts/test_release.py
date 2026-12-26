@@ -21,15 +21,46 @@ class Deployment(unittest.TestCase):
         self.good = dict(digest=OLD, revision="b" * 40, schema="8")
         self.state.write_text(json.dumps(self.good))
         for fake in (patch.object(release, "STATE", Path(tmp.name)),
-                     patch("release.prepare", return_value=(REV, "8")), patch("release.preflight"), patch("release.activate")):
+                     patch("release.prepare", return_value=(REV, "8")),
+                     patch("release.preflight", return_value="2"),
+                     patch("release.activate")):
             mock = fake.start()
             self.addCleanup(fake.stop)
         self.activate = mock
 
     def test_success(self):
         release.deploy(CONFIG, NEW)
-        self.assertEqual(json.loads(self.state.read_text()), dict(digest=NEW, revision=REV, schema="8"))
+        self.assertEqual(
+            json.loads(self.state.read_text()),
+            dict(digest=NEW, revision=REV, schema="8", version="2"),
+        )
         self.activate.assert_called_once()
+
+    def test_latest_records_resolved_version(self):
+        latest_config = {**CONFIG, "version": "latest"}
+        with patch("release.preflight", return_value="5") as preflight:
+            release.deploy(latest_config, NEW)
+        self.assertEqual(
+            json.loads(self.state.read_text()),
+            dict(digest=NEW, revision=REV, schema="8", version="5"),
+        )
+        preflight.assert_called_once()
+        self.assertEqual(preflight.call_args.args[0]["version"], "latest")
+        self.activate.assert_called_once()
+        self.assertEqual(self.activate.call_args.args[0]["version"], "latest")
+
+    def test_failed_latest_rolls_back_to_previous_version(self):
+        latest_config = {**CONFIG, "version": "latest"}
+        previous = {**self.good, "version": "3"}
+        self.state.write_text(json.dumps(previous))
+        self.activate.side_effect = [RuntimeError(), None]
+        with patch("release.preflight", side_effect=["5", "3"]) as preflight:
+            with self.assertRaises(RuntimeError):
+                release.deploy(latest_config, NEW)
+        self.assertEqual(previous, json.loads(self.state.read_text()))
+        self.assertEqual(["latest", "3"], [call.args[0]["version"] for call in preflight.call_args_list])
+        self.assertEqual(["latest", "3"], [call.args[0]["version"] for call in self.activate.call_args_list])
+        self.assertEqual([NEW, OLD], [call.args[1]["digest"] for call in self.activate.call_args_list])
 
     def test_failed_preflight_keeps_running_api(self):
         with patch("release.preflight", side_effect=RuntimeError()):

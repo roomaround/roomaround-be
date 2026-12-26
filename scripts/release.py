@@ -88,6 +88,7 @@ def preflight(config, release):
                          "--mount", f"type=bind,src={ROOT / 'db-ca.crt'},dst=/opt/roomaround/db-ca.crt,readonly",
                          image, "--check-dev-schema", timeout=40)
             require(result.decode().splitlines()[-1] == "schema=" + release["schema"])
+            return values["ROOMAROUND_CONFIG_VERSION"]
         finally:
             # Docker CLI 시간 제한 뒤에도 해당 일회용 컨테이너만 정리한다.
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
@@ -108,7 +109,7 @@ def deploy(config, digest):
     previous = json.loads(previous_file.read_text()) if previous_file.exists() else None
     revision, schema = prepare(registry, digest)
     candidate = dict(digest=digest, revision=revision, schema=schema)
-    preflight(config, candidate)
+    candidate["version"] = preflight(config, candidate)
     try:
         activate(config, candidate)
         temp = STATE / "candidate.json"
@@ -117,8 +118,9 @@ def deploy(config, digest):
         os.replace(temp, previous_file)
     except Exception:
         if previous and previous["schema"] == candidate["schema"] and previous["digest"] != digest:
-            preflight(config, previous)
-            activate(config, previous)
+            rollback_config = {**config, "version": previous.get("version", config["version"])}
+            preflight(rollback_config, previous)
+            activate(rollback_config, previous)
         raise
 
 
