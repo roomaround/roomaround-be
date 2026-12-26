@@ -20,6 +20,10 @@ REVISION = r"[a-f0-9]{40}"
 HOST = r"([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
 
 
+class VerifyError(RuntimeError):
+    pass
+
+
 def require(condition):
     if not condition:
         raise RuntimeError("release check failed")
@@ -94,11 +98,29 @@ def preflight(config, release):
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=10)
 
 
-def activate(config, release):
+def running_version(previous, config):
+    if previous and "version" in previous:
+        return previous["version"]
+    if config["version"] == "latest":
+        path = ROOT / "runtime-version"
+        if path.exists():
+            value = path.read_text().strip()
+            if re.fullmatch(r"[1-9][0-9]*", value):
+                return value
+    return config["version"]
+
+
+def activate(config, release, previous=None):
     require(re.fullmatch(DIGEST, release["digest"]) and re.fullmatch(REVISION, release["revision"]))
-    run("/usr/bin/python3", "-I", str(ROOT / "runtime.py"), "api", config["account"],
-        config["user"], config["version"], release["digest"], config["host"], timeout=None)
-    verify(config["host"], release["revision"], 10, schema=release["schema"])
+    command = ["/usr/bin/python3", "-I", str(ROOT / "runtime.py"), "api", config["account"],
+               config["user"], config["version"], release["digest"], config["host"]]
+    if previous is not None:
+        command.extend([previous["version"], previous["user"], previous["digest"]])
+    run(*command, timeout=None)
+    try:
+        verify(config["host"], release["revision"], 10, schema=release["schema"])
+    except Exception as error:
+        raise VerifyError("verify failed") from error
 
 
 def deploy(config, digest):
@@ -110,17 +132,25 @@ def deploy(config, digest):
     revision, schema = prepare(registry, digest)
     candidate = dict(digest=digest, revision=revision, schema=schema)
     candidate["version"] = preflight(config, candidate)
+    rollback_version = running_version(previous, config)
+    activated = False
     try:
         activate(config, candidate)
+        activated = True
         temp = STATE / "candidate.json"
         temp.write_text(json.dumps(candidate))
         temp.chmod(0o600)
         os.replace(temp, previous_file)
-    except Exception:
-        if previous and previous["schema"] == candidate["schema"] and previous["digest"] != digest:
-            rollback_config = {**config, "version": previous.get("version", config["version"])}
+    except Exception as error:
+        if previous and previous["schema"] == candidate["schema"] and (
+                previous["digest"] != digest or rollback_version != candidate["version"]):
+            rollback_config = {**config, "version": rollback_version}
             preflight(rollback_config, previous)
-            activate(rollback_config, previous)
+            if (activated or isinstance(error, VerifyError)) and rollback_version != candidate["version"]:
+                prev_arg = dict(version=candidate["version"], user=config["user"], digest=candidate["digest"])
+                activate(rollback_config, previous, prev_arg)
+            else:
+                activate(rollback_config, previous)
         raise
 
 

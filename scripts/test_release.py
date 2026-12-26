@@ -61,6 +61,51 @@ class Deployment(unittest.TestCase):
         self.assertEqual(["latest", "3"], [call.args[0]["version"] for call in preflight.call_args_list])
         self.assertEqual(["latest", "3"], [call.args[0]["version"] for call in self.activate.call_args_list])
         self.assertEqual([NEW, OLD], [call.args[1]["digest"] for call in self.activate.call_args_list])
+        self.assertEqual(2, len(self.activate.call_args_list[1].args))
+
+    def test_verify_failure_after_latest_switch_uses_five_arg_rollback(self):
+        latest_config = {**CONFIG, "version": "latest"}
+        previous = {**self.good, "version": "1"}
+        self.state.write_text(json.dumps(previous))
+        self.activate.side_effect = [release.VerifyError("verify failed"), None]
+        with patch("release.preflight", side_effect=["2", "1"]) as preflight:
+            with self.assertRaises(release.VerifyError):
+                release.deploy(latest_config, NEW)
+        self.assertEqual(previous, json.loads(self.state.read_text()))
+        self.assertEqual(["latest", "1"], [call.args[0]["version"] for call in preflight.call_args_list])
+        self.assertEqual(
+            dict(version="2", user=CONFIG["user"], digest=NEW),
+            self.activate.call_args_list[1].args[2],
+        )
+
+    def test_first_latest_uses_runtime_version_when_last_good_has_no_version(self):
+        latest_config = {**CONFIG, "version": "latest"}
+        with tempfile.TemporaryDirectory() as root_tmp:
+            Path(root_tmp, "runtime-version").write_text("1\n")
+            self.activate.side_effect = [release.VerifyError("verify failed"), None]
+            with patch.object(release, "ROOT", Path(root_tmp)), \
+                    patch("release.preflight", side_effect=["2", "1"]) as preflight:
+                with self.assertRaises(release.VerifyError):
+                    release.deploy(latest_config, NEW)
+        self.assertEqual(["latest", "1"], [call.args[0]["version"] for call in preflight.call_args_list])
+        self.assertEqual(
+            dict(version="2", user=CONFIG["user"], digest=NEW),
+            self.activate.call_args_list[1].args[2],
+        )
+
+    def test_same_digest_version_change_rolls_back(self):
+        latest_config = {**CONFIG, "version": "latest"}
+        previous = dict(digest=NEW, revision=REV, schema="8", version="1")
+        self.state.write_text(json.dumps(previous))
+        self.activate.side_effect = [release.VerifyError("verify failed"), None]
+        with patch("release.preflight", side_effect=["2", "1"]) as preflight:
+            with self.assertRaises(release.VerifyError):
+                release.deploy(latest_config, NEW)
+        self.assertEqual(["latest", "1"], [call.args[0]["version"] for call in preflight.call_args_list])
+        self.assertEqual(
+            dict(version="2", user=CONFIG["user"], digest=NEW),
+            self.activate.call_args_list[1].args[2],
+        )
 
     def test_failed_preflight_keeps_running_api(self):
         with patch("release.preflight", side_effect=RuntimeError()):
@@ -123,6 +168,20 @@ class Deployment(unittest.TestCase):
                 release.verify(CONFIG["host"], REV, 0)
         response.getheader.return_value = REV
         release.verify(CONFIG["host"], REV, 0)
+
+
+class Activation(unittest.TestCase):
+    def test_activate_wraps_verify_failure_and_passes_five_args(self):
+        with patch("release.run") as run, patch("release.verify", side_effect=RuntimeError("bad")):
+            with self.assertRaises(release.VerifyError):
+                release.activate(CONFIG, dict(digest=NEW, revision=REV, schema="8"),
+                                 dict(version="2", user="fixture", digest=OLD))
+        self.assertEqual(
+            ["/usr/bin/python3", "-I", str(release.ROOT / "runtime.py"), "api",
+             CONFIG["account"], CONFIG["user"], CONFIG["version"], NEW, CONFIG["host"],
+             "2", "fixture", OLD],
+            list(run.call_args.args),
+        )
 
 
 if __name__ == "__main__":
