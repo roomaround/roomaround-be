@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 67개   ·   설계 24개**
+    **총 91개   ·   develop 구현 75개   ·   설계 16개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -2647,12 +2647,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: issueInviteLink
-      summary: '[설계] 참여 링크 발급'
+      summary: '[구현] 참여 링크 발급'
       description: |-
         모집 중인 파티의 모든 참여자가 공유할 수 있습니다. 응답의 URL을 그대로 사용합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2689,12 +2689,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: previewInvite
-      summary: '[설계] 참여 전 링크 미리보기'
+      summary: '[구현] 참여 전 링크 미리보기'
       description: |-
         앱 설치나 인증 전에도 확인할 수 있습니다. 이름과 일정, 잔여 인원만 노출합니다.
 
         접근 토큰 선택. 게스트 조회 가능.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -2733,12 +2733,12 @@ paths:
       tags:
       - 05 초대와 참여
       operationId: joinWithLink
-      summary: '[설계] 링크로 참여 확정'
+      summary: '[구현] 링크로 참여 확정'
       description: |-
         로그인 후 수락 버튼을 누를 때만 호출합니다. 재시도에서 이미 참여한 경우 같은 파티로 이동합니다. 성공 응답의 PartyDetail로 파티 화면을 표시할 수 있습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5472,12 +5472,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: listComments
-      summary: '[설계] 댓글 목록'
+      summary: '[구현] 댓글 목록'
       description: |-
         최신 댓글부터 조회합니다. 삭제 표시가 필요한 경우 deleted=true이고 본문과 작성자는 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5550,12 +5550,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: writeComment
-      summary: '[설계] 댓글 작성'
+      summary: '[구현] 댓글 작성'
       description: |-
         앞뒤 공백을 제거한 1~500자입니다. 댓글만으로 파티에 참여하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -5611,12 +5611,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: editComment
-      summary: '[설계] 내 댓글 수정'
+      summary: '[구현] 내 댓글 수정'
       description: |-
         본인의 댓글만 수정할 수 있습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -5672,12 +5672,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: deleteComment
-      summary: '[설계] 내 댓글 삭제'
+      summary: '[구현] 내 댓글 삭제'
       description: |-
         원문과 작성자 노출을 중단합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -5711,12 +5711,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: myComments
-      summary: '[설계] 내 댓글 목록'
+      summary: '[구현] 내 댓글 목록'
       description: |-
         작성한 댓글과 원문으로 이동할 postId를 반환합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10395,4 +10395,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: 07a0e8be9dbf7192105efa158e4bf68672ba772d
+x-source-revision: e9076a7ed0c5008b561d381ce185ecf0ec1cf91f
