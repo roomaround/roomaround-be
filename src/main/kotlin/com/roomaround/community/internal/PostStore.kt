@@ -98,7 +98,12 @@ internal fun NamedParameterJdbcTemplate.loadPost(
 internal fun NamedParameterJdbcTemplate.postCommentCounts(ids: Set<UUID>): Map<UUID, Int> {
     if (ids.isEmpty()) return emptyMap()
     return query(
-        "select post_id, count(*) as cnt from post_comment where post_id in (:ids) group by post_id",
+        """
+        select post_id, count(*) as cnt
+        from post_comment
+        where post_id in (:ids) and deleted_at is null
+        group by post_id
+        """.trimIndent(),
         mapOf("ids" to ids),
     ) { row, _ -> row.getObject("post_id", UUID::class.java) to row.getInt("cnt") }.toMap()
 }
