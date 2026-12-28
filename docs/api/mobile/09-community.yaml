@@ -463,7 +463,7 @@ paths:
         최신 댓글부터 조회합니다. 삭제 표시가 필요한 경우 deleted=true이고 본문과 작성자는 null입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -541,7 +541,7 @@ paths:
         앞뒤 공백을 제거한 1~500자입니다. 댓글만으로 파티에 참여하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -602,7 +602,7 @@ paths:
         본인의 댓글만 수정할 수 있습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -663,7 +663,7 @@ paths:
         원문과 작성자 노출을 중단합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -702,7 +702,7 @@ paths:
         작성한 댓글과 원문으로 이동할 postId를 반환합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
