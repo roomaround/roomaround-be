@@ -208,6 +208,7 @@ internal class NotificationHttpIntegrationTest {
     private fun member(prefix: String): MemberId {
         val id = MemberId(UUID.randomUUID())
         members.register(Identity("test", id.value.toString()), Member(id, "$prefix${id.value.toString().take(8)}"))
+        db.update("update member_account set auth_status = 'ACTIVE' where id = ?", id.value)
         return id
     }
 }
