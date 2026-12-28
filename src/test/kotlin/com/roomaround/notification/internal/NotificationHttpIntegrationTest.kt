@@ -62,7 +62,7 @@ internal class NotificationHttpIntegrationTest {
         val owner = member("알림방장")
         val guest = member("알림손님")
         val ownerToken = sessions.accessToken(owner.value)
-        val party = parties.create(owner, 3, Instant.parse("2100-01-01T00:00:00Z"))
+        val party = parties.create(owner, 2, Instant.parse("2100-01-01T00:00:00Z"))
         val invite = invitations.invite(party, owner, guest)
         invitations.answer(guest, invite.id, Reply.ACCEPTED)
         val round = startVote(party, owner)
@@ -74,7 +74,7 @@ internal class NotificationHttpIntegrationTest {
             owner.value,
         )
 
-        val ordered = listOf(invite.id, round).sortedDescending()
+        val ordered = listOf(invite.id, round).sortedByDescending { it.toString() }
         val firstRes =
             mvc
                 .get("/api/v1/notifications") {
@@ -108,10 +108,10 @@ internal class NotificationHttpIntegrationTest {
         val ownerToken = sessions.accessToken(owner.value)
         val guestToken = sessions.accessToken(guest.value)
         val otherToken = sessions.accessToken(other.value)
-        val party = parties.create(owner, 3, Instant.parse("2100-01-01T00:00:00Z"))
+        val party = parties.create(owner, 2, Instant.parse("2100-01-01T00:00:00Z"))
         val invite1 = invitations.invite(party, owner, guest)
-        invitations.answer(guest, invite1.id, Reply.ACCEPTED)
         val invite2 = invitations.invite(party, owner, other)
+        invitations.answer(guest, invite1.id, Reply.ACCEPTED)
         val round = startVote(party, owner)
 
         mvc
