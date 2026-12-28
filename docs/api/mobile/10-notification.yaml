@@ -10,9 +10,10 @@ paths:
       summary: 내 알림 목록
       description: |-
         초대는 invitationId, 투표 시작은 roundId로 최신 상태를 가져옵니다. 상대 시각은 앱에서 변환합니다.
+        수신자별 알림 식별자 `id`는 초대 알림의 경우 `invitationId`, 투표 시작 알림의 경우 `roundId`와 같습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -25,14 +26,14 @@ paths:
                   summary: 초대와 투표
                   value:
                     items:
-                    - id: 00000000-0000-4000-8000-000000000023
+                    - id: 00000000-0000-4000-8000-000000000006
                       kind: VOTE_STARTED
                       partyId: 00000000-0000-4000-8000-000000000005
                       invitationId: null
                       roundId: 00000000-0000-4000-8000-000000000006
                       createdAt: '2027-01-03T09:00:00Z'
                       readAt: null
-                    - id: 00000000-0000-4000-8000-000000000013
+                    - id: 00000000-0000-4000-8000-000000000007
                       kind: INVITED
                       partyId: 00000000-0000-4000-8000-000000000005
                       invitationId: 00000000-0000-4000-8000-000000000007
@@ -95,7 +96,7 @@ paths:
         앱 배지 표시용입니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -121,7 +122,7 @@ paths:
         본인 알림만 처리하고 최초 읽은 시각을 유지합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -141,7 +142,7 @@ paths:
         required: true
         schema:
           type: string
-          example: 00000000-0000-4000-8000-000000000013
+          example: 00000000-0000-4000-8000-000000000007
           format: uuid
   /api/v1/notifications/read-all:
     put:
@@ -153,7 +154,7 @@ paths:
         현재 회원의 미확인 알림만 처리합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '204':
           description: 완료, 본문 없음
@@ -170,7 +171,7 @@ components:
       properties:
         id:
           type: string
-          example: 00000000-0000-4000-8000-000000000013
+          example: 00000000-0000-4000-8000-000000000007
           format: uuid
         kind:
           type: string
