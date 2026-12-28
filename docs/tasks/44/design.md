@@ -10,7 +10,7 @@
 
 1. **토큰 저장 및 로깅 보호**
    - `SecureRandom` 32바이트를 URL-safe Base64(no padding)로 인코딩한 원문을 발급 응답 `url`에만 포함한다.
-   - DB(`V16__party_invite_link.sql`)에는 `SHA-256` 해시(`token_hash`)만 저장하며 원문은 저장하거나 로그에 남기지 않는다.
+   - DB(`V17__party_invite_link.sql`)에는 `SHA-256` 해시(`token_hash`)만 저장하며 원문은 저장하거나 로그에 남기지 않는다.
    - 기본 URL은 `roomaround.invitation.link-base-url` (기본값 `https://example.org/join`), 기본 유효기간은 `roomaround.invitation.link-ttl-days` (기본값 7일)과 파티 `expectedAt` 중 이른 시각으로 결정한다.
 
 2. **게스트 미리보기 최소 노출과 호출 제한**
