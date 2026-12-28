@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.media.Content
 import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.media.StringSchema
 import io.swagger.v3.oas.models.responses.ApiResponse
+import io.swagger.v3.oas.models.security.SecurityRequirement
 import org.springdoc.core.customizers.OperationCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -31,6 +32,11 @@ internal class InviteLinkHttpContract {
                     }
 
                     "previewInvite" -> {
+                        operation.security =
+                            listOf(
+                                SecurityRequirement(),
+                                SecurityRequirement().addList("serviceToken"),
+                            )
                         responses["429"] =
                             problem("RATE_LIMITED")
                                 .addHeaderObject("Retry-After", Header().schema(StringSchema()).description("초 단위"))

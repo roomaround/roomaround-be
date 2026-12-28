@@ -18,7 +18,6 @@ import com.roomaround.member.MemberTestSessions
 import com.roomaround.party.Parties
 import com.roomaround.party.PartyId
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -416,7 +415,9 @@ internal class InviteLinkHttpTest {
         assertEquals(setOf("200", "400", "401", "404", "429", "500"), previewOp["responses"].propertyNames())
         assertEquals(setOf("200", "400", "401", "403", "404", "409", "500"), acceptOp["responses"].propertyNames())
         assertTrue(previewOp["responses"]["429"]["headers"].has("Retry-After"))
-        assertFalse(previewOp["security"].isEmpty)
+        assertEquals(2, previewOp["security"].size())
+        assertTrue(previewOp["security"][0].isEmpty)
+        assertTrue(previewOp["security"][1].has("serviceToken"))
 
         val schemas = docs["components"]["schemas"]
         assertEquals(setOf("id", "url", "expiresAt"), schemas["Link"]["properties"].propertyNames())

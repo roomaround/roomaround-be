@@ -18,7 +18,6 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
-import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression
 import org.springframework.http.HttpStatus
@@ -54,7 +53,6 @@ internal class InviteLinkHttpApi(
     ): LinkResponse = inviteLinks.issue(PartyId(partyId), actor(principal)).toResponse()
 
     @Operation(operationId = "previewInvite", summary = "참여 전 링크 미리보기")
-    @SecurityRequirements(SecurityRequirement(), SecurityRequirement(name = "serviceToken"))
     @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     @PostMapping("/invite-links/preview", consumes = ["application/json"])
     fun previewInvite(
