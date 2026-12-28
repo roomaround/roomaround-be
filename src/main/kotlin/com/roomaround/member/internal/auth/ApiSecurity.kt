@@ -59,6 +59,7 @@ internal class ApiSecurity(
                         "/api/v1/auth/signup",
                         "/api/v1/auth/signup/nickname",
                         "/api/v1/auth/refresh",
+                        "/api/v1/invite-links/preview",
                     ).permitAll()
                 it
                     .requestMatchers(
