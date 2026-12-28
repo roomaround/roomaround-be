@@ -28,3 +28,7 @@
 4. **모듈 경계**
    - `view` 모듈은 `com.roomaround.party.InviteLinks` 공개 인터페이스만 참조한다.
    - 미리보기 한도 검사는 `PostgresInviteLinks.preview` 내부에서 수행해 `party.internal` 참조를 방지한다.
+
+## 후속 과제
+
+- `dev` 프로필(Caddy 프록시 뒤, `forward-headers-strategy=none`)에서는 게스트 미리보기 호출 제한 키(`request.remoteAddr`)가 동일 프록시 IP로 묶일 수 있다. `ClientAddress` 공개 API 승격 등 별도 작업에서 신뢰 프록시 기준 IP 추출을 연동한다.

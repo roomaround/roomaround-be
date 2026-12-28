@@ -381,8 +381,11 @@ internal class InviteLinkHttpTest {
             mapOf("token" to disbandedToken),
         )
 
-        val startedParty = createParty(owner, capacity = 3)
+        val startedParty = createParty(owner, capacity = 2)
         val (_, startedToken) = issueLink(startedParty, ownerToken)
+        val starter = member()
+        val starterToken = sessions.accessToken(starter.value)
+        call(HttpMethod.POST, "/api/v1/invite-links/accept", starterToken, 200, mapOf("token" to startedToken))
         val round = parties.recommend(startedParty, owner, listOf(themeId))
         parties.selectOnly(startedParty, owner, round.roundId)
         val startedPreview =
