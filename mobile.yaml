@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 86개   ·   설계 5개**
+    **총 91개   ·   develop 구현 88개   ·   설계 3개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -4427,12 +4427,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: writePartyReview
-      summary: '[설계] 파티 후기 작성'
+      summary: '[구현] 파티 후기 작성'
       description: |-
         화면을 열 때 getParty에서 읽은 booking.revision입니다. 요청 직전에 새 버전으로 바꾸지 마세요. 버전이 다르면 409 STALE_BOOKING을 반환합니다. 참여자만 작성합니다. 테마는 확정 예약에서 가져옵니다. 같은 요청 키와 같은 내용으로 재시도할 수 있습니다. 충돌하면 getParty로 다시 확인하고 사용자 동의 없이 재전송하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -4575,12 +4575,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: reviewFrame
-      summary: '[설계] 후기 공유 이미지용 정보'
+      summary: '[구현] 후기 공유 이미지용 정보'
       description: |-
         본인이 작성한 공개 파티 후기만 지원합니다. 이미지는 앱에서 생성하며 다른 참여자 정보와 비공개 기록은 노출하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10396,4 +10396,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: 750eed0c69768d22ffcb0c5ae69a8c28094c46d3
+x-source-revision: 5463f8ff0331cd5ec07f6abb9bf431d5170646f2
