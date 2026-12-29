@@ -30,6 +30,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
 import java.sql.Timestamp
 import java.time.Instant
@@ -45,6 +46,8 @@ internal class ThemeReviewHttpTest {
     @Autowired private lateinit var sessions: MemberTestSessions
 
     @Autowired private lateinit var db: JdbcTemplate
+
+    @Autowired private lateinit var transactions: TransactionTemplate
 
     @Autowired private lateinit var mapper: ObjectMapper
 
@@ -246,19 +249,23 @@ internal class ThemeReviewHttpTest {
         val postId = UUID.randomUUID()
         val playedAt = Timestamp.from(Instant.now().minus(3, ChronoUnit.HOURS))
         val createdAt = Timestamp.from(Instant.now().minus(1, ChronoUnit.HOURS))
-        val insertParty = "insert into party(id,owner_id,capacity,expected_at) values (?,?,?,?)"
-        db.update(insertParty, partyId, host.value, 2, playedAt)
-        val insertMember = "insert into participant(party_id,member_id) values (?,?), (?,?)"
-        db.update(insertMember, partyId, host.value, partyId, member.value)
+        transactions.executeWithoutResult {
+            val insertParty = "insert into party(id,owner_id,capacity,expected_at) values (?,?,?,?)"
+            db.update(insertParty, partyId, host.value, 2, playedAt)
+            val insertMember = "insert into participant(party_id,member_id) values (?,?), (?,?)"
+            db.update(insertMember, partyId, host.value, partyId, member.value)
+        }
         db.update("insert into recommendation(id,party_id) values (?,?)", roundId, partyId)
         db.update("insert into candidate(round_id,theme_id,position) values (?,?,1)", roundId, themeId.value)
         val insertPoll = "insert into poll(round_id,party_id,started_at,status,selected_theme_id) values (?,?,?,?,?)"
         db.update(insertPoll, roundId, partyId, playedAt, "SELECTED", themeId.value)
         db.update("insert into selection(party_id,round_id,theme_id) values (?,?,?)", partyId, roundId, themeId.value)
+        val revision = UUID.randomUUID()
+        db.update("insert into booking_request(party_id,revision) values (?,?)", partyId, revision)
         val insertBooking =
             "insert into booking(party_id,confirmed_by,venue_name,scheduled_at,headcount,duration_seconds,revision) " +
                 "values (?,?,?,?,?,?,?)"
-        db.update(insertBooking, partyId, host.value, "홍대지점", playedAt, 2, 3600, UUID.randomUUID())
+        db.update(insertBooking, partyId, host.value, "홍대지점", playedAt, 2, 3600, revision)
         val insertPost = "insert into post(id,author_id,request_id,title,body,created_at) values (?,?,?,?,?,?)"
         db.update(insertPost, postId, host.value, UUID.randomUUID(), "파티 후기", "파티 본문", createdAt)
         val insertReview = "insert into review(post_id,author_id,party_id,theme_id,half_stars) values (?,?,?,?,?)"
