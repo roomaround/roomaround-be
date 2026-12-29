@@ -155,4 +155,8 @@ internal class PostgresInbox(
             actor.value,
         )
     }
+
+    override fun deleteAllForRecipient(member: MemberId) {
+        db.update("delete from notification where recipient_id=?", member.value)
+    }
 }

@@ -15,4 +15,6 @@ interface PartyMembership {
         partyId: PartyId,
         actor: MemberId,
     )
+
+    fun leaveAllForWithdrawal(actor: MemberId)
 }

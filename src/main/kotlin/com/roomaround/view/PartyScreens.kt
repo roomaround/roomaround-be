@@ -150,6 +150,21 @@ class PartyScreens(
         return PartyPage(items, if (offset + limit < sorted.size) page.last().position else null)
     }
 
+    fun ownedActiveCards(actor: MemberId): List<PartyCard> {
+        val owned = parties.participating(actor).filter { it.owner == actor && !it.status.disbanded }
+        if (owned.isEmpty()) return emptyList()
+        val reviewable = owned.filter { it.status.canReview }.map { it.id }.toSet()
+        val reviewed = if (reviewable.isEmpty()) emptySet() else community.reviewedParties(actor, reviewable)
+        return owned
+            .map { PartyRow(it, card(it, actor, it.id in reviewed)) }
+            .sortedWith(
+                compareBy<PartyRow> { it.position.noAction }
+                    .thenBy { it.position.expectedAt ?: Instant.MAX }
+                    .thenByDescending { it.position.createdAt }
+                    .thenBy { it.position.id.value },
+            ).map { it.card }
+    }
+
     private fun card(
         party: PartySnapshot,
         actor: MemberId,

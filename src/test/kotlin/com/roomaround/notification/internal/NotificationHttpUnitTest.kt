@@ -328,6 +328,10 @@ internal class NotificationHttpUnitTest {
             return true
         }
 
+        override fun deleteAllForRecipient(member: MemberId) {
+            items.remove(member)
+        }
+
         override fun readAll(actor: MemberId) {
             val list = items[actor] ?: return
             for (i in list.indices) {

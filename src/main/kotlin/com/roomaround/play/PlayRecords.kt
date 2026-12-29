@@ -121,6 +121,8 @@ interface PlayRecords {
     fun summary(actor: MemberId): PlaySummary
 
     fun playedThemes(actor: MemberId): Set<ThemeId>
+
+    fun deleteAllForMember(member: MemberId)
 }
 
 interface PlayRecordManagement {
