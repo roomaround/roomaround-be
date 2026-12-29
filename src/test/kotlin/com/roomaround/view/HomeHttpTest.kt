@@ -82,12 +82,12 @@ internal class HomeHttpTest {
         assertTrue(body["parties"].isEmpty)
         assertEquals(0, body["unreadCount"].asInt())
         assertEquals(
-            recs["items"].map { it["theme"]["id"].asString() },
-            body["recommendations"].map { it["theme"]["id"].asString() },
+            recs["items"].values().map { it["theme"]["id"].asString() },
+            body["recommendations"].values().map { it["theme"]["id"].asString() },
         )
         assertEquals(
-            openPosts["items"].map { it["id"].asString() },
-            body["recruitments"].map { it["id"].asString() },
+            openPosts["items"].values().map { it["id"].asString() },
+            body["recruitments"].values().map { it["id"].asString() },
         )
     }
 
@@ -157,24 +157,24 @@ internal class HomeHttpTest {
         val recs = getJson("/api/v1/members/me/recommendations?limit=2", token)
         val openPosts = getJson("/api/v1/posts?category=RECRUITMENT&openOnly=true&limit=10", token)
         val unread = getJson("/api/v1/notifications/unread-count", token)
-        val homePartyIds = home["parties"].map { it["id"].asString() }
-        assertEquals(myParties["items"].map { it["id"].asString() }, homePartyIds)
+        val homePartyIds = home["parties"].values().map { it["id"].asString() }
+        assertEquals(myParties["items"].values().map { it["id"].asString() }, homePartyIds)
         assertEquals(partyNear.value.toString(), homePartyIds.first())
         assertEquals(2, home["parties"][0]["voteProgress"]["eligibleCount"].asInt())
         assertEquals(0, home["parties"][0]["voteProgress"]["votedCount"].asInt())
         assertEquals(3, home["parties"][1]["memberPreview"].size())
         assertEquals(2, home["recommendations"].size())
         assertEquals(
-            recs["items"].map { it["theme"]["id"].asString() },
-            home["recommendations"].map { it["theme"]["id"].asString() },
+            recs["items"].values().map { it["theme"]["id"].asString() },
+            home["recommendations"].values().map { it["theme"]["id"].asString() },
         )
         assertEquals(10, home["recruitments"].size())
         assertEquals(
-            openPosts["items"].map { it["id"].asString() },
-            home["recruitments"].map { it["id"].asString() },
+            openPosts["items"].values().map { it["id"].asString() },
+            home["recruitments"].values().map { it["id"].asString() },
         )
-        assertTrue(home["recruitments"].all { it["category"].asString() == "RECRUITMENT" })
-        assertTrue(home["recruitments"].all { it["id"].asString() != closedId.toString() })
+        assertTrue(home["recruitments"].values().all { it["category"].asString() == "RECRUITMENT" })
+        assertTrue(home["recruitments"].values().all { it["id"].asString() != closedId.toString() })
         assertEquals(newestOpenId.toString(), home["recruitments"][0]["id"].asString())
         assertEquals(unread["count"].asLong(), home["unreadCount"].asLong())
         assertTrue(home["unreadCount"].asLong() >= 1L)
@@ -195,7 +195,7 @@ internal class HomeHttpTest {
         parties.vote(party, MemberId(bob), rec.roundId, t2)
 
         val home = getJson("/api/v1/home", bearer(alice))
-        val card = home["parties"].single { it["id"].asString() == party.value.toString() }
+        val card = home["parties"].values().single { it["id"].asString() == party.value.toString() }
         assertEquals("TIED", card["stage"].asString())
         assertEquals("BREAK_TIE", card["nextAction"].asString())
         assertEquals(2, card["voteProgress"]["votedCount"].asInt())
