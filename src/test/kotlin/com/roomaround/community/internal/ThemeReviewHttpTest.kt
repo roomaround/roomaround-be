@@ -68,7 +68,7 @@ internal class ThemeReviewHttpTest {
                 }.andReturn()
                 .response
         val detailNode = mapper.readTree(detailRes.contentAsByteArray)["recentReviews"]
-        val previewIds = detailNode["items"].map { it["postId"].asString() }
+        val previewIds = detailNode["items"].values().map { it["postId"].asString() }
         val nextCursor = detailNode["nextCursor"].asString()
         assertEquals(expectedOrder.take(3), previewIds)
 
@@ -82,7 +82,7 @@ internal class ThemeReviewHttpTest {
                     jsonPath("$.nextCursor") { value(null) }
                 }.andReturn()
                 .response
-        val nextIds = mapper.readTree(nextRes.contentAsByteArray)["items"].map { it["postId"].asString() }
+        val nextIds = mapper.readTree(nextRes.contentAsByteArray)["items"].values().map { it["postId"].asString() }
         assertEquals(expectedOrder.drop(3), nextIds)
     }
 
