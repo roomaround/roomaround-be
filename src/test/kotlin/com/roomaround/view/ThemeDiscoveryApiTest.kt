@@ -231,7 +231,7 @@ internal class ThemeDiscoveryApiTest {
             assertEquals("INVALID_TOKEN", get(path, 401, "invalid")["code"].asString())
             assertEquals("ACCESS_EXPIRED", get(path, 401, access)["code"].asString())
         }
-        for (path in listOf("/api/v1/members/me", "/api/v1/themes/${first.value}/reviews")) {
+        for (path in listOf("/api/v1/members/me", "/api/v1/members/me/reviews")) {
             assertEquals("AUTH_REQUIRED", get(path, 401)["code"].asString())
         }
         mvc.post("/api/v1/themes").andExpect { status { isUnauthorized() } }

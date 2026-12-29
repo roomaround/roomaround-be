@@ -46,11 +46,18 @@ internal class ApiSecurity(
                 it.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 it.requestMatchers(HttpMethod.GET, "/actuator/health", "/v3/api-docs/**", "/swagger-ui/**").permitAll()
                 it
-                    .requestMatchers(HttpMethod.GET, "/api/v1/policies", "/api/v1/policies/{policy}/versions/{version}")
-                    .permitAll()
-                it
-                    .requestMatchers(HttpMethod.GET, "/api/v1/notices", "/api/v1/notices/{noticeId}")
-                    .permitAll()
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/policies",
+                        "/api/v1/policies/{policy}/versions/{version}",
+                        "/api/v1/notices",
+                        "/api/v1/notices/{noticeId}",
+                        "/api/v1/catalog/filters",
+                        "/api/v1/themes",
+                        "/api/v1/themes/{themeId}",
+                        "/api/v1/themes/{themeId}/reviews",
+                        "/api/v1/reviews/{postId}",
+                    ).permitAll()
                 it
                     .requestMatchers(
                         HttpMethod.POST,
@@ -60,13 +67,6 @@ internal class ApiSecurity(
                         "/api/v1/auth/signup/nickname",
                         "/api/v1/auth/refresh",
                         "/api/v1/invite-links/preview",
-                    ).permitAll()
-                it
-                    .requestMatchers(
-                        HttpMethod.GET,
-                        "/api/v1/catalog/filters",
-                        "/api/v1/themes",
-                        "/api/v1/themes/{themeId}",
                     ).permitAll()
                 it.anyRequest().authenticated()
             }.oauth2ResourceServer { server ->
