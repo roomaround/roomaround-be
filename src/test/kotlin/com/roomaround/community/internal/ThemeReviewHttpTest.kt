@@ -37,7 +37,7 @@ import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 @Import(TestcontainersConfiguration::class, MemberTestSessions::class)
-@SpringBootTest
+@SpringBootTest(properties = ["springdoc.api-docs.enabled=true"])
 @AutoConfigureMockMvc
 internal class ThemeReviewHttpTest {
     @Autowired private lateinit var mvc: MockMvc

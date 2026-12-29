@@ -25,7 +25,7 @@ internal class ReviewHttpContract {
                         operation.security =
                             listOf(SecurityRequirement(), SecurityRequirement().addList("serviceToken"))
                         responses["400"] = problem("INVALID_REQUEST, INVALID_CURSOR")
-                        responses["401"] = unauthorized("INVALID_TOKEN, ACCESS_EXPIRED")
+                        responses["401"] = unauthorized("AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN")
                         responses["404"] = problem("NOT_FOUND")
                     }
 
@@ -33,7 +33,7 @@ internal class ReviewHttpContract {
                         operation.security =
                             listOf(SecurityRequirement(), SecurityRequirement().addList("serviceToken"))
                         responses["400"] = problem("INVALID_REQUEST")
-                        responses["401"] = unauthorized("INVALID_TOKEN, ACCESS_EXPIRED")
+                        responses["401"] = unauthorized("AUTH_REQUIRED, ACCESS_EXPIRED, INVALID_TOKEN")
                         responses["404"] = problem("NOT_FOUND")
                     }
 
