@@ -772,7 +772,7 @@ paths:
         내 행동이 필요한 파티와 가까운 일정을 우선합니다. 추천은 개인 추천 상위 최대 두 개입니다. 모집 중인 글과 읽지 않은 알림 수를 함께 표시합니다. 각 카드의 memberPreview와 voteProgress로 명단 미리보기와 투표 현황을 표시합니다. 상세를 파티별로 요청할 필요가 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
