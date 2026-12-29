@@ -18,10 +18,12 @@ import com.roomaround.community.PostMissing
 import com.roomaround.community.PostStateConflict
 import com.roomaround.community.ReviewEditInput
 import com.roomaround.community.ReviewEntry
+import com.roomaround.community.ReviewFrame
 import com.roomaround.community.ThemeReviews
 import com.roomaround.member.MemberId
 import com.roomaround.member.PublicMemberProfile
 import com.roomaround.member.PublicMemberProfiles
+import com.roomaround.party.BookingRef
 import com.roomaround.party.PartyId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -487,6 +489,17 @@ internal class ThemeReviewHttpUnitTest {
             requestKeys[actor to input.requestId] = entry
             return entry
         }
+
+        override fun writeParty(
+            actor: MemberId,
+            ref: BookingRef,
+            input: ManualReviewInput,
+        ): ReviewEntry = throw UnsupportedOperationException("covered by PartyReviewHttpTest")
+
+        override fun frame(
+            actor: MemberId,
+            postId: UUID,
+        ): ReviewFrame = throw UnsupportedOperationException("covered by PartyReviewHttpTest")
 
         override fun get(
             viewer: MemberId?,

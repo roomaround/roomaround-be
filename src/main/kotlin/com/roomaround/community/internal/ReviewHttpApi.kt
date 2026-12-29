@@ -9,10 +9,16 @@ import com.roomaround.community.InvalidPostRequest
 import com.roomaround.community.PostAuthorRequired
 import com.roomaround.community.PostMissing
 import com.roomaround.community.PostStateConflict
+import com.roomaround.community.ReviewAlreadyExists
 import com.roomaround.community.ReviewEntry
+import com.roomaround.community.ReviewNotFinished
 import com.roomaround.community.ThemeReviews
 import com.roomaround.member.MemberId
 import com.roomaround.member.PublicMemberProfiles
+import com.roomaround.party.BookingRef
+import com.roomaround.party.PartyId
+import com.roomaround.party.PartyMissing
+import com.roomaround.party.StaleBooking
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.ParameterIn
@@ -90,6 +96,26 @@ internal class ReviewHttpApi(
             .body(saved.toResponse(actor.value))
     }
 
+    @Operation(operationId = "writePartyReview", summary = "파티 후기 작성")
+    @ApiResponse(responseCode = "201", description = "생성 완료", useReturnTypeSchema = true)
+    @PostMapping("/parties/{partyId}/booking/{revision}/reviews", consumes = ["application/json"])
+    fun writePartyReview(
+        @Parameter(hidden = true) @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal?,
+        @Parameter(schema = Schema(type = "string", format = "uuid"))
+        @PathVariable partyId: String,
+        @Parameter(schema = Schema(type = "string", format = "uuid"))
+        @PathVariable revision: String,
+        @RequestBody body: ReviewInputBody,
+    ): ResponseEntity<ReviewDetailResponse> {
+        val actor = requiredActor(principal)
+        val parsedPartyId = PartyId(parseCanonicalUuid(partyId))
+        val parsedRevision = parseCanonicalUuid(revision)
+        val saved = themeReviews.writeParty(actor, BookingRef(parsedPartyId, parsedRevision), body.toInput())
+        return ResponseEntity
+            .created(URI.create("/api/v1/reviews/${saved.postId}"))
+            .body(saved.toResponse(actor.value))
+    }
+
     @Operation(operationId = "review", summary = "후기 상세")
     @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
     @GetMapping("/reviews/{postId}")
@@ -102,6 +128,19 @@ internal class ReviewHttpApi(
         val id = parseCanonicalUuid(postId)
         val entry = themeReviews.get(viewer, id)
         return entry.toResponse(viewer?.value)
+    }
+
+    @Operation(operationId = "reviewFrame", summary = "후기 공유 이미지용 정보")
+    @ApiResponse(responseCode = "200", description = "성공", useReturnTypeSchema = true)
+    @GetMapping("/reviews/{postId}/frame")
+    fun reviewFrame(
+        @Parameter(hidden = true) @AuthenticationPrincipal principal: OAuth2AuthenticatedPrincipal?,
+        @Parameter(schema = Schema(type = "string", format = "uuid"))
+        @PathVariable postId: String,
+    ): ReviewFrameResponse {
+        val actor = requiredActor(principal)
+        val id = parseCanonicalUuid(postId)
+        return themeReviews.frame(actor, id).toResponse()
     }
 
     @Operation(operationId = "editReview", summary = "내 후기 수정")
@@ -150,15 +189,22 @@ internal class ReviewHttpApi(
 
     @ExceptionHandler(
         PostMissing::class,
+        PartyMissing::class,
         PostAuthorRequired::class,
         PostStateConflict::class,
+        ReviewAlreadyExists::class,
+        ReviewNotFinished::class,
+        StaleBooking::class,
         InvalidPostRequest::class,
     )
     fun businessError(failure: Exception): ResponseEntity<ApiProblem> {
         val (status, code) =
             when (failure) {
-                is PostMissing -> HttpStatus.NOT_FOUND to "NOT_FOUND"
+                is PostMissing, is PartyMissing -> HttpStatus.NOT_FOUND to "NOT_FOUND"
                 is PostAuthorRequired -> HttpStatus.FORBIDDEN to "FORBIDDEN"
+                is ReviewAlreadyExists -> HttpStatus.CONFLICT to "REVIEW_EXISTS"
+                is ReviewNotFinished -> HttpStatus.CONFLICT to "NOT_FINISHED"
+                is StaleBooking -> HttpStatus.CONFLICT to "STALE_BOOKING"
                 is PostStateConflict -> HttpStatus.CONFLICT to "STATE_CONFLICT"
                 is InvalidPostRequest -> HttpStatus.BAD_REQUEST to "INVALID_REQUEST"
                 else -> throw failure
