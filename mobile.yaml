@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 79개   ·   설계 12개**
+    **총 91개   ·   develop 구현 81개   ·   설계 10개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -5781,12 +5781,12 @@ paths:
       tags:
       - 09 커뮤니티와 모집
       operationId: home
-      summary: '[설계] 홈 화면 요약'
+      summary: '[구현] 홈 화면 요약'
       description: |-
         내 행동이 필요한 파티와 가까운 일정을 우선합니다. 추천은 개인 추천 상위 최대 두 개입니다. 모집 중인 글과 읽지 않은 알림 수를 함께 표시합니다. 각 카드의 memberPreview와 voteProgress로 명단 미리보기와 투표 현황을 표시합니다. 상세를 파티별로 요청할 필요가 없습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -6085,12 +6085,12 @@ paths:
       tags:
       - 11 신고와 차단
       operationId: report
-      summary: '[설계] 신고 접수'
+      summary: '[구현] 신고 접수'
       description: |-
         게시글, 댓글, 회원, 파티를 신고합니다. 같은 대상의 중복 접수는 합치며 운영자 통지 결과는 응답에 노출하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '202':
           description: 처리 접수
@@ -10396,4 +10396,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: f1535ab53226548023ed53c088770e1920d9b798
+x-source-revision: eed575202c5fc2544015fe82be73a24784835b90
