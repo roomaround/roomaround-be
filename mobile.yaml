@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 88개   ·   설계 3개**
+    **총 91개   ·   develop 구현 89개   ·   설계 2개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -627,12 +627,12 @@ paths:
       tags:
       - 02 회원과 취향
       operationId: mySummary
-      summary: '[설계] 마이페이지 요약'
+      summary: '[구현] 마이페이지 요약'
       description: |-
         직접 입력한 기록과 실패를 포함합니다. 개인 기록과 공개 후기는 별도로 집계합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10396,4 +10396,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: 5463f8ff0331cd5ec07f6abb9bf431d5170646f2
+x-source-revision: 668b6f9b45d448b4fe2b2efada1e6d45b218cea5
