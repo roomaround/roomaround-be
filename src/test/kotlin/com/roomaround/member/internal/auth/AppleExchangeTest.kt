@@ -96,6 +96,67 @@ internal class AppleExchangeTest {
         }
     }
 
+    @Test
+    fun `애플 암호화 refresh_token은 같은 subject AAD로만 복호화되고 키 오류 시 거절한다`() {
+        val settings = AuthSettings(apple = AppleSettings(key = validKey))
+        val identity = com.roomaround.member.Identity("apple", "apple-subject-1")
+        val attempt = LoginAttempt(StartLogin(Provider.APPLE, Platform.IOS), "com.example.roomaround", "nonce-hash")
+        val factory = jakarta.validation.Validation.buildDefaultValidatorFactory()
+        val validator = factory.validator
+        val grant =
+            AppleGrant(
+                settings = settings,
+                client = AppleClient { _, _ -> AppleTokens("id-token", "synthetic-apple-refresh-token") },
+                proofs =
+                    SocialProofs(
+                        SigningKeys { _ ->
+                            throw AssertionError("not used")
+                        },
+                        settings,
+                        validator,
+                    ),
+            )
+        val encrypted = encryptForTest(validKey, identity.subject, "synthetic-apple-refresh-token")
+
+        assertEquals("synthetic-apple-refresh-token", grant.decrypt(identity.subject, encrypted))
+        assertThrows(javax.crypto.AEADBadTagException::class.java) {
+            grant.decrypt("other-subject", encrypted)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            grant.decrypt(identity.subject, ByteArray(8))
+        }
+        val badGrant =
+            AppleGrant(
+                settings = AuthSettings(apple = AppleSettings(key = "invalid-key")),
+                client = AppleClient { _, _ -> AppleTokens("id-token", "refresh") },
+                proofs = SocialProofs(SigningKeys { _ -> throw AssertionError("not used") }, settings, validator),
+            )
+        val failure =
+            assertThrows(AuthFailure::class.java) {
+                badGrant.decrypt(identity.subject, encrypted)
+            }
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE.value(), failure.status)
+        assertEquals("PROVIDER_UNAVAILABLE", failure.code)
+        assertEquals("com.example.roomaround", attempt.audience)
+    }
+
+    private fun encryptForTest(
+        base64Key: String,
+        subject: String,
+        plaintext: String,
+    ): ByteArray {
+        val key = Base64.getDecoder().decode(base64Key)
+        val iv = ByteArray(12) { 7 }
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(key, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, iv),
+        )
+        cipher.updateAAD(subject.toByteArray())
+        return iv + cipher.doFinal(plaintext.toByteArray())
+    }
+
     private companion object {
         fun generateEcKeyPair(curveName: String): KeyPair =
             KeyPairGenerator

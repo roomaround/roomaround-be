@@ -78,6 +78,39 @@ internal class PostgresPartyMembership(
         )
     }
 
+    override fun leaveAllForWithdrawal(actor: MemberId) {
+        val activeParties =
+            db.query(
+                """select p.id, p.owner_id
+                   from party p
+                   join participant m on m.party_id=p.id and m.member_id=?
+                   where p.disbanded_at is null and m.left_at is null
+                   order by p.id
+                   for update of p""",
+                { row, _ ->
+                    PartyId(row.getObject("id", java.util.UUID::class.java)) to
+                        MemberId(row.getObject("owner_id", java.util.UUID::class.java))
+                },
+                actor.value,
+            )
+        if (activeParties.any { (_, owner) -> owner == actor }) {
+            throw OwnerActionRequired()
+        }
+        activeParties.forEach { (partyId, _) ->
+            leave(partyId, actor)
+        }
+        db.update(
+            """update invitation set expired_at=clock_timestamp()
+               where recipient_id=? and reply is null and expired_at is null""",
+            actor.value,
+        )
+        db.update(
+            """update ownership_transfer set status='CANCELLED',decided_at=clock_timestamp()
+               where to_member_id=? and status='PENDING'""",
+            actor.value,
+        )
+    }
+
     private fun reevaluatePoll(
         partyId: PartyId,
         actor: MemberId,

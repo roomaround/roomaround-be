@@ -54,4 +54,6 @@ interface Inbox {
     ): Boolean
 
     fun readAll(actor: MemberId)
+
+    fun deleteAllForRecipient(member: MemberId)
 }

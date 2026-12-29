@@ -118,4 +118,9 @@ internal class PostgresPlayRecords(
                 actor.value,
             ).map { ThemeId(checkNotNull(it)) }
             .toSet()
+
+    override fun deleteAllForMember(member: MemberId) {
+        db.update("delete from play_record where member_id=?", member.value)
+        db.update("delete from play_completion where member_id=?", member.value)
+    }
 }

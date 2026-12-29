@@ -180,7 +180,7 @@ internal data class PartyCardResponse(
     val voteProgress: VoteProgress?,
 )
 
-private fun PartyCard.response() =
+internal fun PartyCard.response() =
     PartyCardResponse(id.value, name, owner.value, memberCount, capacity, expectedAt, stage, nextAction, voteProgress)
 
 @Schema(name = "PartyPreview", requiredProperties = ["expectedAt", "voteProgress"])

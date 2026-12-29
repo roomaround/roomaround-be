@@ -37,6 +37,13 @@ internal fun interface AppleClient {
     ): AppleTokens
 }
 
+internal fun interface AppleRevoker {
+    fun revoke(
+        clientId: String,
+        refreshToken: String,
+    )
+}
+
 internal object AppleClientSecret {
     private const val AUDIENCE = "https://appleid.apple.com"
     private const val SECRET_LIFETIME_SECONDS = 300L
@@ -142,9 +149,54 @@ internal class AppleGrant(
         return Verified(user.identity, user.email ?: checked.email, grant)
     }
 
+    fun decrypt(
+        subject: String,
+        encryptedToken: ByteArray,
+    ): String {
+        val key = runCatching { Base64.getDecoder().decode(settings.apple.key) }.getOrNull()
+        if (key == null || key.size != KEY_SIZE) unavailable()
+        require(encryptedToken.size > IV_SIZE) { "Encrypted token is too short" }
+        val iv = encryptedToken.copyOfRange(0, IV_SIZE)
+        val ciphertext = encryptedToken.copyOfRange(IV_SIZE, encryptedToken.size)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(TAG_BITS, iv))
+        cipher.updateAAD(subject.toByteArray())
+        return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+    }
+
     private companion object {
         const val KEY_SIZE = 32
         const val IV_SIZE = 12
         const val TAG_BITS = 128
+    }
+}
+
+@Component
+internal class AppleTokenRevoker(
+    private val settings: AuthSettings,
+) : AppleRevoker {
+    private val client = RestClient.builder().requestFactory(authHttpFactory()).build()
+
+    override fun revoke(
+        clientId: String,
+        refreshToken: String,
+    ) {
+        val secret = AppleClientSecret.create(settings.apple, clientId)
+        val form = LinkedMultiValueMap<String, String>()
+        form.add("client_id", clientId)
+        form.add("client_secret", secret)
+        form.add("token", refreshToken)
+        form.add("token_type_hint", "refresh_token")
+        try {
+            client
+                .post()
+                .uri("https://appleid.apple.com/auth/revoke")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .toBodilessEntity()
+        } catch (_: RestClientException) {
+            unavailable()
+        }
     }
 }
