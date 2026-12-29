@@ -12,7 +12,7 @@ paths:
         등록된 테마의 공개 후기를 최신순으로 조회합니다. 본문은 상세에서만 노출합니다. 테마 상세의 recentReviews와 같은 생성 시각 및 postId 내림차순입니다. 미리보기의 nextCursor를 그대로 전달하고 결과를 뒤에 붙입니다. 커서에 테마와 조회 주체를 연결하며 다른 조건이면 400 INVALID_CURSOR입니다. 로그인 상태가 바뀌면 첫 페이지부터 다시 읽습니다.
 
         접근 토큰 선택. 게스트 조회 가능.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -106,7 +106,7 @@ paths:
         등록된 테마에 파티 연결 없이 작성하고 평균에 반영합니다. 개인 기록은 자동 생성되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -179,7 +179,7 @@ paths:
         사용자가 선택한 후기에 한해 본문을 표시합니다. 작성자의 삭제는 deletePost에 review.postId를 사용합니다.
 
         접근 토큰 선택. 게스트 조회 가능.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -230,7 +230,7 @@ paths:
         원본 제목, 본문과 별점을 함께 변경합니다. 파티와 테마는 바꿀 수 없습니다. 삭제는 deletePost로 요청합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -371,7 +371,7 @@ paths:
         최근 작성 순으로 파티 후기와 직접 작성한 후기를 표시합니다. 내 글 중 테마와 별점, 파티 연결 여부가 필요한 화면에서 사용합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
