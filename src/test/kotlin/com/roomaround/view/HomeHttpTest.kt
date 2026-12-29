@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import java.time.Instant
@@ -43,6 +44,7 @@ import java.util.UUID
 @Import(TestcontainersConfiguration::class, MemberTestSessions::class)
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 internal class HomeHttpTest {
     @Autowired private lateinit var mvc: MockMvc
 
@@ -72,12 +74,21 @@ internal class HomeHttpTest {
     @Test
     fun `첫 방문 사용자는 빈 목록과 미확인 수 0을 받는다`() {
         val alice = activeMember(avatar = "https://example.org/alice.png")
-        val body = getJson("/api/v1/home", bearer(alice))
+        val token = bearer(alice)
+        val body = getJson("/api/v1/home", token)
+        val recs = getJson("/api/v1/members/me/recommendations?limit=2", token)
+        val openPosts = getJson("/api/v1/posts?category=RECRUITMENT&openOnly=true&limit=10", token)
 
         assertTrue(body["parties"].isEmpty)
-        assertTrue(body["recommendations"].isEmpty)
-        assertTrue(body["recruitments"].isEmpty)
         assertEquals(0, body["unreadCount"].asInt())
+        assertEquals(
+            recs["items"].map { it["theme"]["id"].asString() },
+            body["recommendations"].map { it["theme"]["id"].asString() },
+        )
+        assertEquals(
+            openPosts["items"].map { it["id"].asString() },
+            body["recruitments"].map { it["id"].asString() },
+        )
     }
 
     @Test
@@ -165,7 +176,7 @@ internal class HomeHttpTest {
         assertTrue(home["recruitments"].all { it["category"].asString() == "RECRUITMENT" })
         assertTrue(home["recruitments"].all { it["id"].asString() != closedId.toString() })
         assertEquals(newestOpenId.toString(), home["recruitments"][0]["id"].asString())
-        assertEquals(unread["unreadCount"].asLong(), home["unreadCount"].asLong())
+        assertEquals(unread["count"].asLong(), home["unreadCount"].asLong())
         assertTrue(home["unreadCount"].asLong() >= 1L)
     }
 
@@ -207,13 +218,11 @@ internal class HomeHttpTest {
         val id = UUID.randomUUID()
         val suffix = id.toString().substring(0, 8)
         db.update(
-            """insert into member_account(id, provider, subject, nickname, email, auth_status, avatar_url)
-               values (?, 'TEST', ?, ?, ?, 'ACTIVE', ?)""",
+            "insert into member_account(id, nickname, avatar, email, auth_status) values (?, ?, ?, ?, 'ACTIVE')",
             id,
-            "sub-$suffix",
             "유저$suffix",
-            "user-$suffix@example.org",
             avatar,
+            "user-$suffix@example.org",
         )
         return id
     }
