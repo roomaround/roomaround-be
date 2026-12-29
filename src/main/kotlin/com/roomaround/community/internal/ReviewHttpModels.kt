@@ -6,6 +6,7 @@ import com.roomaround.catalog.PublicReview
 import com.roomaround.community.ManualReviewInput
 import com.roomaround.community.ReviewEditInput
 import com.roomaround.community.ReviewEntry
+import com.roomaround.community.ReviewFrame
 import com.roomaround.member.PublicMemberProfile
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
@@ -144,4 +145,29 @@ internal fun ReviewEntry.toDetailResponse(
         body = body,
         mine = viewerId != null && author.value == viewerId,
         partyId = partyId?.value,
+    )
+
+@Schema(
+    name = "ReviewFrame",
+    requiredProperties = ["title", "themeName", "venueName", "playedAt", "halfStars", "nickname"],
+)
+internal data class ReviewFrameResponse(
+    @field:Schema(minLength = 1, maxLength = 80)
+    val title: String,
+    val themeName: String,
+    val venueName: String,
+    val playedAt: Instant,
+    @field:Schema(minimum = "1", maximum = "10")
+    val halfStars: Int,
+    val nickname: String,
+)
+
+internal fun ReviewFrame.toResponse(): ReviewFrameResponse =
+    ReviewFrameResponse(
+        title = title,
+        themeName = themeName,
+        venueName = venueName,
+        playedAt = playedAt,
+        halfStars = halfStars,
+        nickname = nickname,
     )
