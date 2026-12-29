@@ -501,6 +501,8 @@ internal class ThemeReviewHttpUnitTest {
             postId: UUID,
         ): ReviewFrame = throw UnsupportedOperationException("covered by PartyReviewHttpTest")
 
+        override fun myReviewCount(actor: MemberId): Long = rows.count { it.author == actor }.toLong()
+
         override fun get(
             viewer: MemberId?,
             postId: UUID,

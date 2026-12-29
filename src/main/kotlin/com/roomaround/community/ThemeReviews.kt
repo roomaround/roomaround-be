@@ -82,4 +82,6 @@ interface ThemeReviews {
         cursor: String? = null,
         limit: Int? = null,
     ): CursorPage<PublicReview>
+
+    fun myReviewCount(actor: MemberId): Long
 }

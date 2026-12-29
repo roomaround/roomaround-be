@@ -11,6 +11,7 @@ import com.roomaround.party.PartyId
 import com.roomaround.play.Performance
 import com.roomaround.play.PlayRecord
 import com.roomaround.play.PlayRecords
+import com.roomaround.play.PlaySummary
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -83,6 +84,24 @@ internal class PostgresPlayRecords(
 
     @Transactional(readOnly = true)
     override fun list(actor: MemberId): List<PlayRecord> = store.fetchPage(actor, null, null, Int.MAX_VALUE)
+
+    @Transactional(readOnly = true)
+    override fun summary(actor: MemberId): PlaySummary =
+        checkNotNull(
+            db.queryForObject(
+                """select count(*) as plays,
+                          count(*) filter (where escaped = true) as escaped
+                   from play_record
+                   where member_id=?""",
+                { row, _ ->
+                    PlaySummary(
+                        plays = row.getLong("plays"),
+                        escaped = row.getLong("escaped"),
+                    )
+                },
+                actor.value,
+            ),
+        )
 
     @Transactional(readOnly = true)
     override fun playedThemes(actor: MemberId): Set<ThemeId> =

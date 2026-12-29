@@ -84,6 +84,11 @@ data class RecordEditCommand(
     val duplicateConfirmed: Boolean = false,
 )
 
+data class PlaySummary(
+    val plays: Long,
+    val escaped: Long,
+)
+
 data class PlayRecord(
     val id: UUID,
     val party: PartyId?,
@@ -112,6 +117,8 @@ interface PlayRecords {
     ): Boolean
 
     fun list(actor: MemberId): List<PlayRecord>
+
+    fun summary(actor: MemberId): PlaySummary
 
     fun playedThemes(actor: MemberId): Set<ThemeId>
 
