@@ -284,7 +284,7 @@ paths:
         직접 입력한 기록과 실패를 포함합니다. 개인 기록과 공개 후기는 별도로 집계합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
