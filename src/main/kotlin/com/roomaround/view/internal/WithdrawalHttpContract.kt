@@ -2,10 +2,12 @@
 package com.roomaround.view.internal
 
 import io.swagger.v3.oas.models.headers.Header
+import io.swagger.v3.oas.models.media.BooleanSchema
 import io.swagger.v3.oas.models.media.Content
 import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.oas.models.media.StringSchema
 import io.swagger.v3.oas.models.responses.ApiResponse
+import org.springdoc.core.customizers.OpenApiCustomizer
 import org.springdoc.core.customizers.OperationCustomizer
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -13,6 +15,13 @@ import org.springframework.http.MediaType
 
 @Configuration(proxyBeanMethods = false)
 internal class WithdrawalHttpContract {
+    @Bean
+    fun withdrawalConfirmedSchema(): OpenApiCustomizer =
+        OpenApiCustomizer { api ->
+            val request = api.components?.schemas?.get("WithdrawalRequest") ?: return@OpenApiCustomizer
+            request.properties["confirmed"] = BooleanSchema().apply { enum = listOf(true) }
+        }
+
     @Bean
     fun withdrawalErrors(): OperationCustomizer =
         OperationCustomizer { operation, handler ->

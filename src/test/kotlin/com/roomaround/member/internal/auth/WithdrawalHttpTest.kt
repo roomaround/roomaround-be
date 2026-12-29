@@ -541,6 +541,12 @@ internal class WithdrawalHttpTest {
         assertTrue(path["post"]["responses"].has("204"))
         assertTrue(path["post"]["responses"].has("400"))
         assertTrue(path["post"]["responses"].has("409"))
+        val confirmed = docs["components"]["schemas"]["WithdrawalRequest"]["properties"]["confirmed"]
+        assertEquals("boolean", confirmed["type"].asString())
+        val enumValues = confirmed["enum"].values().toList()
+        assertEquals(1, enumValues.size)
+        assertTrue(enumValues.single().isBoolean)
+        assertTrue(enumValues.single().asBoolean())
     }
 
     private data class SignedUpMember(

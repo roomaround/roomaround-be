@@ -14,6 +14,5 @@ internal data class WithdrawalPlanResponse(
 internal data class WithdrawalRequestBody(
     @field:Schema(description = "작업마다 새로운 UUID를 만듭니다. 같은 요청의 재시도에만 재사용합니다.")
     val requestId: UUID,
-    @field:Schema(allowableValues = ["true"])
     val confirmed: Boolean,
 )
