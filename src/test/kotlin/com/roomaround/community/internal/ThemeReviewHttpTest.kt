@@ -213,7 +213,7 @@ internal class ThemeReviewHttpTest {
         val regionCode = "seoul-${UUID.randomUUID().toString().take(8)}"
         val venueId = VenueId(UUID.randomUUID())
         val themeId = ThemeId(UUID.randomUUID())
-        val source = VerifiedSource("https://example.org/theme/$themeId", Instant.parse("2027-01-01T00:00:00Z"))
+        val source = VerifiedSource("https://example.org/theme/$themeId", Instant.parse("2026-01-01T00:00:00Z"))
         ingestion.upsert(
             CatalogBatch(
                 regions = listOf(RegionInput(regionCode, "서울", null)),
