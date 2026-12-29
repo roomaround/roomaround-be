@@ -4,7 +4,7 @@ info:
   title: 방방곳곳 모바일 API
   version: 1.0.0-draft.7
   description: |-
-    **총 91개   ·   develop 구현 81개   ·   설계 10개**
+    **총 91개   ·   develop 구현 86개   ·   설계 5개**
 
     모바일 개발용 계약입니다. [구현]은 develop 소스, [설계]는 구현 전 제안이며 배포 상태를 의미하지 않습니다. 연동 순서는 저장소의 docs/api/mobile.md를 참고하세요.
 
@@ -4146,12 +4146,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: themeReviews
-      summary: '[설계] 테마별 후기 미리보기'
+      summary: '[구현] 테마별 후기 미리보기'
       description: |-
         등록된 테마의 공개 후기를 최신순으로 조회합니다. 본문은 상세에서만 노출합니다. 테마 상세의 recentReviews와 같은 생성 시각 및 postId 내림차순입니다. 미리보기의 nextCursor를 그대로 전달하고 결과를 뒤에 붙입니다. 커서에 테마와 조회 주체를 연결하며 다른 조건이면 400 INVALID_CURSOR입니다. 로그인 상태가 바뀌면 첫 페이지부터 다시 읽습니다.
 
         접근 토큰 선택. 게스트 조회 가능.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4240,12 +4240,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: writeManualReview
-      summary: '[설계] 테마 후기 직접 작성'
+      summary: '[구현] 테마 후기 직접 작성'
       description: |-
         등록된 테마에 파티 연결 없이 작성하고 평균에 반영합니다. 개인 기록은 자동 생성되지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '201':
           description: 생성 완료
@@ -4313,12 +4313,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: review
-      summary: '[설계] 후기 상세'
+      summary: '[구현] 후기 상세'
       description: |-
         사용자가 선택한 후기에 한해 본문을 표시합니다. 작성자의 삭제는 deletePost에 review.postId를 사용합니다.
 
         접근 토큰 선택. 게스트 조회 가능.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4364,12 +4364,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: editReview
-      summary: '[설계] 내 후기 수정'
+      summary: '[구현] 내 후기 수정'
       description: |-
         원본 제목, 본문과 별점을 함께 변경합니다. 파티와 테마는 바꿀 수 없습니다. 삭제는 deletePost로 요청합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -4505,12 +4505,12 @@ paths:
       tags:
       - 08 후기와 개인 기록
       operationId: myReviews
-      summary: '[설계] 내 후기 목록'
+      summary: '[구현] 내 후기 목록'
       description: |-
         최근 작성 순으로 파티 후기와 직접 작성한 후기를 표시합니다. 내 글 중 테마와 별점, 파티 연결 여부가 필요한 화면에서 사용합니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '200':
           description: 성공
@@ -10396,4 +10396,4 @@ components:
                 title: Conflict
                 requestId: 00000000-0000-4000-8000-000000000099
                 errors: []
-x-source-revision: eed575202c5fc2544015fe82be73a24784835b90
+x-source-revision: 750eed0c69768d22ffcb0c5ae69a8c28094c46d3
