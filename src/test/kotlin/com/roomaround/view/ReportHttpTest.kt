@@ -27,6 +27,7 @@ import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.ObjectMapper
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
@@ -43,10 +44,14 @@ internal class ReportHttpTest(
     @Autowired private val notifier: RecordingNotifier,
     @Autowired private val dispatcher: ReportNotificationDispatcher,
 ) {
+    @Autowired
+    private lateinit var transactions: TransactionTemplate
+
     private val path = "/api/v1/reports"
 
     @BeforeEach
     fun resetNotifier() {
+        db.update("delete from report")
         notifier.reset()
     }
 
@@ -329,17 +334,18 @@ internal class ReportHttpTest(
 
     private fun party(owner: UUID): UUID {
         val id = UUID.randomUUID()
-        db.update(
-            """
-            insert into party(id, owner_id, capacity, name, intro)
-            values (?,?,4,'파티','소개');
-            insert into participant(party_id, member_id) values (?,?)
-            """.trimIndent(),
-            id,
-            owner,
-            id,
-            owner,
-        )
+        transactions.executeWithoutResult {
+            db.update(
+                "insert into party(id, owner_id, capacity, name, intro) values (?,?,4,'파티','소개')",
+                id,
+                owner,
+            )
+            db.update(
+                "insert into participant(party_id, member_id) values (?,?)",
+                id,
+                owner,
+            )
+        }
         return id
     }
 
