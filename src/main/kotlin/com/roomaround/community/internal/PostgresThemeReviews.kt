@@ -264,6 +264,20 @@ internal class PostgresThemeReviews(
         )
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    override fun myReviewCount(actor: MemberId): Long =
+        db.queryForObject(
+            """
+            select count(*)
+            from review r
+            join post p on p.id = r.post_id
+            join public_member_profile a on a.id = p.author_id
+            where p.author_id = :actor and p.deleted_at is null and p.created_at is not null
+            """.trimIndent(),
+            mapOf("actor" to actor.value),
+            Long::class.java,
+        ) ?: 0L
+
     private fun replayOrConflict(
         actor: MemberId,
         themeId: ThemeId,
