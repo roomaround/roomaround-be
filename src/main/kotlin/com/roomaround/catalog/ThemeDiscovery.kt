@@ -116,6 +116,11 @@ interface ThemeDiscovery {
         limit: Int? = null,
     ): CursorPage<ThemeCard>
 
+    fun cards(
+        ids: Set<ThemeId>,
+        viewer: ThemeViewer? = null,
+    ): Map<ThemeId, ThemeCard>
+
     fun detail(
         id: ThemeId,
         viewer: ThemeViewer? = null,

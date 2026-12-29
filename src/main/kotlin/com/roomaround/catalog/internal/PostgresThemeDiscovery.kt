@@ -64,6 +64,20 @@ internal class PostgresThemeDiscovery(
         return CursorPage(page.items.map { it.card(viewer, stats) }, page.nextCursor)
     }
 
+    override fun cards(
+        ids: Set<ThemeId>,
+        viewer: ThemeViewer?,
+    ): Map<ThemeId, ThemeCard> {
+        if (ids.isEmpty()) return emptyMap()
+        val items =
+            db.query(
+                "$SELECT_THEME and t.id in (:ids)",
+                mapOf("ids" to ids.map { it.value }),
+            ) { row, _ -> row.item() }
+        val stats = reviews.stats(items.map { it.id }.toSet())
+        return items.associate { it.id to it.card(viewer, stats) }
+    }
+
     override fun detail(
         id: ThemeId,
         viewer: ThemeViewer?,
