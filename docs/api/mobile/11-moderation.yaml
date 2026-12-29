@@ -12,7 +12,7 @@ paths:
         게시글, 댓글, 회원, 파티를 신고합니다. 같은 대상의 중복 접수는 합치며 운영자 통지 결과는 응답에 노출하지 않습니다.
 
         서비스 접근 토큰 필수.
-      x-status: design
+      x-status: develop
       responses:
         '202':
           description: 처리 접수
