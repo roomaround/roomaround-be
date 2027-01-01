@@ -31,7 +31,7 @@ internal data class PartyInput(
     val intro: String,
     @param:JsonProperty(required = true)
     @param:JsonDeserialize(using = PartyCapacityDeserializer::class)
-    @field:Schema(minimum = "1")
+    @field:Schema(minimum = "1", maximum = "4")
     val capacity: Int,
     @param:JsonDeserialize(using = PartyInstantDeserializer::class)
     val expectedAt: Instant,

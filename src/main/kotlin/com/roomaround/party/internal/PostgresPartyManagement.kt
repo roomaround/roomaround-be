@@ -85,20 +85,20 @@ internal class PostgresPartyManagement(
         if (actor !in party.members) throw PartyMissing()
         if (actor != party.owner) throw OwnerRequired()
         party.requireActive()
-        val conditions = input.normalized()
-        val now = parties.now()
-        conditions.validate(filters, now, party.members.size)
-        val changed =
+        val existing =
             db
                 .query(
                     "select * from party where id=?",
-                    { row, _ ->
-                        row.getInt("capacity") != conditions.capacity ||
-                            party.expectedAt != conditions.expectedAt ||
-                            row.criteria() != conditions.criteria
-                    },
+                    { row, _ -> row.getInt("capacity") to row.criteria() },
                     id.value,
                 ).single()
+        val conditions = input.normalized()
+        val now = parties.now()
+        conditions.validate(filters, now, party.members.size, existing.first)
+        val changed =
+            existing.first != conditions.capacity ||
+                party.expectedAt != conditions.expectedAt ||
+                existing.second != conditions.criteria
         if (changed) invalidate(id, party.expectedAt, confirmedRound)
         save(id, conditions)
     }

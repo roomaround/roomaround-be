@@ -55,7 +55,7 @@ curl -i -X OPTIONS https://roomaround-dev.kro.kr/api/v1/members/me \
 | `themes` | GET /api/v1/themes | 200, 빈 목록 |
 | `myParties` | GET /api/v1/members/me/parties (인증 없음) | 401 |
 
-빈 필터나 빈 테마 목록은 정상 응답 상태입니다. 빈 화면과 null 처리를 구현하세요. 파티 생성을 실제 테스트하려면 로그인한 테스트 계정과 null이 아닌 정원 상한이 필요하며, 지역을 선택할 경우 필터가 제공한 코드만 사용합니다. `maxCapacity: null`이면 생성과 추천 조건 변경을 진행할 수 없으므로 [파티와 멤버](mobile/04-party.md)의 조건과 모의 응답으로 화면을 개발하세요.
+빈 필터나 빈 테마 목록은 정상 응답 상태입니다. 빈 화면과 null 처리를 구현하세요. 파티 생성을 실제 테스트하려면 로그인한 테스트 계정과 null이 아닌 정원 상한이 필요하며, 지역을 선택할 경우 필터가 제공한 코드만 사용합니다. `maxCapacity: null`이면 신규 생성과 정원 변경을 진행할 수 없으므로 [파티와 멤버](mobile/04-party.md)의 조건과 모의 응답으로 화면을 개발하세요.
 
 ### FE Agent에게 전달할 프롬프트
 

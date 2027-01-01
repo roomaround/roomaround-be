@@ -96,6 +96,7 @@ class PartyScreensTest {
         val invalid =
             listOf(
                 input.copy(expectedAt = Instant.EPOCH),
+                input.copy(capacity = 5),
                 input.copy(capacity = 9),
                 input.copy(name = " "),
                 input.copy(criteria = input.criteria.copy(regions = listOf("없는지역"))),
@@ -103,7 +104,7 @@ class PartyScreensTest {
         invalid.forEach { request ->
             assertThrows<IllegalArgumentException> { management.create(owner, key, request, filters) }
         }
-        val created = management.create(owner, key, input, filters)
+        val created = management.create(owner, key, input.copy(capacity = 4), filters)
         assertThrows<PartyMissing> { screens.detail(guest, created, profiles) }
         assertThrows<PartyMissing> { management.edit(created, guest, input, filters, null) }
         assertThrows<PartyMissing> { management.edit(PartyId(UUID.randomUUID()), guest, input, filters, null) }
@@ -176,12 +177,15 @@ class PartyScreensTest {
         assertNull(last.nextCursor)
         val ready = screens.mine(guest, profiles, stage = PartyStage.READY)
         assertEquals(listOf(sooner, later, id), ready.items.map { it.card.id })
-        val changed = input.copy(capacity = 5, expectedAt = input.expectedAt.plusSeconds(2))
+        val changed = input.copy(capacity = 4, expectedAt = input.expectedAt.plusSeconds(2))
         management.edit(later, guest, changed, filters, null)
         assertThrows<IllegalArgumentException> { screens.mine(guest, profiles, 2, page.nextCursor) }
+        val expandable = parties.create(guest, 1, input.expectedAt.plusSeconds(3))
+        val expanded = input.copy(capacity = 4, expectedAt = input.expectedAt.plusSeconds(3))
+        management.edit(expandable, guest, expanded, filters, null)
         val recruiting = screens.mine(guest, profiles, 1, stage = PartyStage.RECRUITING)
         assertEquals(
-            later,
+            expandable,
             recruiting.items
                 .single()
                 .card.id,

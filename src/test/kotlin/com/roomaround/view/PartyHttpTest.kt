@@ -269,6 +269,7 @@ internal class PartyHttpTest {
         val invalid =
             listOf(
                 "INVALID_SCHEDULE" to (body + ("expectedAt" to "2000-01-01T00:00:00Z")),
+                "INVALID_CAPACITY" to (body + ("capacity" to 5)),
                 "INVALID_CAPACITY" to (body + ("capacity" to 9)),
                 "INVALID_REGION" to
                     (
@@ -293,8 +294,12 @@ internal class PartyHttpTest {
         invalid.forEach { (code, request) ->
             assertEquals(code, call(HttpMethod.POST, PARTIES, token, 400, request)["code"].asString())
         }
-        val party = PartyId(UUID.fromString(create(token, body)["party"]["id"].asString()))
+        val party = PartyId(UUID.fromString(create(token, input(capacity = 4))["party"]["id"].asString()))
         val path = "$PARTIES/${party.value}"
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, path, token, 400, editBody(body) + ("capacity" to 5))["code"].asString(),
+        )
         invitations.answer(guest, invitations.invite(party, actor, guest).id, Reply.ACCEPTED)
         assertEquals("MEMBER", call(HttpMethod.GET, path, guestToken, 200)["myRole"].asString())
         assertEquals("FORBIDDEN", call(HttpMethod.PUT, path, guestToken, 403, editBody(body))["code"].asString())
@@ -488,15 +493,41 @@ internal class PartyHttpTest {
     @Test
     fun `실제 검증 테마의 정원 상한 변경과 원본 재시도를 구분한다`() {
         val token = sessions.accessToken(member().value)
-        val body = input(8)
+        val body = input(4)
         val created = create(token, body)
-        verifiedCatalog(4)
-        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(5))["code"].asString())
+        val partyId = create(token, input(2))["party"]["id"].asString()
+        verifiedCatalog(3)
+        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(4))["code"].asString())
+        val editTooLarge = editBody(input(2)) + ("capacity" to 4)
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, "$PARTIES/$partyId", token, 400, editTooLarge)["code"].asString(),
+        )
+        assertEquals(3, create(token, input(3))["party"]["capacity"].asInt())
         assertEquals(created, create(token, body))
         val themeId = UUID.nameUUIDFromBytes("party-http-theme".toByteArray())
         db.update("update theme set source_url=null,verified_at=null where id=?", themeId)
         assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(1))["code"].asString())
         assertEquals(created, create(token, body))
+    }
+
+    @Test
+    fun `기존 5인 파티는 정원을 유지해 수정할 수 있고 정원 증원은 거부한다`() {
+        val owner = member()
+        val token = sessions.accessToken(owner.value)
+        val body = input(4)
+        val created = create(token, body)
+        val partyId = UUID.fromString(created["party"]["id"].asString())
+        val path = "$PARTIES/$partyId"
+        db.update("update party set capacity=5 where id=?", partyId)
+        val kept = editBody(body) + ("capacity" to 5) + ("name" to "기존 5인 파티")
+        val edited = call(HttpMethod.PUT, path, token, 200, kept)
+        assertEquals(5, edited["party"]["capacity"].asInt())
+        assertEquals("기존 5인 파티", edited["party"]["name"].asString())
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, path, token, 400, editBody(body) + ("capacity" to 6))["code"].asString(),
+        )
     }
 
     @Test
@@ -525,6 +556,11 @@ internal class PartyHttpTest {
     fun `HTTP 활성화 환경의 실제 OpenAPI를 추출한다`() {
         val response = mvc.perform(request(HttpMethod.GET, "/v3/api-docs")).andReturn().response
         assertEquals(200, response.status)
+        val schemas = mapper.readTree(response.contentAsByteArray)["components"]["schemas"]
+        assertEquals(4, schemas["PartyInput"]["properties"]["capacity"]["maximum"].asInt())
+        assertTrue(schemas["PartyEdit"]["properties"]["capacity"].path("maximum").isMissingNode)
+        assertTrue(schemas["PartyCard"]["properties"]["capacity"].path("maximum").isMissingNode)
+        assertTrue(schemas["PartyPreview"]["properties"]["capacity"].path("maximum").isMissingNode)
         val output = Path.of("build", "test-results", "test", "party-http-api.json")
         Files.createDirectories(output.parent)
         Files.write(output, response.contentAsByteArray)

@@ -42,11 +42,19 @@ data class PartyConditions(
         filters: PartyFilters,
         now: Instant,
         minimum: Int,
+        preservedCapacity: Int? = null,
     ) {
+        val upperBound = filters.maxCapacity?.coerceAtMost(MAX_CAPACITY)
+        val invalidCapacity =
+            capacity < minimum ||
+                (
+                    (preservedCapacity == null || capacity != preservedCapacity) &&
+                        (upperBound == null || capacity > upperBound)
+                )
         val failure =
             when {
                 expectedAt <= now || expectedAt > MAX_EXPECTED_AT -> InvalidSchedule()
-                capacity < minimum || filters.maxCapacity == null || capacity > filters.maxCapacity -> InvalidCapacity()
+                invalidCapacity -> InvalidCapacity()
                 !filters.regions.containsAll(criteria.regions) -> InvalidRegion()
                 else -> null
             }
@@ -56,6 +64,7 @@ data class PartyConditions(
     private companion object {
         const val MAX_NAME = 20
         const val MAX_INTRO = 60
+        const val MAX_CAPACITY = 4
         val MAX_EXPECTED_AT: Instant = Instant.parse("9999-12-31T23:59:59.999999Z")
     }
 }
