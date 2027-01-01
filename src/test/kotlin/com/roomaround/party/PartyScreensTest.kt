@@ -145,8 +145,8 @@ class PartyScreensTest {
     @Test
     fun `내 할 일을 일정보다 우선하고 미리보기와 상세 인원을 구분한다`() {
         join()
-        val later = parties.create(guest, 3, input.expectedAt.plusSeconds(1))
-        listOf(owner, member()).forEach {
+        val later = parties.create(guest, 4, input.expectedAt.plusSeconds(1))
+        listOf(owner, member(), member()).forEach {
             invitations.answer(it, invitations.invite(later, guest, it).id, Reply.ACCEPTED)
         }
         val sooner = parties.create(guest, 1, input.expectedAt)
@@ -166,7 +166,7 @@ class PartyScreensTest {
                 .first()
                 .id,
         )
-        assertEquals(3, screens.detail(guest, later, profiles).members.size)
+        assertEquals(4, screens.detail(guest, later, profiles).members.size)
         val last = screens.mine(guest, profiles, 2, page.nextCursor)
         assertEquals(
             id,
@@ -180,9 +180,12 @@ class PartyScreensTest {
         val changed = input.copy(capacity = 4, expectedAt = input.expectedAt.plusSeconds(2))
         management.edit(later, guest, changed, filters, null)
         assertThrows<IllegalArgumentException> { screens.mine(guest, profiles, 2, page.nextCursor) }
+        val expandable = parties.create(guest, 1, input.expectedAt.plusSeconds(3))
+        val expanded = input.copy(capacity = 4, expectedAt = input.expectedAt.plusSeconds(3))
+        management.edit(expandable, guest, expanded, filters, null)
         val recruiting = screens.mine(guest, profiles, 1, stage = PartyStage.RECRUITING)
         assertEquals(
-            later,
+            expandable,
             recruiting.items
                 .single()
                 .card.id,

@@ -1218,9 +1218,8 @@ components:
         capacity:
           type: integer
           minimum: 1
-          maximum: 4
           example: 2
-          description: 방장을 포함합니다. 최대 4명이며 필터 목록의 maxCapacity 이하여야 합니다.
+          description: 방장을 포함합니다. 신규 생성·정원 변경은 최대 4명이며 기존 파티 데이터는 4명을 초과할 수 있습니다.
         expectedAt:
           anyOf:
           - type: string
@@ -1479,9 +1478,8 @@ components:
         capacity:
           type: integer
           minimum: 1
-          maximum: 4
           example: 2
-          description: 방장을 포함합니다. 최대 4명이며 필터 목록의 maxCapacity 이하여야 합니다.
+          description: 방장을 포함합니다. 신규 생성·정원 변경은 최대 4명이며 기존 파티 데이터는 4명을 초과할 수 있습니다.
         expectedAt:
           anyOf:
           - type: string

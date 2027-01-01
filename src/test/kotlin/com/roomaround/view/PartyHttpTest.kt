@@ -495,13 +495,39 @@ internal class PartyHttpTest {
         val token = sessions.accessToken(member().value)
         val body = input(4)
         val created = create(token, body)
+        val partyId = create(token, input(2))["party"]["id"].asString()
         verifiedCatalog(3)
         assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(4))["code"].asString())
+        val editTooLarge = editBody(input(2)) + ("capacity" to 4)
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, "$PARTIES/$partyId", token, 400, editTooLarge)["code"].asString(),
+        )
+        assertEquals(3, create(token, input(3))["party"]["capacity"].asInt())
         assertEquals(created, create(token, body))
         val themeId = UUID.nameUUIDFromBytes("party-http-theme".toByteArray())
         db.update("update theme set source_url=null,verified_at=null where id=?", themeId)
         assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(1))["code"].asString())
         assertEquals(created, create(token, body))
+    }
+
+    @Test
+    fun `기존 5인 파티는 정원을 유지해 수정할 수 있고 정원 증원은 거부한다`() {
+        val owner = member()
+        val token = sessions.accessToken(owner.value)
+        val body = input(4)
+        val created = create(token, body)
+        val partyId = UUID.fromString(created["party"]["id"].asString())
+        val path = "$PARTIES/$partyId"
+        db.update("update party set capacity=5 where id=?", partyId)
+        val kept = editBody(body) + ("capacity" to 5) + ("name" to "기존 5인 파티")
+        val edited = call(HttpMethod.PUT, path, token, 200, kept)
+        assertEquals(5, edited["party"]["capacity"].asInt())
+        assertEquals("기존 5인 파티", edited["party"]["name"].asString())
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, path, token, 400, editBody(body) + ("capacity" to 6))["code"].asString(),
+        )
     }
 
     @Test
@@ -530,6 +556,11 @@ internal class PartyHttpTest {
     fun `HTTP 활성화 환경의 실제 OpenAPI를 추출한다`() {
         val response = mvc.perform(request(HttpMethod.GET, "/v3/api-docs")).andReturn().response
         assertEquals(200, response.status)
+        val schemas = mapper.readTree(response.contentAsByteArray)["components"]["schemas"]
+        assertEquals(4, schemas["PartyInput"]["properties"]["capacity"]["maximum"].asInt())
+        assertEquals(4, schemas["PartyEdit"]["properties"]["capacity"]["maximum"].asInt())
+        assertTrue(schemas["PartyCard"]["properties"]["capacity"].path("maximum").isMissingNode)
+        assertTrue(schemas["PartyPreview"]["properties"]["capacity"].path("maximum").isMissingNode)
         val output = Path.of("build", "test-results", "test", "party-http-api.json")
         Files.createDirectories(output.parent)
         Files.write(output, response.contentAsByteArray)
