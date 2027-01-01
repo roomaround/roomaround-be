@@ -558,7 +558,7 @@ internal class PartyHttpTest {
         assertEquals(200, response.status)
         val schemas = mapper.readTree(response.contentAsByteArray)["components"]["schemas"]
         assertEquals(4, schemas["PartyInput"]["properties"]["capacity"]["maximum"].asInt())
-        assertEquals(4, schemas["PartyEdit"]["properties"]["capacity"]["maximum"].asInt())
+        assertTrue(schemas["PartyEdit"]["properties"]["capacity"].path("maximum").isMissingNode)
         assertTrue(schemas["PartyCard"]["properties"]["capacity"].path("maximum").isMissingNode)
         assertTrue(schemas["PartyPreview"]["properties"]["capacity"].path("maximum").isMissingNode)
         val output = Path.of("build", "test-results", "test", "party-http-api.json")
