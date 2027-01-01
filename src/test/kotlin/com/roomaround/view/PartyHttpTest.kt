@@ -269,6 +269,7 @@ internal class PartyHttpTest {
         val invalid =
             listOf(
                 "INVALID_SCHEDULE" to (body + ("expectedAt" to "2000-01-01T00:00:00Z")),
+                "INVALID_CAPACITY" to (body + ("capacity" to 5)),
                 "INVALID_CAPACITY" to (body + ("capacity" to 9)),
                 "INVALID_REGION" to
                     (
@@ -293,8 +294,12 @@ internal class PartyHttpTest {
         invalid.forEach { (code, request) ->
             assertEquals(code, call(HttpMethod.POST, PARTIES, token, 400, request)["code"].asString())
         }
-        val party = PartyId(UUID.fromString(create(token, body)["party"]["id"].asString()))
+        val party = PartyId(UUID.fromString(create(token, input(capacity = 4))["party"]["id"].asString()))
         val path = "$PARTIES/${party.value}"
+        assertEquals(
+            "INVALID_CAPACITY",
+            call(HttpMethod.PUT, path, token, 400, editBody(body) + ("capacity" to 5))["code"].asString(),
+        )
         invitations.answer(guest, invitations.invite(party, actor, guest).id, Reply.ACCEPTED)
         assertEquals("MEMBER", call(HttpMethod.GET, path, guestToken, 200)["myRole"].asString())
         assertEquals("FORBIDDEN", call(HttpMethod.PUT, path, guestToken, 403, editBody(body))["code"].asString())
@@ -488,10 +493,10 @@ internal class PartyHttpTest {
     @Test
     fun `실제 검증 테마의 정원 상한 변경과 원본 재시도를 구분한다`() {
         val token = sessions.accessToken(member().value)
-        val body = input(8)
+        val body = input(4)
         val created = create(token, body)
-        verifiedCatalog(4)
-        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(5))["code"].asString())
+        verifiedCatalog(3)
+        assertEquals("INVALID_CAPACITY", call(HttpMethod.POST, PARTIES, token, 400, input(4))["code"].asString())
         assertEquals(created, create(token, body))
         val themeId = UUID.nameUUIDFromBytes("party-http-theme".toByteArray())
         db.update("update theme set source_url=null,verified_at=null where id=?", themeId)

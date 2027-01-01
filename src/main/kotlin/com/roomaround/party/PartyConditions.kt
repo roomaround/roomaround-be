@@ -43,19 +43,21 @@ data class PartyConditions(
         now: Instant,
         minimum: Int,
     ) {
+        val upperBound = filters.maxCapacity?.coerceAtMost(MAX_CAPACITY)
         val failure =
             when {
                 expectedAt <= now || expectedAt > MAX_EXPECTED_AT -> InvalidSchedule()
-                capacity < minimum || filters.maxCapacity == null || capacity > filters.maxCapacity -> InvalidCapacity()
+                capacity < minimum || upperBound == null || capacity > upperBound -> InvalidCapacity()
                 !filters.regions.containsAll(criteria.regions) -> InvalidRegion()
                 else -> null
             }
         if (failure != null) throw failure
     }
 
-    private companion object {
+    internal companion object {
         const val MAX_NAME = 20
         const val MAX_INTRO = 60
+        const val MAX_CAPACITY = 4
         val MAX_EXPECTED_AT: Instant = Instant.parse("9999-12-31T23:59:59.999999Z")
     }
 }
